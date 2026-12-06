@@ -41,3 +41,32 @@ dt { font-weight: 650; }
 dd { margin: 0 0 .75rem; }
 dd:last-child { margin-bottom: 0; }
 :focus-visible { outline: 3px solid #237b58; outline-offset: 3px; }
+
+.account-form { display: grid; max-width: 34rem; gap: .5rem; }
+.account-form label { font-weight: 650; margin-top: .5rem; }
+.account-form input, .account-form select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .5rem .7rem;
+    border: 1px solid #93ab9c;
+    border-radius: .4rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+}
+.account-form button {
+    justify-self: start;
+    margin-top: .5rem;
+    padding: .6rem 1rem;
+    border: 0;
+    border-radius: .4rem;
+    background: #185c43;
+    color: #fff;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+}
+.account-form button:hover { background: #0d3820; }
+.feedback { max-width: 34rem; padding: .75rem 1rem; border-radius: .4rem; }
+.feedback-error { padding-left: 2.2rem; background: #fbe9e8; color: #851e1a; }
+.feedback-success { background: #dff3e7; color: #18482f; }

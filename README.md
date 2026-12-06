@@ -130,3 +130,9 @@ php -S 127.0.0.1:8080 -t public public/index.php
 ```
 
 Luồng OTP lấy thông tin gửi thư từ cấu hình `MAIL_*`. Với SMTP thử nghiệm chạy trong máy, đặt `MAIL_SMTP_AUTH=false`, `MAIL_ENCRYPTION=none` và điền địa chỉ người gửi. Với Gmail SMTP, giữ xác thực và mã hóa TLS như trong mẫu.
+
+### Kiểm tra nghiệp vụ tuần 5
+
+- Từ dashboard Admin, mở **Cấp tài khoản nhân sự** để cấp vai trò Admin hoặc Manager. Đăng nhập bằng tài khoản vừa tạo và kiểm tra dashboard của vai trò đó.
+- Từ dashboard Manager, mở **Tòa nhà được giao**. Tài khoản mẫu A xem được tòa nhà A và chỉ tài khoản mẫu B được giao tòa nhà B.
+- Từ dashboard Tenant, mở **Hồ sơ của tôi**. Trang lấy hồ sơ qua tài khoản đang đăng nhập. Đăng ký Tenant mới tiếp tục dùng OTP email.

@@ -1,8 +1,10 @@
 <?php
 
+use App\Controllers\Admin\StaffAccountController;
 use App\Controllers\Manager\BuildingAccessController;
 use App\Controllers\Tenant\ProfileController;
 
+require_once __DIR__ . '/../app/Controllers/Admin/StaffAccountController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/BuildingAccessController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/ProfileController.php';
 
@@ -31,5 +33,7 @@ foreach ($views as $uri => $methods) {
 
 $routes['/manager/buildings'] = [['GET', 'HEAD'], [BuildingAccessController::class, 'index']];
 $routes['/tenant/profile'] = [['GET', 'HEAD'], [ProfileController::class, 'show']];
+
+$routes['/admin/users'] = [['GET', 'HEAD', 'POST'], [StaffAccountController::class, 'index']];
 
 return $routes;
