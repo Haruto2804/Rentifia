@@ -11,6 +11,7 @@ use App\Model\Tenant;
 use App\Services\TenantDocuments;
 use DomainException;
 use InvalidArgumentException;
+use PDO;
 use PDOException;
 use Throwable;
 
