@@ -11,6 +11,12 @@ $remaining = max(0.0, (float) $invoice['total_amount'] - (float) ($invoice['paid
 <p class="workspace-actions">
     <a href="<?= $escape($listUrl) ?>">Về danh sách hóa đơn</a>
     <a href="<?= $escape($publicUrl) ?>" target="_blank" rel="noopener">Link công khai (chỉ đọc)</a>
+    <button type="button" class="secondary-button" onclick="navigator.clipboard?.writeText('<?= $escape($fullPublicUrl) ?>').then(() => this.textContent = 'Đã copy link!')">Copy link gửi khách</button>
+    <form method="post" style="display:inline;">
+        <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
+        <input type="hidden" name="action" value="notify">
+        <button type="submit" class="secondary-button">Gửi email thông báo</button>
+    </form>
 </p>
 
 <?php if ($notice !== ''): ?>
@@ -85,8 +91,12 @@ $remaining = max(0.0, (float) $invoice['total_amount'] - (float) ($invoice['paid
             <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
             <input type="hidden" name="invoice_id" value="<?= (int) $invoice['id'] ?>">
             <label>Số tiền thu (tối đa <?= $escape($formatMoney((string) $remaining)) ?>)
-                <input name="amount_paid" required inputmode="decimal" value="<?= $escape(number_format($remaining, 2, '.', '')) ?>">
+                <input id="pay-amount" name="amount_paid" required inputmode="decimal" value="<?= $escape(number_format($remaining, 2, '.', '')) ?>">
             </label>
+            <div class="workspace-actions">
+                <button type="button" class="secondary-button" onclick="document.getElementById('pay-amount').value='<?= number_format($remaining, 2, '.', '') ?>'">Đóng đủ 100%</button>
+                <button type="button" class="secondary-button" onclick="document.getElementById('pay-amount').value='<?= number_format(round($remaining / 2, 0), 2, '.', '') ?>'">Đóng 50%</button>
+            </div>
             <label>Hình thức thu
                 <select name="payment_method">
                     <option value="CASH">Tiền mặt (CASH)</option>

@@ -41,12 +41,16 @@ require_once __DIR__ . '/../../../Core/Form.php'; ?>
                             <td><?= $resident['user_id'] === null ? 'Chưa liên kết' : 'Đã liên kết' ?></td>
                             <td class="workspace-actions">
                                 <a href="<?= $escape(Config::url('/manager/tenants/edit?building_id=' . $buildingId . '&id=' . $resident['id'])) ?>">Sửa hồ sơ</a>
-                                <form method="post" action="<?= $escape(Config::url('/manager/tenants/archive')) ?>" style="display:inline;">
-                                    <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
-                                    <input type="hidden" name="building_id" value="<?= $buildingId ?>">
-                                    <input type="hidden" name="tenant_id" value="<?= (int) $resident['id'] ?>">
-                                    <button class="secondary-button" type="submit">Lưu trữ</button>
-                                </form>
+                                <?php if (empty($activeTenantIds[(int) $resident['id']])): ?>
+                                    <form method="post" action="<?= $escape(Config::url('/manager/tenants/archive')) ?>" style="display:inline;">
+                                        <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
+                                        <input type="hidden" name="building_id" value="<?= $buildingId ?>">
+                                        <input type="hidden" name="tenant_id" value="<?= (int) $resident['id'] ?>">
+                                        <button class="secondary-button" type="submit">Lưu trữ</button>
+                                    </form>
+                                <?php else: ?>
+                                    <span class="badge-pill">Đang cư trú</span>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>

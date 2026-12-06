@@ -44,14 +44,66 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
             <a class="secondary-button" href="<?= $escape(Config::url("/manager/invoices?building_id={$buildingId}&period=all" . ($status !== '' ? '&status=' . $status : ''))) ?>">Xem tất cả kỳ</a>
         </form>
 
-        <form method="post">
+        <form class="filter-form" method="post">
             <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
-            <input type="hidden" name="action" value="issue_building">
             <input type="hidden" name="billing_month" value="<?= $month ?>">
             <input type="hidden" name="billing_year" value="<?= $year ?>">
-            <button class="workspace-button" type="submit">Phát hành hàng loạt kỳ <?= $month ?>/<?= $year ?></button>
+            <label class="checkbox-label">
+                <input type="checkbox" name="send_email" value="1">
+                Gửi email thông báo
+            </label>
+            <button class="secondary-button" type="submit" name="action" value="preview_building">Xem nháp cả tòa nhà</button>
+            <button class="workspace-button" type="submit" name="action" value="issue_building">Phát hành hàng loạt kỳ <?= $month ?>/<?= $year ?></button>
         </form>
     </section>
+
+    <?php if ($buildingPreview !== null): ?>
+        <section class="panel" style="margin-top: 1rem; background: #f8fbf8;">
+            <h2>Bảng nháp hóa đơn cả tòa nhà (Kỳ <?= $month ?>/<?= $year ?>)</h2>
+            <?php if (!$buildingPreview): ?>
+                <p>Không có hợp đồng đang hiệu lực trong tòa nhà.</p>
+            <?php else: ?>
+                <div class="table-scroll">
+                    <table class="workspace-table">
+                        <thead><tr><th>Phòng</th><th>Cư dân</th><th>Trạng thái kỳ</th><th>Phòng + DV</th><th>Điện nước</th><th>Nợ cũ</th><th>Dự kiến tổng thu</th></tr></thead>
+                        <tbody>
+                            <?php foreach ($buildingPreview as $item):
+                                $c = $item['contract'];
+                                $st = $item['status'];
+                            ?>
+                                <tr>
+                                    <td><?= $escape($c['room_code']) ?></td>
+                                    <td><?= $escape($c['representative_name']) ?></td>
+                                    <td>
+                                        <?php if ($st === 'ALREADY_ISSUED'): ?>
+                                            <span class="badge-pill">Đã phát hành (<?= $escape($item['existing']['invoice_code']) ?>)</span>
+                                        <?php elseif ($st === 'MISSING_METER'): ?>
+                                            <span class="badge-pill is-warn">Chưa chốt điện nước</span>
+                                        <?php elseif ($st === 'ERROR'): ?>
+                                            <span class="field-error"><?= $escape($item['error']) ?></span>
+                                        <?php else: ?>
+                                            <span class="badge-pill">Sẵn sàng</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <?php if ($item['calc'] !== null): ?>
+                                        <td><?= $escape($formatMoney((string) ((float) $item['calc']['room_amount'] + (float) $item['calc']['service_amount']))) ?></td>
+                                        <td><?= $escape($formatMoney($item['calc']['utility_amount'])) ?></td>
+                                        <td><?= $escape($formatMoney($item['calc']['previous_debt'])) ?></td>
+                                        <td><strong><?= $escape($formatMoney($item['calc']['total_amount'])) ?></strong></td>
+                                    <?php elseif ($item['existing'] !== null): ?>
+                                        <td colspan="3">—</td>
+                                        <td><?= $escape($formatMoney($item['existing']['total_amount'])) ?></td>
+                                    <?php else: ?>
+                                        <td colspan="4">—</td>
+                                    <?php endif; ?>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </section>
+    <?php endif; ?>
 
     <section class="panel" style="margin-top: 1rem;">
         <h2>Tính thử / Phát hành từng hợp đồng (Kỳ <?= $month ?>/<?= $year ?>)</h2>
@@ -75,6 +127,10 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                 <label>Số ngày ở thực tế (để trống = trọn tháng) <input name="actual_stay_days" type="number" min="1" max="31" value="<?= $escape((string) ($preview['actual_stay_days'] ?? '')) ?>"></label>
                 <label>Giảm trừ / Khấu trừ (đồng) <input name="discount_or_deduction" inputmode="decimal" value="<?= $escape((string) ($preview['discount_or_deduction'] ?? '0')) ?>"></label>
                 <label>Hạn thanh toán <input name="due_date" type="date"></label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="send_email" value="1">
+                    Gửi email thông báo kèm link hóa đơn cho cư dân khi phát hành
+                </label>
                 <div class="workspace-actions">
                     <button class="secondary-button" type="submit" name="action" value="preview">Tính thử (Chưa phát hành)</button>
                     <button class="workspace-button" type="submit" name="action" value="issue_one">Phát hành hóa đơn</button>

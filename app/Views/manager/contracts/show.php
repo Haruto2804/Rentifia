@@ -210,6 +210,10 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
             <label>Ngày thanh lý <input name="terminated_at" type="date" required value="<?= $escape(date('Y-m-d')) ?>"></label>
             <label>Số tiền khấu trừ từ tiền cọc (đồng) <input name="deposit_deduction_amount" inputmode="decimal" value="0"></label>
             <label>Ghi chú quyết toán <input name="termination_note" maxlength="255"></label>
+            <label class="checkbox-label">
+                <input type="checkbox" name="archive_on_terminate" value="1">
+                Lưu trữ hồ sơ người đại diện &amp; khóa tài khoản ngay (nếu không còn hợp đồng khác)
+            </label>
             <button class="workspace-button danger-button" type="submit">Xác nhận thanh lý</button>
         </form>
     </section>

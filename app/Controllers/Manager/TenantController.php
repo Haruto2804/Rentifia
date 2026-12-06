@@ -36,6 +36,14 @@ final class TenantController
         }
 
         $residents = $buildingId === null ? [] : Tenant::inBuilding($db, $manager, $buildingId);
+        $activeTenantIds = [];
+        if ($buildingId !== null && $residents) {
+            $activeRows = $db->query("SELECT c.representative_id FROM contracts c WHERE c.status IN ('ACTIVE', 'DRAFT')
+                UNION
+                SELECT cm.tenant_id FROM contract_members cm JOIN contracts c ON c.id = cm.contract_id
+                WHERE COALESCE(cm.is_active, 1) = 1 AND c.status IN ('ACTIVE', 'DRAFT')")->fetchAll(PDO::FETCH_COLUMN);
+            $activeTenantIds = array_flip(array_map('intval', $activeRows));
+        }
         $notice = $_SESSION['resident_notice'] ?? '';
         unset($_SESSION['resident_notice']);
         $title = 'Hồ sơ cư dân';

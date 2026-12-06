@@ -239,7 +239,16 @@ final class ContractController
                         throw new DomainException('Số tiền khấu trừ cọc không hợp lệ.');
                     }
                     Contract::terminate($db, $user, $buildingId, $id, $terminatedAt, $deduction, $note);
-                    $_SESSION['contract_notice'] = 'Đã thanh lý hợp đồng và cập nhật trạng thái phòng.';
+                    $archiveMsg = '';
+                    if (!empty($_POST['archive_on_terminate'])) {
+                        try {
+                            Tenant::archive($db, $user, $buildingId, (int) $contract['representative_id']);
+                            $archiveMsg = ' Đã lưu trữ hồ sơ người đại diện và khóa tài khoản liên kết.';
+                        } catch (DomainException $e) {
+                            $archiveMsg = ' (' . $e->getMessage() . ')';
+                        }
+                    }
+                    $_SESSION['contract_notice'] = 'Đã thanh lý hợp đồng và cập nhật trạng thái phòng.' . $archiveMsg;
                 } elseif ($action === 'record_deposit') {
                     $amount = Form::text($_POST, 'amount');
                     $method = strtoupper(Form::text($_POST, 'payment_method') ?: 'CASH');

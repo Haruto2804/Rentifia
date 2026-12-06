@@ -104,4 +104,57 @@ class MailService
             return false;
         }
     }
+
+    /**
+     * Gửi thông báo hóa đơn tiền phòng tới cư dân kèm liên kết xem chi tiết
+     */
+    public static function sendInvoiceNotification(string $recipientEmail, array $invoice, string $publicUrl): bool
+    {
+        if (!filter_var($recipientEmail, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        try {
+            $mail = self::getMailer();
+            $mail->addAddress($recipientEmail);
+            $mail->isHTML(true);
+
+            $code = (string) ($invoice['invoice_code'] ?? '');
+            $room = (string) ($invoice['room_code'] ?? '');
+            $building = (string) ($invoice['building_name'] ?? 'Rentifia');
+            $period = sprintf('%02d/%d', (int) ($invoice['billing_month'] ?? 0), (int) ($invoice['billing_year'] ?? 0));
+            $total = number_format((float) ($invoice['total_amount'] ?? 0), 0, ',', '.') . ' ₫';
+            $remaining = number_format(max(0.0, (float) ($invoice['total_amount'] ?? 0) - (float) ($invoice['paid_amount'] ?? 0)), 0, ',', '.') . ' ₫';
+            $due = (string) ($invoice['due_date'] ?? '—');
+
+            $bankHtml = '';
+            if (!empty($invoice['bank_id']) && !empty($invoice['bank_account_no'])) {
+                $bankHtml = '<p style="margin-top:12px;"><strong>Chuyển khoản:</strong> '
+                    . htmlspecialchars((string) $invoice['bank_id']) . ' · STK <strong>'
+                    . htmlspecialchars((string) $invoice['bank_account_no']) . '</strong> · '
+                    . htmlspecialchars((string) ($invoice['bank_account_name'] ?? ''))
+                    . ' · Nội dung: <strong>' . htmlspecialchars($code) . '</strong></p>';
+            }
+
+            $mail->Subject = "[{$code}] Thông báo hóa đơn phòng {$room} kỳ {$period} - Rentifia";
+            $mail->Body = '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;border:1px solid #d9e5db;border-radius:12px;">'
+                . '<h2 style="color:#185c43;margin-top:0;">Thông báo hóa đơn kỳ ' . htmlspecialchars($period) . '</h2>'
+                . '<p>Chào <strong>' . htmlspecialchars((string) ($invoice['representative_name'] ?? 'Quý cư dân')) . '</strong>,</p>'
+                . '<p>Ban quản lý <strong>' . htmlspecialchars($building) . '</strong> gửi thông báo hóa đơn phòng <strong>' . htmlspecialchars($room) . '</strong>:</p>'
+                . '<ul>'
+                . '<li>Mã hóa đơn: <strong>' . htmlspecialchars($code) . '</strong></li>'
+                . '<li>Tổng phải thu: <strong>' . $total . '</strong> (Còn lại: <strong>' . $remaining . '</strong>)</li>'
+                . '<li>Hạn thanh toán: <strong>' . htmlspecialchars($due) . '</strong></li>'
+                . '</ul>'
+                . $bankHtml
+                . '<p style="margin:20px 0;"><a href="' . htmlspecialchars($publicUrl) . '" style="background:#185c43;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold;">Xem chi tiết hóa đơn</a></p>'
+                . '<p style="font-size:12px;color:#64748b;">Nếu nút không bấm được, mở liên kết: ' . htmlspecialchars($publicUrl) . '</p>'
+                . '</div>';
+            $mail->AltBody = "Thông báo hóa đơn {$code} phòng {$room} kỳ {$period}. Còn phải thu: {$remaining}. Hạn: {$due}. Xem chi tiết: {$publicUrl}";
+
+            return $mail->send();
+        } catch (Exception $e) {
+            error_log("Rentifia Invoice Mail Error: " . $e->getMessage());
+            return false;
+        }
+    }
 }

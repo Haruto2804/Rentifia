@@ -24,6 +24,19 @@ $remaining = max(0.0, (float) $invoice['total_amount'] - (float) ($invoice['paid
             <a href="<?= $escape(Config::url('/manager/meters/image?id=' . $invoice['utility_reading_id'] . '&type=water')) ?>">Ảnh công tơ nước</a>
         </p>
     <?php endif; ?>
+    <?php if (!empty($invoice['bank_id']) && !empty($invoice['bank_account_no']) && $remaining > 0): ?>
+        <div class="panel" style="margin-top: 1rem; background: #f8fbf8;">
+            <h3>Thông tin chuyển khoản thanh toán</h3>
+            <p>Ngân hàng: <strong><?= $escape($invoice['bank_id']) ?></strong> · Chủ TK: <strong><?= $escape($invoice['bank_account_name'] ?? '') ?></strong></p>
+            <p>Số tài khoản: <strong id="t-stk"><?= $escape($invoice['bank_account_no']) ?></strong> · Số tiền: <strong><?= $escape($formatMoney((string) $remaining)) ?></strong></p>
+            <p>Nội dung chuyển khoản: <strong id="t-memo"><?= $escape($invoice['invoice_code']) ?></strong></p>
+            <div class="workspace-actions">
+                <button type="button" class="secondary-button" onclick="navigator.clipboard?.writeText(document.getElementById('t-stk').textContent).then(() => this.textContent = 'Đã copy STK!')">Copy STK</button>
+                <button type="button" class="secondary-button" onclick="navigator.clipboard?.writeText(document.getElementById('t-memo').textContent).then(() => this.textContent = 'Đã copy nội dung!')">Copy nội dung CK</button>
+                <a class="secondary-button" href="<?= $escape(Config::url('/invoice?token=' . urlencode((string) $invoice['public_token']))) ?>" target="_blank" rel="noopener">Mở phiếu báo tiền</a>
+            </div>
+        </div>
+    <?php endif; ?>
 </section>
 
 <section class="panel" style="margin-top: 1rem;">

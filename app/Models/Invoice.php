@@ -77,7 +77,8 @@ final class Invoice
     {
         $stmt = $db->prepare('SELECT i.*, c.contract_code, c.representative_id, r.room_code, r.building_id,
                 f.name AS floor_name, b.name AS building_name, b.address AS building_address,
-                b.bank_id, b.bank_account_no, b.bank_account_name, t.full_name AS representative_name
+                b.bank_id, b.bank_account_no, b.bank_account_name,
+                t.full_name AS representative_name, t.email AS representative_email
             FROM invoices i
             JOIN contracts c ON c.id = i.contract_id
             JOIN rooms r ON r.id = i.room_id
@@ -412,15 +413,64 @@ final class Invoice
         $contracts = Contract::inBuilding($db, $user, $buildingId, 'ACTIVE');
         $issuedCount = 0;
         $skippedCount = 0;
+        $issuedIds = [];
         foreach ($contracts as $c) {
             $res = self::issue($db, $user, $buildingId, (int) $c['id'], $year, $month);
             if ($res['already_issued']) {
                 $skippedCount++;
             } else {
                 $issuedCount++;
+                $issuedIds[] = (int) $res['invoice']['id'];
             }
         }
-        return ['issued' => $issuedCount, 'existing' => $skippedCount];
+        return ['issued' => $issuedCount, 'existing' => $skippedCount, 'issued_ids' => $issuedIds];
+    }
+
+    public static function previewBuilding(PDO $db, User $user, int $buildingId, int $year, int $month): array
+    {
+        $contracts = Contract::inBuilding($db, $user, $buildingId, 'ACTIVE');
+        $existingStmt = $db->prepare('SELECT contract_id, id, invoice_code, total_amount, status
+            FROM invoices WHERE room_id IN (SELECT id FROM rooms WHERE building_id = :b)
+              AND billing_year = :y AND billing_month = :m');
+        $existingStmt->execute(['b' => $buildingId, 'y' => $year, 'm' => $month]);
+        $existingByContract = [];
+        foreach ($existingStmt->fetchAll() as $inv) {
+            $existingByContract[(int) $inv['contract_id']] = $inv;
+        }
+
+        $items = [];
+        foreach ($contracts as $c) {
+            $cid = (int) $c['id'];
+            if (isset($existingByContract[$cid])) {
+                $items[] = [
+                    'contract' => $c,
+                    'status' => 'ALREADY_ISSUED',
+                    'existing' => $existingByContract[$cid],
+                    'calc' => null,
+                    'error' => null,
+                ];
+                continue;
+            }
+            try {
+                $calc = self::calculate($db, $user, $buildingId, $cid, $year, $month);
+                $items[] = [
+                    'contract' => $c,
+                    'status' => $calc['utility_reading_id'] === null ? 'MISSING_METER' : 'READY',
+                    'existing' => null,
+                    'calc' => $calc,
+                    'error' => null,
+                ];
+            } catch (DomainException $e) {
+                $items[] = [
+                    'contract' => $c,
+                    'status' => 'ERROR',
+                    'existing' => null,
+                    'calc' => null,
+                    'error' => $e->getMessage(),
+                ];
+            }
+        }
+        return $items;
     }
 
     private static function resolveMeterPrices(array $services): array
