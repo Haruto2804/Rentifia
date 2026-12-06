@@ -3,11 +3,13 @@
 use App\Controllers\Admin\BuildingController;
 use App\Controllers\Admin\StaffAccountController;
 use App\Controllers\Manager\BuildingAccessController;
+use App\Controllers\Manager\RoomController;
 use App\Controllers\Tenant\ProfileController;
 
 require_once __DIR__ . '/../app/Controllers/Admin/BuildingController.php';
 require_once __DIR__ . '/../app/Controllers/Admin/StaffAccountController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/BuildingAccessController.php';
+require_once __DIR__ . '/../app/Controllers/Manager/RoomController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/ProfileController.php';
 
 $home = '/app/Views/index.php';
@@ -40,5 +42,9 @@ $routes['/admin/users'] = [['GET', 'HEAD', 'POST'], [StaffAccountController::cla
 
 $routes['/admin/buildings'] = [['GET', 'HEAD'], [BuildingController::class, 'index']];
 $routes['/admin/buildings/edit'] = [['GET', 'HEAD', 'POST'], [BuildingController::class, 'edit']];
+
+$routes['/manager/rooms'] = [['GET', 'HEAD'], [RoomController::class, 'index']];
+$routes['/app/Views/manager/rooms/index.php'] = $routes['/manager/rooms'];
+$routes['/manager/rooms/edit'] = [['GET', 'HEAD', 'POST'], [RoomController::class, 'edit']];
 
 return $routes;

@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Controllers\Manager;
+
+use App\Core\Config;
+use App\Core\Database;
+use App\Core\Form;
+use App\Middlewares\AuthMiddleware;
+use App\Model\Building;
+use App\Model\Room;
+use DomainException;
+use PDOException;
+
+require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../../Core/Form.php';
+require_once __DIR__ . '/../../Models/Room.php';
+
+final class RoomController
+{
+    public static function index(): void
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        $db = Database::getConnection();
+        $buildings = Building::visible($db, $user);
+        $buildingId = isset($_GET['building_id'])
+            ? Form::id($_GET['building_id'])
+            : (isset($buildings[0]) ? (int) $buildings[0]['id'] : null);
+        $building = $buildingId === null ? null : (Building::visible($db, $user, $buildingId)[0] ?? null);
+        if (isset($_GET['building_id']) && $building === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return;
+        }
+
+        $floors = $buildingId === null ? [] : Building::floors($db, $buildingId);
+        $floorId = Form::id($_GET['floor_id'] ?? null);
+        $floorFilter = Form::text($_GET, 'floor_id');
+        if ($floorFilter !== '' && ($floorId === null || !in_array($floorId, array_map('intval', array_column($floors, 'id')), true))) {
+            http_response_code(404);
+            echo 'Không tìm thấy tầng thuộc tòa nhà.';
+            return;
+        }
+
+        $status = Form::text($_GET, 'status');
+        $status = isset(Room::STATUSES[$status]) ? $status : '';
+        $rooms = $buildingId === null ? [] : Room::inBuilding($db, $buildingId, $floorId, $status);
+        $counts = array_fill_keys(array_keys(Room::STATUSES), 0);
+        $groups = [];
+        foreach ($rooms as $room) {
+            $roomStatus = strtoupper($room['status'] ?? '');
+            if (isset($counts[$roomStatus])) {
+                $counts[$roomStatus]++;
+            }
+            $groups[$room['floor_id']][] = $room;
+        }
+
+        $notice = $_SESSION['room_notice'] ?? '';
+        unset($_SESSION['room_notice']);
+        $title = 'Sơ đồ phòng';
+        $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
+        $pageView = __DIR__ . '/../../Views/manager/rooms/index.php';
+        require __DIR__ . '/../../Views/layouts/workspace.php';
+    }
+
+    public static function edit(): void
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        $db = Database::getConnection();
+        $buildingId = Form::id($_GET['building_id'] ?? null);
+        $building = $buildingId === null ? null : (Building::visible($db, $user, $buildingId)[0] ?? null);
+        if ($building === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return;
+        }
+
+        $roomId = Form::id($_GET['id'] ?? null);
+        $room = $roomId === null ? null : (Room::inBuilding($db, $buildingId, null, '', $roomId)[0] ?? null);
+        if (isset($_GET['id']) && $room === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy phòng trong phạm vi của bạn.';
+            return;
+        }
+
+        $floors = Building::floors($db, $buildingId);
+        $values = [
+            'floor_id' => (string) ($room['floor_id'] ?? Form::id($_GET['floor_id'] ?? null) ?? $floors[0]['id'] ?? ''),
+            'room_code' => $room['room_code'] ?? '',
+            'base_price' => $room['base_price'] ?? '',
+            'max_occupants' => (string) ($room['max_occupants'] ?? ''),
+        ];
+        $errors = [];
+        $boardUrl = Config::url('/manager/rooms?building_id=' . $buildingId);
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!Form::hasValidToken()) {
+                http_response_code(403);
+                echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
+                return;
+            }
+            $values = [
+                'floor_id' => Form::text($_POST, 'floor_id'),
+                'room_code' => mb_strtoupper(Form::text($_POST, 'room_code'), 'UTF-8'),
+                'base_price' => Form::text($_POST, 'base_price'),
+                'max_occupants' => Form::text($_POST, 'max_occupants'),
+            ];
+            $floorId = Form::id($values['floor_id']);
+            $capacity = Form::id($values['max_occupants']);
+            $errors = self::validate($values, $floors, $floorId, $capacity);
+            if (!$errors) {
+                try {
+                    Room::save($db, $user, $buildingId, $roomId, [
+                        'floor_id' => $floorId,
+                        'room_code' => $values['room_code'],
+                        'base_price' => $values['base_price'],
+                        'max_occupants' => $capacity,
+                    ]);
+                    $_SESSION['room_notice'] = $roomId === null ? 'Đã thêm phòng.' : 'Đã cập nhật phòng.';
+                    header('Location: ' . $boardUrl, true, 303);
+                    return;
+                } catch (DomainException $failure) {
+                    $errors['details'] = $failure->getMessage();
+                } catch (PDOException $failure) {
+                    if ((int) ($failure->errorInfo[1] ?? 0) !== 1062) {
+                        throw $failure;
+                    }
+                    $errors['room_code'] = 'Mã phòng đã tồn tại trong tòa nhà này.';
+                }
+            }
+            http_response_code(422);
+        }
+
+        $title = $roomId === null ? 'Thêm phòng' : 'Sửa phòng';
+        $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
+        $pageView = __DIR__ . '/../../Views/manager/rooms/form.php';
+        require __DIR__ . '/../../Views/layouts/workspace.php';
+    }
+
+    private static function validate(array $values, array $floors, ?int $floorId, ?int $capacity): array
+    {
+        $errors = [];
+        if ($floorId === null || !in_array($floorId, array_map('intval', array_column($floors, 'id')), true)) {
+            $errors['floor_id'] = 'Chọn tầng thuộc tòa nhà đang quản lý.';
+        }
+        if ($values['room_code'] === '' || mb_strlen($values['room_code'], 'UTF-8') > 20) {
+            $errors['room_code'] = 'Nhập mã phòng, tối đa 20 ký tự.';
+        }
+        if (!preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,2})?$/D', $values['base_price'])) {
+            $errors['base_price'] = 'Giá niêm yết cần là số không âm, tối đa 2 số thập phân.';
+        }
+        if ($capacity === null || $capacity > 127) {
+            $errors['max_occupants'] = 'Sức chứa cần là số nguyên từ 1 đến 127.';
+        }
+        return $errors;
+    }
+}

@@ -2,6 +2,7 @@
 
 <p class="workspace-actions">
     <a class="workspace-button" href="<?= $escape(Config::url('/admin/buildings/edit')) ?>">Thêm tòa nhà</a>
+    <a href="<?= $escape(Config::url('/manager/rooms')) ?>">Sơ đồ phòng</a>
 </p>
 <?php if (!$buildings): ?>
     <p class="panel">Chưa có tòa nhà. Thêm tòa nhà và tầng để bắt đầu quản lý phòng.</p>

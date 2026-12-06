@@ -109,3 +109,32 @@ dd:last-child { margin-bottom: 0; }
 .floor-row { display: flex; flex-wrap: wrap; align-items: end; gap: .4rem 1rem; }
 .floor-row > label:first-child { flex: 1 1 12rem; }
 .floor-row .checkbox-label { font-weight: 400; }
+
+.room-filters, .filter-form { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem 1rem; }
+.room-filters { justify-content: space-between; }
+.filter-form label { display: grid; gap: .25rem; font-weight: 650; }
+.filter-form select {
+    min-height: 2.75rem;
+    padding: .45rem .6rem;
+    border: 1px solid #93ab9c;
+    border-radius: .4rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+}
+.room-toolbar { margin-top: .75rem; }
+.room-floor { margin-top: 1.2rem; }
+.room-card h3 { margin: 0; }
+.room-status {
+    display: inline-block;
+    padding: .15rem .45rem;
+    border-radius: .3rem;
+    font-weight: 650;
+    background: #e9ebef;
+}
+.room-status.available { background: #dff3e7; color: #18482f; }
+.room-status.occupied { background: #e5eeff; color: #243e66; }
+.room-status.maintenance { background: #fbe9e8; color: #851e1a; }
+.room-status.reserved { background: #f7efd3; color: #564411; }
+.field-error { color: #851e1a; margin: 0; }
+[aria-invalid="true"] { outline: 1px solid #851e1a; }

@@ -197,7 +197,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                     </a>
 
                     <!-- Sơ đồ phòng -->
-                    <a href="<?= $basePath ?>/app/Views/manager/rooms/index.php"
+                    <a href="<?= $basePath ?>/manager/rooms"
                         class="flex items-center justify-between px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-sm transition-all group">
                         <div class="flex items-center gap-3">
                             <svg class="w-5 h-5 text-slate-400 group-hover:text-forest-700 transition-colors"

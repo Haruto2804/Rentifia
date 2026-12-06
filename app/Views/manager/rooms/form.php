@@ -1,0 +1,38 @@
+<?php use App\Core\Form; ?>
+
+<p><a href="<?= $escape($boardUrl) ?>">Về sơ đồ phòng</a></p>
+<p><?= $escape($building['name'] ?? 'Tòa nhà') ?></p>
+<?php if (isset($errors['details'])): ?>
+    <p class="feedback feedback-error" role="alert"><?= $escape($errors['details']) ?></p>
+<?php endif; ?>
+<?php if (!$floors): ?>
+    <p class="panel">Tòa nhà chưa có tầng. Thêm tầng trước khi tạo phòng.</p>
+<?php else: ?>
+    <form class="panel management-form" method="post">
+        <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
+        <label for="room-floor">Tầng</label>
+        <select id="room-floor" name="floor_id" required>
+            <?php foreach ($floors as $floor): ?>
+                <option value="<?= (int) $floor['id'] ?>"<?= $values['floor_id'] === (string) $floor['id'] ? ' selected' : '' ?>>
+                    <?= $escape($floor['name'] ?? 'Tầng') ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+        <?php if (isset($errors['floor_id'])): ?><p class="field-error" role="alert"><?= $escape($errors['floor_id']) ?></p><?php endif; ?>
+
+        <label for="room-code">Mã phòng</label>
+        <input id="room-code" name="room_code" maxlength="20" required value="<?= $escape($values['room_code']) ?>"
+            <?= isset($errors['room_code']) ? 'aria-invalid="true" aria-describedby="room-code-error"' : '' ?>>
+        <?php if (isset($errors['room_code'])): ?><p id="room-code-error" class="field-error" role="alert"><?= $escape($errors['room_code']) ?></p><?php endif; ?>
+
+        <label for="room-price">Giá niêm yết (đồng)</label>
+        <input id="room-price" name="base_price" type="number" min="0" step="0.01" required value="<?= $escape($values['base_price']) ?>">
+        <?php if (isset($errors['base_price'])): ?><p class="field-error" role="alert"><?= $escape($errors['base_price']) ?></p><?php endif; ?>
+
+        <label for="room-capacity">Sức chứa (người)</label>
+        <input id="room-capacity" name="max_occupants" type="number" min="1" max="127" required value="<?= $escape($values['max_occupants']) ?>">
+        <?php if (isset($errors['max_occupants'])): ?><p class="field-error" role="alert"><?= $escape($errors['max_occupants']) ?></p><?php endif; ?>
+
+        <button class="workspace-button" type="submit">Lưu phòng</button>
+    </form>
+<?php endif; ?>

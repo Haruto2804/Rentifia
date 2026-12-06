@@ -11,6 +11,7 @@
                 <?php if ($buildingId === null): ?>
                     <a href="<?= $escape($buildingsUrl . '?id=' . $building['id']) ?>">Xem tòa nhà</a>
                 <?php endif; ?>
+                <p><a href="<?= $escape(\App\Core\Config::url('/manager/rooms?building_id=' . $building['id'])) ?>">Xem sơ đồ phòng</a></p>
             </li>
         <?php endforeach; ?>
     </ul>
