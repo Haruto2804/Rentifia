@@ -251,14 +251,14 @@ $currentEmail    = $_SESSION['email'] ?? 'admin@rentifia.vn';
                             <span>Cấp tài khoản nhân sự</span>
                         </a>
 
-                        <!-- Khách thuê & Cư dân (Tenants) -->
-                        <a href="#"
+                        <!-- Liên kết tài khoản cư dân -->
+                        <a href="<?= $basePath ?>/admin/tenant-links"
                             class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.04] text-xs font-medium transition-colors">
                             <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                             </svg>
-                            <span>Khách thuê (Tenants)</span>
+                            <span>Liên kết tài khoản cư dân</span>
                         </a>
 
                         <!-- Đơn giá dịch vụ chung -->

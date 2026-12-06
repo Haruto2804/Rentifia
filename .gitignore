@@ -12,6 +12,7 @@
 !/storage/logs/.gitkeep
 /storage/pdf_cache/*
 !/storage/pdf_cache/.gitkeep
+/storage/tenant_documents/
 
 # 4. File uploads của người dùng (nếu lưu local thay vì cloud)
 /public/uploads/*

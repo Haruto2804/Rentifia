@@ -2,25 +2,69 @@
 
 namespace App\Controllers\Tenant;
 
+use App\Core\Config;
 use App\Core\Database;
+use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
+use App\Model\Tenant;
+use DomainException;
+use PDOException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../../Core/Form.php';
+require_once __DIR__ . '/../../Models/Tenant.php';
 
 final class ProfileController
 {
     public static function show(): void
     {
         $user = AuthMiddleware::requireRole('tenant');
-        $statement = Database::getConnection()->prepare(
-            'SELECT full_name, email, phone FROM tenants WHERE user_id = :user_id LIMIT 2'
-        );
-        $statement->execute(['user_id' => $user->getId()]);
-        $profiles = $statement->fetchAll();
-        $profile = count($profiles) === 1 ? $profiles[0] : null;
+        $db = Database::getConnection();
+        $userId = (int) $user->getId();
+        $profile = Tenant::forAccount($db, $userId);
+        $values = ['phone' => $profile['phone'] ?? '', 'email' => $profile['email'] ?? ''];
+        $errors = [];
 
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!Form::hasValidToken()) {
+                http_response_code(403);
+                echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
+                return;
+            }
+            if ($profile === null) {
+                http_response_code(404);
+                echo 'Chưa có hồ sơ liên kết với tài khoản.';
+                return;
+            }
+
+            $values = ['phone' => Form::text($_POST, 'phone'), 'email' => Form::text($_POST, 'email')];
+            $phone = Tenant::normalizePhone($values['phone']);
+            $errors = Tenant::contactErrors($phone, $values['email']);
+            if (!$errors) {
+                try {
+                    Tenant::saveContact($db, $userId, [
+                        'phone' => $phone === '' ? null : $phone,
+                        'email' => $values['email'] === '' ? null : $values['email'],
+                    ]);
+                    $_SESSION['contact_notice'] = 'Đã cập nhật thông tin liên hệ.';
+                    header('Location: ' . Config::url('/tenant/profile'), true, 303);
+                    return;
+                } catch (DomainException $failure) {
+                    $errors['details'] = $failure->getMessage();
+                } catch (PDOException $failure) {
+                    if ((int) ($failure->errorInfo[1] ?? 0) !== 1062) {
+                        throw $failure;
+                    }
+                    $errors['phone'] = 'Số điện thoại đã có trong một hồ sơ khác.';
+                }
+            }
+            http_response_code(422);
+        }
+
+        $notice = $_SESSION['contact_notice'] ?? '';
+        unset($_SESSION['contact_notice']);
         $title = 'Hồ sơ của tôi';
-        $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
+        $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
         $pageView = __DIR__ . '/../../Views/tenant/profile.php';
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }

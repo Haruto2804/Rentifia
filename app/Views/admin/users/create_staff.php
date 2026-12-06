@@ -1,3 +1,4 @@
+<p><a href="<?= $escape(\App\Core\Config::url('/admin/tenant-links')) ?>">Liên kết tài khoản cư dân</a></p>
 <?php if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
 <?php endif; ?>

@@ -1,0 +1,171 @@
+<?php
+
+namespace App\Controllers\Manager;
+
+use App\Core\Config;
+use App\Core\Database;
+use App\Core\Form;
+use App\Middlewares\AuthMiddleware;
+use App\Model\Building;
+use App\Model\Tenant;
+use App\Services\TenantDocuments;
+use DomainException;
+use InvalidArgumentException;
+use PDOException;
+use Throwable;
+
+require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../../Core/Form.php';
+require_once __DIR__ . '/../../Models/Tenant.php';
+require_once __DIR__ . '/../../Services/TenantDocuments.php';
+
+final class TenantController
+{
+    public static function index(): void
+    {
+        $manager = AuthMiddleware::requireRole('manager');
+        $db = Database::getConnection();
+        $buildings = Building::visible($db, $manager);
+        $buildingId = isset($_GET['building_id'])
+            ? Form::id($_GET['building_id'])
+            : (isset($buildings[0]) ? (int) $buildings[0]['id'] : null);
+        $building = $buildingId === null ? null : (Building::visible($db, $manager, $buildingId)[0] ?? null);
+        if (isset($_GET['building_id']) && $building === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return;
+        }
+
+        $residents = $buildingId === null ? [] : Tenant::inBuilding($db, $manager, $buildingId);
+        $notice = $_SESSION['resident_notice'] ?? '';
+        unset($_SESSION['resident_notice']);
+        $title = 'Hồ sơ cư dân';
+        $dashboardUrl = AuthMiddleware::dashboardUrl('manager');
+        $pageView = __DIR__ . '/../../Views/manager/tenants/index.php';
+        require __DIR__ . '/../../Views/layouts/workspace.php';
+    }
+
+    public static function edit(): void
+    {
+        $manager = AuthMiddleware::requireRole('manager');
+        $db = Database::getConnection();
+        $buildingId = Form::id($_GET['building_id'] ?? null);
+        $building = $buildingId === null ? null : (Building::visible($db, $manager, $buildingId)[0] ?? null);
+        if ($building === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return;
+        }
+
+        $id = Form::id($_GET['id'] ?? null);
+        $resident = $id === null ? null : (Tenant::inBuilding($db, $manager, $buildingId, $id)[0] ?? null);
+        if (isset($_GET['id']) && $resident === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy hồ sơ trong phạm vi của bạn.';
+            return;
+        }
+
+        $values = [];
+        foreach (['full_name', 'cccd', 'phone', 'email', 'hometown'] as $field) {
+            $values[$field] = $resident[$field] ?? '';
+        }
+        $listUrl = Config::url('/manager/tenants?building_id=' . $buildingId);
+        $errors = [];
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!Form::hasValidToken()) {
+                http_response_code(403);
+                echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
+                return;
+            }
+
+            foreach (array_keys($values) as $field) {
+                $values[$field] = Form::text($_POST, $field);
+            }
+
+            $phone = Tenant::normalizePhone($values['phone']);
+            $errors = self::validate($values, $phone);
+            if (!$errors) {
+                $documents = [];
+                $stored = false;
+                try {
+                    foreach (['front', 'back'] as $side) {
+                        $key = TenantDocuments::upload($_FILES['cccd_' . $side] ?? null);
+                        if ($key !== null) {
+                            $documents[$side] = $key;
+                        }
+                    }
+
+                    $result = Tenant::saveForManager($db, $manager, $buildingId, $id, [
+                        'full_name' => $values['full_name'],
+                        'cccd' => $values['cccd'],
+                        'phone' => $phone === '' ? null : $phone,
+                        'email' => $values['email'] === '' ? null : $values['email'],
+                        'hometown' => $values['hometown'] === '' ? null : $values['hometown'],
+                    ], $documents);
+                    $stored = true;
+                    foreach ($result['replaced'] as $old) {
+                        TenantDocuments::remove($old);
+                    }
+                    $_SESSION['resident_notice'] = 'Đã lưu hồ sơ cư dân.';
+                    header('Location: ' . $listUrl, true, 303);
+                    return;
+                } catch (InvalidArgumentException $failure) {
+                    $errors['cccd_' . $side] = $failure->getMessage();
+                } catch (DomainException $failure) {
+                    $errors['details'] = $failure->getMessage();
+                } catch (PDOException $failure) {
+                    if ((int) ($failure->errorInfo[1] ?? 0) !== 1062) {
+                        throw $failure;
+                    }
+                    $field = str_contains($failure->getMessage(), 'cccd') ? 'cccd' : 'phone';
+                    $errors[$field] = $field === 'cccd'
+                        ? 'CCCD đã có trong một hồ sơ khác.'
+                        : 'Số điện thoại đã có trong một hồ sơ khác.';
+                } finally {
+                    if (!$stored) {
+                        foreach ($documents as $key) {
+                            TenantDocuments::remove($key);
+                        }
+                    }
+                }
+            }
+            http_response_code(422);
+        }
+
+        $title = $id === null ? 'Thêm hồ sơ cư dân' : 'Sửa hồ sơ cư dân';
+        $dashboardUrl = AuthMiddleware::dashboardUrl('manager');
+        $pageView = __DIR__ . '/../../Views/manager/tenants/form.php';
+        require __DIR__ . '/../../Views/layouts/workspace.php';
+    }
+
+    public static function document(): void
+    {
+        $manager = AuthMiddleware::requireRole('manager');
+        $buildingId = Form::id($_GET['building_id'] ?? null);
+        $id = Form::id($_GET['id'] ?? null);
+        $side = Form::text($_GET, 'side');
+        if ($buildingId !== null && $id !== null && in_array($side, ['front', 'back'], true)) {
+            $resident = Tenant::inBuilding(Database::getConnection(), $manager, $buildingId, $id)[0] ?? null;
+            if (TenantDocuments::send($resident['cccd_' . $side . '_key'] ?? null)) {
+                return;
+            }
+        }
+        http_response_code(404);
+        echo 'Không tìm thấy ảnh giấy tờ trong phạm vi của bạn.';
+    }
+
+    private static function validate(array $values, string $phone): array
+    {
+        $errors = Tenant::contactErrors($phone, $values['email']);
+        if ($values['full_name'] === '' || mb_strlen($values['full_name'], 'UTF-8') > 100) {
+            $errors['full_name'] = 'Nhập họ và tên, tối đa 100 ký tự.';
+        }
+        if (!preg_match('/^[0-9]{12}$/D', $values['cccd'])) {
+            $errors['cccd'] = 'CCCD phải gồm đúng 12 chữ số.';
+        }
+        if (mb_strlen($values['hometown'], 'UTF-8') > 100) {
+            $errors['hometown'] = 'Quê quán tối đa 100 ký tự.';
+        }
+        return $errors;
+    }
+}

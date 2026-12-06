@@ -2,14 +2,18 @@
 
 use App\Controllers\Admin\BuildingController;
 use App\Controllers\Admin\StaffAccountController;
+use App\Controllers\Admin\TenantLinkController;
 use App\Controllers\Manager\BuildingAccessController;
 use App\Controllers\Manager\RoomController;
+use App\Controllers\Manager\TenantController;
 use App\Controllers\Tenant\ProfileController;
 
 require_once __DIR__ . '/../app/Controllers/Admin/BuildingController.php';
 require_once __DIR__ . '/../app/Controllers/Admin/StaffAccountController.php';
+require_once __DIR__ . '/../app/Controllers/Admin/TenantLinkController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/BuildingAccessController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/RoomController.php';
+require_once __DIR__ . '/../app/Controllers/Manager/TenantController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/ProfileController.php';
 
 $home = '/app/Views/index.php';
@@ -36,7 +40,7 @@ foreach ($views as $uri => $methods) {
 }
 
 $routes['/manager/buildings'] = [['GET', 'HEAD'], [BuildingAccessController::class, 'index']];
-$routes['/tenant/profile'] = [['GET', 'HEAD'], [ProfileController::class, 'show']];
+$routes['/tenant/profile'] = [['GET', 'HEAD', 'POST'], [ProfileController::class, 'show']];
 
 $routes['/admin/users'] = [['GET', 'HEAD', 'POST'], [StaffAccountController::class, 'index']];
 
@@ -46,5 +50,11 @@ $routes['/admin/buildings/edit'] = [['GET', 'HEAD', 'POST'], [BuildingController
 $routes['/manager/rooms'] = [['GET', 'HEAD'], [RoomController::class, 'index']];
 $routes['/app/Views/manager/rooms/index.php'] = $routes['/manager/rooms'];
 $routes['/manager/rooms/edit'] = [['GET', 'HEAD', 'POST'], [RoomController::class, 'edit']];
+
+$routes['/manager/tenants'] = [['GET', 'HEAD'], [TenantController::class, 'index']];
+$routes['/app/Views/manager/tenants/index.php'] = $routes['/manager/tenants'];
+$routes['/manager/tenants/edit'] = [['GET', 'HEAD', 'POST'], [TenantController::class, 'edit']];
+$routes['/manager/tenants/document'] = [['GET', 'HEAD'], [TenantController::class, 'document']];
+$routes['/admin/tenant-links'] = [['GET', 'HEAD', 'POST'], [TenantLinkController::class, 'index']];
 
 return $routes;

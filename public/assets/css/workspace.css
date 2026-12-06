@@ -138,3 +138,9 @@ dd:last-child { margin-bottom: 0; }
 .room-status.reserved { background: #f7efd3; color: #564411; }
 .field-error { color: #851e1a; margin: 0; }
 [aria-invalid="true"] { outline: 1px solid #851e1a; }
+
+.table-scroll { overflow-x: auto; margin: 1rem 0; }
+.workspace-table { width: 100%; border-collapse: collapse; background: #fff; }
+.workspace-table th, .workspace-table td { padding: .65rem .8rem; border-bottom: 1px solid #d9e5db; text-align: left; }
+.workspace-table th { background: #eaf2eb; }
+.management-form input[type="file"] { margin-bottom: .5rem; }

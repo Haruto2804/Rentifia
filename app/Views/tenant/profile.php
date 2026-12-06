@@ -1,12 +1,24 @@
+<?php use App\Core\Form; ?>
+
 <?php if ($profile === null): ?>
     <p class="panel">Chưa có hồ sơ cư dân khả dụng. Vui lòng liên hệ quản lý để kiểm tra liên kết với tài khoản.</p>
 <?php else: ?>
-    <dl class="panel">
-        <dt>Họ và tên</dt>
-        <dd><?= $escape($profile['full_name'] ?? 'Chưa cập nhật') ?></dd>
-        <dt>Email</dt>
-        <dd><?= $escape($profile['email'] ?? 'Chưa cập nhật') ?></dd>
-        <dt>Số điện thoại</dt>
-        <dd><?= $escape($profile['phone'] ?? 'Chưa cập nhật') ?></dd>
-    </dl>
+    <p class="panel">Họ và tên <strong><?= $escape($profile['full_name'] ?? 'Chưa cập nhật') ?></strong></p>
+    <?php if ($notice !== ''): ?>
+        <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
+    <?php endif; ?>
+    <?php if (isset($errors['details'])): ?>
+        <p class="feedback feedback-error" role="alert"><?= $escape($errors['details']) ?></p>
+    <?php endif; ?>
+    <form class="panel management-form" method="post">
+        <h2>Thông tin liên hệ</h2>
+        <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
+        <label for="profile-phone">Số điện thoại</label>
+        <input id="profile-phone" name="phone" type="tel" autocomplete="tel" maxlength="24" value="<?= $escape($values['phone']) ?>">
+        <?php if (isset($errors['phone'])): ?><p class="field-error" role="alert"><?= $escape($errors['phone']) ?></p><?php endif; ?>
+        <label for="profile-email">Email liên hệ</label>
+        <input id="profile-email" name="email" type="email" autocomplete="email" maxlength="100" value="<?= $escape($values['email']) ?>">
+        <?php if (isset($errors['email'])): ?><p class="field-error" role="alert"><?= $escape($errors['email']) ?></p><?php endif; ?>
+        <button class="workspace-button" type="submit">Lưu thông tin liên hệ</button>
+    </form>
 <?php endif; ?>

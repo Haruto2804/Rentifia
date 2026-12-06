@@ -21,6 +21,7 @@ $roles = [
     'demo_manager_b' => 'manager',
     'demo_tenant_a' => 'tenant',
     'demo_tenant_b' => 'tenant',
+    'demo_tenant_link' => 'tenant',
 ];
 $password = 'RentifiaDemo2026!';
 $db = null;
@@ -57,8 +58,13 @@ try {
         $accountIds[$username] = (int) $db->lastInsertId();
     }
 
-    $findBuilding = $db->prepare('SELECT manager_id FROM buildings WHERE name = :name AND address = :address FOR UPDATE');
+    $findBuilding = $db->prepare('SELECT id, manager_id FROM buildings WHERE name = :name AND address = :address FOR UPDATE');
     $insertBuilding = $db->prepare('INSERT INTO buildings (name, address, manager_id) VALUES (:name, :address, :manager_id)');
+    $findFloor = $db->prepare('SELECT id FROM floors WHERE building_id = :building AND name = :name LIMIT 1');
+    $insertFloor = $db->prepare('INSERT INTO floors (building_id, name) VALUES (:building, :name)');
+    $supportsIntake = (bool) $db->query("SHOW COLUMNS FROM tenants LIKE 'intake_building_id'")->fetch();
+    $setIntake = $supportsIntake ? $db->prepare('UPDATE tenants SET intake_building_id = :building
+        WHERE user_id = :user_id AND cccd = :cccd AND intake_building_id IS NULL') : null;
     $findTenant = $db->prepare('SELECT user_id, cccd FROM tenants WHERE user_id = :user_id OR cccd = :cccd FOR UPDATE');
     $insertTenant = $db->prepare('INSERT INTO tenants (user_id, full_name, cccd, email)
         VALUES (:user_id, :full_name, :cccd, :email)');
@@ -71,8 +77,20 @@ try {
         $matches = $findBuilding->fetchAll();
         if (!$matches) {
             $insertBuilding->execute($building + ['manager_id' => $managerId]);
-        } elseif (count($matches) !== 1 || (int) $matches[0]['manager_id'] !== $managerId) {
-            throw new RuntimeException("Tòa nhà mẫu $label trùng dữ liệu hiện có.");
+            $buildingId = (int) $db->lastInsertId();
+        } else {
+            if (count($matches) !== 1 || (int) $matches[0]['manager_id'] !== $managerId) {
+                throw new RuntimeException("Tòa nhà mẫu $label trùng dữ liệu hiện có.");
+            }
+            $buildingId = (int) $matches[0]['id'];
+        }
+
+        foreach (['Tầng 1', 'Tầng 2'] as $floorName) {
+            $floor = ['building' => $buildingId, 'name' => $floorName];
+            $findFloor->execute($floor);
+            if (!$findFloor->fetchColumn()) {
+                $insertFloor->execute($floor);
+            }
         }
 
         $userId = $accountIds["demo_tenant_$site"];
@@ -87,6 +105,7 @@ try {
         } elseif (count($matches) !== 1 || (int) $matches[0]['user_id'] !== $userId || $matches[0]['cccd'] !== $cccd) {
             throw new RuntimeException("Hồ sơ mẫu $label trùng dữ liệu hiện có.");
         }
+        $setIntake?->execute($tenant + ['building' => $buildingId]);
     }
 
     $db->commit();
