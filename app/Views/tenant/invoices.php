@@ -1,0 +1,33 @@
+<?php
+
+use App\Core\Config;
+use App\Model\Invoice;
+
+$formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
+?>
+<?php if (!$invoices): ?>
+    <p class="panel">Bạn chưa có hóa đơn nào.</p>
+<?php else: ?>
+    <div class="table-scroll">
+        <table class="workspace-table">
+            <thead><tr><th>Mã hóa đơn</th><th>Phòng</th><th>Kỳ</th><th>Tổng tiền</th><th>Đã đóng</th><th>Còn lại</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead>
+            <tbody>
+                <?php foreach ($invoices as $inv):
+                    $rem = max(0, (float) $inv['total_amount'] - (float) ($inv['paid_amount'] ?? 0));
+                    $st = strtoupper($inv['status'] ?? '');
+                ?>
+                    <tr>
+                        <td><?= $escape($inv['invoice_code']) ?></td>
+                        <td><?= $escape($inv['building_name']) ?> · <?= $escape($inv['room_code']) ?></td>
+                        <td><?= (int) $inv['billing_month'] ?>/<?= (int) $inv['billing_year'] ?></td>
+                        <td><?= $escape($formatMoney($inv['total_amount'])) ?></td>
+                        <td><?= $escape($formatMoney($inv['paid_amount'])) ?></td>
+                        <td><?= $escape($formatMoney((string) $rem)) ?></td>
+                        <td><?= $escape(Invoice::STATUSES[$st] ?? $st) ?></td>
+                        <td><a href="<?= $escape(Config::url('/tenant/invoices/show?id=' . $inv['id'])) ?>">Xem chi tiết</a></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+<?php endif; ?>

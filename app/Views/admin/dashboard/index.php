@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../../Middlewares/AuthMiddleware.php';
 $currentUsername = $_SESSION['username'] ?? 'Admin';
 $currentRole     = $_SESSION['role'] ?? 'admin';
 $currentEmail    = $_SESSION['email'] ?? 'admin@rentifia.vn';
+$basePath        = \App\Core\Config::basePath();
 ?>
 <!DOCTYPE html>
 <html lang="vi" class="dark">
@@ -207,7 +208,7 @@ $currentEmail    = $_SESSION['email'] ?? 'admin@rentifia.vn';
                         </a>
 
                         <!-- Hợp đồng thuê lưu trú -->
-                        <a href="#"
+                        <a href="<?= $basePath ?>/manager/contracts"
                             class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.04] text-xs font-medium transition-colors">
                             <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -219,7 +220,7 @@ $currentEmail    = $_SESSION['email'] ?? 'admin@rentifia.vn';
                         </a>
 
                         <!-- Chốt chỉ số Điện/Nước kèm ảnh Cloudinary -->
-                        <a href="#"
+                        <a href="<?= $basePath ?>/manager/meters"
                             class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.04] text-xs font-medium transition-colors">
                             <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -229,7 +230,7 @@ $currentEmail    = $_SESSION['email'] ?? 'admin@rentifia.vn';
                         </a>
 
                         <!-- Hóa đơn & Gạch nợ VietQR -->
-                        <a href="#"
+                        <a href="<?= $basePath ?>/manager/invoices"
                             class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.04] text-xs font-medium transition-colors">
                             <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <rect x="2" y="5" width="20" height="14" rx="2" stroke-width="2" />
@@ -271,7 +272,7 @@ $currentEmail    = $_SESSION['email'] ?? 'admin@rentifia.vn';
                         </a>
 
                         <!-- Đơn giá dịch vụ chung -->
-                        <a href="#"
+                        <a href="<?= $basePath ?>/manager/services"
                             class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.04] text-xs font-medium transition-colors">
                             <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <circle cx="12" cy="12" r="9" stroke-width="2" />
@@ -297,7 +298,7 @@ $currentEmail    = $_SESSION['email'] ?? 'admin@rentifia.vn';
                         <span>Cài đặt hệ thống & VietQR</span>
                     </a>
 
-                    <a href="#"
+                    <a href="<?= $basePath ?>/manager/reports"
                         class="flex items-center gap-3 px-3.5 py-2 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.04] text-xs font-medium transition-colors">
                         <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"

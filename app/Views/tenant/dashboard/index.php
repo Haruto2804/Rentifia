@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../../Middlewares/AuthMiddleware.php';
 $currentUsername = $_SESSION['username'] ?? 'nhathoang_tenent';
 $currentRole     = $_SESSION['role'] ?? 'tenant';
 $currentEmail    = $_SESSION['email'] ?? 'nhathoang.tenant@rentifia.vn';
+$basePath        = \App\Core\Config::basePath();
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -108,7 +109,7 @@ $currentEmail    = $_SESSION['email'] ?? 'nhathoang.tenant@rentifia.vn';
                     </a>
 
                     <!-- Hóa đơn & Thanh toán -->
-                    <a href="#" class="flex items-center justify-between px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 font-medium text-sm">
+                    <a href="<?= $basePath ?>/tenant/invoices" class="flex items-center justify-between px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 font-medium text-sm">
                         <div class="flex items-center gap-3">
                             <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2zM10 8.5a.5.5 0 11-1 0 .5.5 0 011 0zm5 5a.5.5 0 11-1 0 .5.5 0 011 0z"/></svg>
                             <span>Hóa đơn tháng</span>
@@ -117,13 +118,13 @@ $currentEmail    = $_SESSION['email'] ?? 'nhathoang.tenant@rentifia.vn';
                     </a>
 
                     <!-- Hợp đồng phòng -->
-                    <a href="#" class="flex items-center gap-3 px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 font-medium text-sm">
+                    <a href="<?= $basePath ?>/tenant/contracts" class="flex items-center gap-3 px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 font-medium text-sm">
                         <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                         <span>Hợp đồng lưu trú</span>
                     </a>
 
                     <!-- Báo hỏng / Sự cố -->
-                    <a href="#" class="flex items-center justify-between px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 font-medium text-sm">
+                    <a href="<?= $basePath ?>/tenant/feedbacks" class="flex items-center justify-between px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 font-medium text-sm">
                         <div class="flex items-center gap-3">
                             <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                             <span>Gửi báo hỏng</span>

@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Model;
+
+use PDO;
+
+require_once __DIR__ . '/Building.php';
+
+final class Report
+{
+    public static function summary(PDO $db, User $user, ?int $buildingId = null, ?int $year = null, ?int $month = null): array
+    {
+        $buildings = Building::inventory($db, $user, $buildingId);
+        if (!$buildings) {
+            return [
+                'buildings' => [],
+                'totals' => [
+                    'room_count' => 0,
+                    'occupied_count' => 0,
+                    'available_count' => 0,
+                    'occupancy_rate' => 0.0,
+                    'total_billed' => '0.00',
+                    'total_collected' => '0.00',
+                    'outstanding_debt' => '0.00',
+                ],
+            ];
+        }
+
+        $ids = array_map('intval', array_column($buildings, 'id'));
+        $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+
+        $periodFilter = '';
+        $periodParams = [];
+        if ($year !== null) {
+            $periodFilter .= ' AND i.billing_year = ?';
+            $periodParams[] = $year;
+        }
+        if ($month !== null) {
+            $periodFilter .= ' AND i.billing_month = ?';
+            $periodParams[] = $month;
+        }
+
+        // Doanh thu phát sinh kỳ (không cộng lại previous_debt để tránh đếm trùng nợ cũ)
+        $billedStmt = $db->prepare("SELECT r.building_id,
+                COALESCE(SUM(GREATEST(0, COALESCE(i.room_amount, 0) + COALESCE(i.utility_amount, 0) + COALESCE(i.service_amount, 0) - COALESCE(i.discount_or_deduction, 0))), 0) AS total_billed
+            FROM invoices i
+            JOIN rooms r ON r.id = i.room_id
+            WHERE r.building_id IN ($placeholders) AND UPPER(i.status) <> 'CANCELLED' $periodFilter
+            GROUP BY r.building_id");
+        $billedStmt->execute(array_merge($ids, $periodParams));
+        $billedMap = $billedStmt->fetchAll(PDO::FETCH_KEY_PAIR);
+
+        // Thực thu theo phiếu thu (lọc theo kỳ hóa đơn hoặc tháng/năm thu)
+        $payPeriod = '';
+        $payParams = [];
+        if ($year !== null) {
+            $payPeriod .= ' AND i.billing_year = ?';
+            $payParams[] = $year;
+        }
+        if ($month !== null) {
+            $payPeriod .= ' AND i.billing_month = ?';
+            $payParams[] = $month;
+        }
+        $paidStmt = $db->prepare("SELECT r.building_id, COALESCE(SUM(p.amount_paid), 0) AS total_collected
+            FROM payments p
+            JOIN invoices i ON i.id = p.invoice_id
+            JOIN rooms r ON r.id = i.room_id
+            WHERE r.building_id IN ($placeholders) $payPeriod
+            GROUP BY r.building_id");
+        $paidStmt->execute(array_merge($ids, $payParams));
+        $paidMap = $paidStmt->fetchAll(PDO::FETCH_KEY_PAIR);
+
+        // Dư nợ hiện tại (chỉ tính các hóa đơn chưa chuyển nợ để không thu/đếm hai lần)
+        $debtStmt = $db->prepare("SELECT r.building_id,
+                COALESCE(SUM(GREATEST(0, COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0))), 0) AS outstanding_debt
+            FROM invoices i
+            JOIN rooms r ON r.id = i.room_id
+            WHERE r.building_id IN ($placeholders)
+              AND i.carried_to_invoice_id IS NULL
+              AND UPPER(i.status) IN ('UNPAID', 'PARTIAL', 'OVERDUE')
+            GROUP BY r.building_id");
+        $debtStmt->execute($ids);
+        $debtMap = $debtStmt->fetchAll(PDO::FETCH_KEY_PAIR);
+
+        $rows = [];
+        $totRooms = 0;
+        $totOcc = 0;
+        $totAvail = 0;
+        $totBilled = 0.0;
+        $totCollected = 0.0;
+        $totDebt = 0.0;
+
+        foreach ($buildings as $b) {
+            $bid = (int) $b['id'];
+            $rooms = (int) ($b['room_count'] ?? 0);
+            $occ = (int) ($b['occupied_count'] ?? 0);
+            $avail = (int) ($b['available_count'] ?? 0);
+            $billed = (float) ($billedMap[$bid] ?? 0);
+            $collected = (float) ($paidMap[$bid] ?? 0);
+            $debt = (float) ($debtMap[$bid] ?? 0);
+
+            $totRooms += $rooms;
+            $totOcc += $occ;
+            $totAvail += $avail;
+            $totBilled += $billed;
+            $totCollected += $collected;
+            $totDebt += $debt;
+
+            $rows[] = $b + [
+                'occupancy_rate' => $rooms > 0 ? round(($occ / $rooms) * 100, 1) : 0.0,
+                'total_billed' => number_format($billed, 2, '.', ''),
+                'total_collected' => number_format($collected, 2, '.', ''),
+                'outstanding_debt' => number_format($debt, 2, '.', ''),
+            ];
+        }
+
+        return [
+            'buildings' => $rows,
+            'totals' => [
+                'room_count' => $totRooms,
+                'occupied_count' => $totOcc,
+                'available_count' => $totAvail,
+                'occupancy_rate' => $totRooms > 0 ? round(($totOcc / $totRooms) * 100, 1) : 0.0,
+                'total_billed' => number_format($totBilled, 2, '.', ''),
+                'total_collected' => number_format($totCollected, 2, '.', ''),
+                'outstanding_debt' => number_format($totDebt, 2, '.', ''),
+            ],
+        ];
+    }
+}

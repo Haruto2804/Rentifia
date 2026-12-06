@@ -1,0 +1,30 @@
+<?php
+
+use App\Model\Contract;
+
+$formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
+?>
+<?php if (!$contracts): ?>
+    <p class="panel">Bạn chưa có hợp đồng lưu trú nào.</p>
+<?php else: ?>
+    <div class="table-scroll">
+        <table class="workspace-table">
+            <thead><tr><th>Mã HĐ</th><th>Tòa nhà / Phòng</th><th>Người đại diện</th><th>Thời hạn</th><th>Giá thuê</th><th>Tiền cọc</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+                <?php foreach ($contracts as $c):
+                    $st = strtoupper($c['status'] ?? '');
+                ?>
+                    <tr>
+                        <td><?= $escape($c['contract_code']) ?></td>
+                        <td><?= $escape($c['building_name']) ?> · <?= $escape($c['room_code']) ?> (<?= $escape($c['floor_name']) ?>)</td>
+                        <td><?= $escape($c['representative_name']) ?></td>
+                        <td><?= $escape((string) $c['start_date']) ?> → <?= $escape((string) ($c['end_date'] ?? 'Không thời hạn')) ?></td>
+                        <td><?= $escape($formatMoney($c['agreed_rent_price'])) ?></td>
+                        <td><?= $escape($formatMoney($c['deposit_amount'])) ?></td>
+                        <td><?= $escape(Contract::STATUSES[$st] ?? $st) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+<?php endif; ?>

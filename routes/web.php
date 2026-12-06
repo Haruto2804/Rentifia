@@ -8,9 +8,11 @@ use App\Controllers\Manager\BuildingAccessController;
 use App\Controllers\Manager\ContractController;
 use App\Controllers\Manager\InvoiceController;
 use App\Controllers\Manager\MeterController;
+use App\Controllers\Manager\OperationsController;
 use App\Controllers\Manager\RoomController;
 use App\Controllers\Manager\ServiceResidenceController;
 use App\Controllers\Manager\TenantController;
+use App\Controllers\Tenant\PortalController;
 use App\Controllers\Tenant\ProfileController;
 
 require_once __DIR__ . '/../app/Controllers/Admin/BuildingController.php';
@@ -21,9 +23,11 @@ require_once __DIR__ . '/../app/Controllers/Manager/BuildingAccessController.php
 require_once __DIR__ . '/../app/Controllers/Manager/ContractController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/InvoiceController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/MeterController.php';
+require_once __DIR__ . '/../app/Controllers/Manager/OperationsController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/RoomController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/ServiceResidenceController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/TenantController.php';
+require_once __DIR__ . '/../app/Controllers/Tenant/PortalController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/ProfileController.php';
 
 $home = '/app/Views/index.php';
@@ -86,7 +90,15 @@ $routes['/manager/meters/image'] = [['GET', 'HEAD'], [MeterController::class, 'i
 $routes['/manager/invoices'] = [['GET', 'HEAD', 'POST'], [InvoiceController::class, 'index']];
 $routes['/app/Views/manager/invoices/index.php'] = $routes['/manager/invoices'];
 $routes['/manager/invoices/show'] = [['GET', 'HEAD'], [InvoiceController::class, 'show']];
+$routes['/manager/payments/record'] = [['POST'], [OperationsController::class, 'recordPayment']];
+$routes['/manager/feedbacks'] = [['GET', 'HEAD', 'POST'], [OperationsController::class, 'feedbacks']];
+$routes['/manager/reports'] = [['GET', 'HEAD'], [OperationsController::class, 'reports']];
+$routes['/app/Views/manager/reports/index.php'] = $routes['/manager/reports'];
 $routes['/invoice'] = [['GET', 'HEAD'], [PublicInvoiceController::class, 'show']];
+$routes['/tenant/contracts'] = [['GET', 'HEAD'], [PortalController::class, 'contracts']];
+$routes['/tenant/invoices'] = [['GET', 'HEAD'], [PortalController::class, 'invoices']];
+$routes['/tenant/invoices/show'] = [['GET', 'HEAD'], [PortalController::class, 'invoiceShow']];
+$routes['/tenant/feedbacks'] = [['GET', 'HEAD', 'POST'], [PortalController::class, 'feedbacks']];
 $routes['/admin/tenant-links'] = [['GET', 'HEAD', 'POST'], [TenantLinkController::class, 'index']];
 
 return $routes;

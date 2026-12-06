@@ -256,6 +256,22 @@
                         </svg>
                         <span>Hồ sơ cư dân</span>
                     </a>
+                    <a href="<?= $basePath ?>/manager/services"
+                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-sm transition-all">
+                        <span>Bảng giá dịch vụ</span>
+                    </a>
+                    <a href="<?= $basePath ?>/manager/residence"
+                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-sm transition-all">
+                        <span>Cư trú (R2) & Xe</span>
+                    </a>
+                    <a href="<?= $basePath ?>/manager/feedbacks"
+                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-sm transition-all">
+                        <span>Phản ánh phòng</span>
+                    </a>
+                    <a href="<?= $basePath ?>/manager/reports"
+                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-sm transition-all">
+                        <span>Báo cáo vận hành</span>
+                    </a>
                 </div>
 
                 <!-- Mục Cài đặt & Chung -->
