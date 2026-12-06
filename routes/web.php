@@ -25,7 +25,6 @@ $views = [
     '/app/Views/auth/register_sucessful.php' => ['GET', 'HEAD'],
     '/app/Views/auth/logout.php' => ['GET', 'POST'],
     '/app/Views/admin/dashboard/index.php' => ['GET', 'HEAD'],
-    '/app/Views/manager/dashboard/index.php' => ['GET', 'HEAD'],
     '/app/Views/tenant/dashboard/index.php' => ['GET', 'HEAD'],
     '/app/Views/unauthorized.php' => ['GET', 'HEAD'],
 ];
@@ -39,6 +38,7 @@ foreach ($views as $uri => $methods) {
     $routes[$uri] = [$methods, $uri];
 }
 
+$routes['/app/Views/manager/dashboard/index.php'] = [['GET', 'HEAD'], [BuildingAccessController::class, 'dashboard']];
 $routes['/manager/buildings'] = [['GET', 'HEAD'], [BuildingAccessController::class, 'index']];
 $routes['/tenant/profile'] = [['GET', 'HEAD', 'POST'], [ProfileController::class, 'show']];
 

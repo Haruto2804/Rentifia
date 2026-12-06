@@ -1,6 +1,8 @@
+<?php use App\Core\Config; ?>
+
 <?php if (!$buildings): ?>
     <p class="panel"><?= $buildingId === null
-        ? 'Chưa có tòa nhà trong phạm vi quản lý.'
+        ? 'Bạn chưa được phân công tòa nhà.'
         : 'Không tìm thấy tòa nhà trong phạm vi của bạn.' ?></p>
 <?php else: ?>
     <ul class="building-list">
@@ -8,14 +10,34 @@
             <li class="panel">
                 <h2><?= $escape($building['name'] ?? 'Tòa nhà') ?></h2>
                 <p><?= $escape($building['address'] ?? 'Chưa có địa chỉ') ?></p>
-                <?php if ($buildingId === null): ?>
-                    <a href="<?= $escape($buildingsUrl . '?id=' . $building['id']) ?>">Xem tòa nhà</a>
-                <?php endif; ?>
-                <p><a href="<?= $escape(\App\Core\Config::url('/manager/rooms?building_id=' . $building['id'])) ?>">Xem sơ đồ phòng</a></p>
+                <p><?= (int) $building['floor_count'] ?> tầng · <?= (int) $building['room_count'] ?> phòng · <?= (int) $building['available_count'] ?> phòng trống</p>
+                <div class="workspace-actions">
+                    <?php if ($buildingId === null): ?>
+                        <a href="<?= $escape($buildingsUrl . '?id=' . $building['id']) ?>">Xem các tầng</a>
+                    <?php endif; ?>
+                    <a href="<?= $escape(Config::url('/manager/rooms?building_id=' . $building['id'])) ?>">Xem phòng</a>
+                    <?php if ((int) $building['floor_count'] > 0): ?>
+                        <a href="<?= $escape(Config::url('/manager/rooms/edit?building_id=' . $building['id'])) ?>">Thêm phòng</a>
+                    <?php endif; ?>
+                </div>
             </li>
         <?php endforeach; ?>
     </ul>
 <?php endif; ?>
 <?php if ($buildingId !== null): ?>
+    <?php if ($floors): ?>
+        <section class="panel">
+            <h2>Các tầng của tòa nhà</h2>
+            <ul>
+                <?php foreach ($floors as $floor): ?>
+                    <li>
+                        <a href="<?= $escape(Config::url('/manager/rooms?building_id=' . $buildingId . '&floor_id=' . $floor['id'])) ?>">
+                            <?= $escape($floor['name'] ?? 'Tầng') ?>
+                        </a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+    <?php endif; ?>
     <p><a href="<?= $escape($buildingsUrl) ?>">Về danh sách tòa nhà</a></p>
 <?php endif; ?>

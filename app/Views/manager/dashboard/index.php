@@ -1,11 +1,3 @@
-<?php
-require_once __DIR__ . '/../../../Middlewares/AuthMiddleware.php';
-\App\Middlewares\AuthMiddleware::requireRole(['manager', 'admin']);
-
-$currentUsername = $_SESSION['username'] ?? 'chuongbut_manager';
-$currentRole     = $_SESSION['role'] ?? 'manager';
-$currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
-?>
 <!DOCTYPE html>
 <html lang="vi">
 
@@ -209,7 +201,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                             <span>Sơ đồ phòng</span>
                         </div>
                         <span
-                            class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">4
+                            class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100"><?= $availableRooms ?>
                             trống</span>
                     </a>
 
@@ -422,6 +414,34 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                     </div>
                 </div>
 
+                <section class="rounded-3xl border border-slate-100 bg-white p-5 shadow-card" aria-labelledby="assigned-buildings-title">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <h2 id="assigned-buildings-title" class="text-base font-bold text-slate-900">Tòa nhà được giao</h2>
+                        <?php if ($buildings): ?>
+                            <a class="text-sm font-semibold text-forest-700 hover:underline" href="<?= $basePath ?>/manager/buildings">Xem danh sách</a>
+                        <?php endif; ?>
+                    </div>
+                    <?php if (!$buildings): ?>
+                        <p class="mt-3 text-sm text-slate-600">Bạn chưa được phân công tòa nhà.</p>
+                    <?php else: ?>
+                        <ul class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            <?php foreach ($buildings as $building): ?>
+                                <li class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                                    <a class="font-semibold text-forest-950 hover:underline"
+                                        href="<?= $basePath ?>/manager/buildings?id=<?= (int) $building['id'] ?>">
+                                        <?= htmlspecialchars($building['name'] ?? 'Tòa nhà', ENT_QUOTES, 'UTF-8') ?>
+                                    </a>
+                                    <p class="mt-1 text-sm text-slate-600">
+                                        <?= (int) $building['floor_count'] ?> tầng · <?= (int) $building['room_count'] ?> phòng
+                                    </p>
+                                    <a class="mt-3 inline-block text-sm font-semibold text-forest-700 hover:underline"
+                                        href="<?= $basePath ?>/manager/rooms?building_id=<?= (int) $building['id'] ?>">Sơ đồ phòng</a>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </section>
+
                 <!-- 2. HÀNG 4 THẺ THỐNG KÊ (KPI STATS CARDS) -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
 
@@ -439,12 +459,8 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                             </div>
                         </div>
                         <div>
-                            <div class="text-4xl font-extrabold tracking-tight mb-2">24</div>
-                            <div
-                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-medium text-emerald-300">
-                                <span>↑ 4 phòng</span>
-                                <span class="text-white/60">so với tháng trước</span>
-                            </div>
+                            <div class="text-4xl font-extrabold tracking-tight mb-2"><?= $roomCount ?></div>
+                            <p class="text-xs font-medium text-white/80"><?= $availableRooms ?> phòng trống</p>
                         </div>
                     </div>
 
@@ -462,12 +478,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                             </div>
                         </div>
                         <div>
-                            <div class="text-4xl font-extrabold text-slate-900 tracking-tight mb-2">18</div>
-                            <div
-                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-[11px] font-semibold text-emerald-700">
-                                <span>75%</span>
-                                <span class="text-slate-500 font-normal">tỷ lệ lấp đầy</span>
-                            </div>
+                            <div class="text-4xl font-extrabold text-slate-900 tracking-tight mb-2"><?= $occupiedRooms ?></div>
                         </div>
                     </div>
 

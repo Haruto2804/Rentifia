@@ -38,9 +38,9 @@ final class Building
         return $statement->fetchAll();
     }
 
-    public static function inventory(PDO $db, User $user): array
+    public static function inventory(PDO $db, User $user, ?int $id = null): array
     {
-        $buildings = self::visible($db, $user);
+        $buildings = self::visible($db, $user, $id);
         if (!$buildings) {
             return [];
         }

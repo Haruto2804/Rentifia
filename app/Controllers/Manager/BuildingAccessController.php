@@ -12,6 +12,20 @@ require_once __DIR__ . '/../../Models/Building.php';
 
 final class BuildingAccessController
 {
+    public static function dashboard(): void
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        $buildings = Building::inventory(Database::getConnection(), $user);
+        $roomCount = array_sum(array_column($buildings, 'room_count'));
+        $availableRooms = array_sum(array_column($buildings, 'available_count'));
+        $occupiedRooms = array_sum(array_column($buildings, 'occupied_count'));
+        $currentUsername = $user->getUsername();
+        $currentEmail = $user->getEmail();
+        $basePath = Config::basePath();
+
+        require __DIR__ . '/../../Views/manager/dashboard/index.php';
+    }
+
     public static function index(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -26,7 +40,9 @@ final class BuildingAccessController
         }
 
         $role = strtolower($user->getRole());
-        $buildings = Building::visible(Database::getConnection(), $user, $buildingId);
+        $db = Database::getConnection();
+        $buildings = Building::inventory($db, $user, $buildingId);
+        $floors = $buildingId !== null && $buildings ? Building::floors($db, $buildingId) : [];
 
         $title = $role === 'manager' ? 'Tòa nhà được giao' : 'Danh sách tòa nhà';
         if ($buildingId !== null && !$buildings) {

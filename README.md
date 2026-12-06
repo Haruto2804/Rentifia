@@ -162,4 +162,7 @@ Dùng CSDL demo, chạy trình nạp dữ liệu thử sau khi áp dụng migrat
 4. **Manager lập hồ sơ cư dân.** Đăng nhập lại `demo_manager_a`, mở `/manager/tenants` và chọn đúng tòa nhà. Thêm hồ sơ *Cư dân demo W6* với CCCD giả `999999010601` và số `+84 901234506`. Số lưu thành `0901234506`. Thử CCCD 11 chữ số hoặc một CCCD đã dùng để xem lỗi. Có thể tải ảnh mẫu JPEG, PNG hoặc WebP, rồi mở ảnh từ trang sửa hồ sơ.
 5. **Admin liên kết, Tenant kiểm tra hồ sơ.** Đăng nhập `demo_admin`, mở `/admin/tenant-links`, chọn hồ sơ vừa tạo và `demo_tenant_link`. Đăng nhập bằng `demo_tenant_link` rồi mở `/tenant/profile`. Kiểm tra tên cư dân và thử lưu email hoặc số điện thoại liên hệ. Tài khoản `demo_tenant_a` vẫn xem hồ sơ mẫu của chính mình.
 
+6. **Quản lý và xóa phòng.** Từ `/admin/buildings`, chọn **Thêm phòng** hoặc **Xem phòng** trên đúng thẻ tòa nhà. Trong sơ đồ, Admin chọn **Xóa phòng**, đọc tên phòng và tòa nhà rồi xác nhận. Phòng đang thuê, đã đặt cọc hoặc có dữ liệu nghiệp vụ sẽ bị từ chối khi xóa. **Xóa tòa nhà** dọn các tầng trống cùng tòa nhà nếu đủ điều kiện.
+7. **Chuyển phân công.** Trong **Sửa tòa nhà và tầng**, đổi Manager phụ trách rồi lưu. Mở lại bảng điều hành của hai Manager để kiểm tra tòa nhà chỉ xuất hiện ở tài khoản đang được phân công. Dùng **Sơ đồ phòng** trên thẻ tòa nhà để kiểm tra các phòng trong phạm vi.
+
 Đổi mã phòng, CCCD và số điện thoại khi thử tạo lần tiếp theo. Để thử lại liên kết trên cùng CSDL, dùng một tài khoản Tenant chưa liên kết.
