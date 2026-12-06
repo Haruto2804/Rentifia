@@ -70,3 +70,42 @@ dd:last-child { margin-bottom: 0; }
 .feedback { max-width: 34rem; padding: .75rem 1rem; border-radius: .4rem; }
 .feedback-error { padding-left: 2.2rem; background: #fbe9e8; color: #851e1a; }
 .feedback-success { background: #dff3e7; color: #18482f; }
+
+.workspace-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1rem; }
+.workspace-button, .secondary-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: .55rem .9rem;
+    border: 1px solid #185c43;
+    border-radius: .4rem;
+    background: #185c43;
+    color: #fff;
+    font: inherit;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+}
+.workspace-button:hover { color: #fff; background: #0d3820; }
+.secondary-button { background: #fff; color: #185c43; }
+.secondary-button:hover { background: #eef5ef; }
+.management-form { display: grid; max-width: 44rem; gap: .5rem; }
+.management-form label { display: block; font-weight: 650; }
+.management-form input:not([type="checkbox"]), .management-form select {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .5rem .7rem;
+    border: 1px solid #93ab9c;
+    border-radius: .4rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+}
+.management-form fieldset { min-width: 0; margin: .5rem 0; border: 1px solid #d9e5db; border-radius: .4rem; }
+.management-form legend { font-weight: 650; }
+.management-form button { justify-self: start; }
+.floor-row, #new-floor-fields > label { margin-bottom: .65rem; }
+.floor-row { display: flex; flex-wrap: wrap; align-items: end; gap: .4rem 1rem; }
+.floor-row > label:first-child { flex: 1 1 12rem; }
+.floor-row .checkbox-label { font-weight: 400; }

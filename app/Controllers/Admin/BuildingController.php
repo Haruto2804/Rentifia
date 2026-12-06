@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Controllers\Admin;
+
+use App\Core\Config;
+use App\Core\Database;
+use App\Core\Form;
+use App\Middlewares\AuthMiddleware;
+use App\Model\Building;
+use DomainException;
+
+require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../../Core/Form.php';
+require_once __DIR__ . '/../../Models/Building.php';
+
+final class BuildingController
+{
+    public static function index(): void
+    {
+        $admin = AuthMiddleware::requireRole('admin');
+        $buildings = Building::visible(Database::getConnection(), $admin);
+        $title = 'Tòa nhà và tầng';
+        $dashboardUrl = AuthMiddleware::dashboardUrl('admin');
+        $pageView = __DIR__ . '/../../Views/admin/buildings/index.php';
+        require __DIR__ . '/../../Views/layouts/workspace.php';
+    }
+
+    public static function edit(): void
+    {
+        $admin = AuthMiddleware::requireRole('admin');
+        $db = Database::getConnection();
+        $id = Form::id($_GET['id'] ?? null);
+        $building = $id === null ? null : (Building::visible($db, $admin, $id)[0] ?? null);
+        if (isset($_GET['id']) && $building === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà.';
+            return;
+        }
+
+        $floors = $id === null ? [] : Building::floors($db, $id);
+        $managers = Building::activeManagers($db);
+        $values = [
+            'name' => $building['name'] ?? '',
+            'address' => $building['address'] ?? '',
+            'manager_id' => (string) ($building['manager_id'] ?? ''),
+        ];
+        $floorNames = array_column($floors, 'name', 'id');
+        $newFloors = [''];
+        $removed = [];
+        $errors = [];
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!Form::hasValidToken()) {
+                http_response_code(403);
+                echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
+                return;
+            }
+            $values = [
+                'name' => Form::text($_POST, 'name'),
+                'address' => Form::text($_POST, 'address'),
+                'manager_id' => Form::text($_POST, 'manager_id'),
+            ];
+            $submitted = $_POST['floors'] ?? [];
+            $submittedNew = $_POST['new_floors'] ?? [];
+            $submittedRemoved = $_POST['remove_floors'] ?? [];
+            if (!is_array($submitted) || !is_array($submittedNew) || !is_array($submittedRemoved)) {
+                http_response_code(422);
+                echo 'Dữ liệu tầng không hợp lệ.';
+                return;
+            }
+            foreach ($floorNames as $floorId => $name) {
+                if (array_key_exists($floorId, $submitted)) {
+                    $floorNames[$floorId] = Form::text($submitted, (string) $floorId);
+                }
+            }
+            $newFloors = array_values(array_map(
+                static fn ($name) => is_string($name) ? trim($name) : '',
+                $submittedNew
+            ));
+            $removed = array_values(array_filter(array_map([Form::class, 'id'], $submittedRemoved), static fn ($id) => $id !== null));
+
+            $managerId = Form::id($values['manager_id']);
+            $errors = self::validate($values, $managerId, $floorNames, $newFloors, $removed);
+            if (!$errors) {
+                try {
+                    $saved = Building::save($db, $admin, $id, [
+                        'name' => $values['name'],
+                        'address' => $values['address'],
+                        'manager_id' => $managerId,
+                    ], $floorNames, array_values(array_filter($newFloors, static fn ($name) => $name !== '')), $removed);
+                    $_SESSION['building_notice'] = 'Đã lưu tòa nhà và các tầng.';
+                    header('Location: ' . Config::url('/admin/buildings/edit?id=' . $saved), true, 303);
+                    return;
+                } catch (DomainException $failure) {
+                    $errors[] = $failure->getMessage();
+                }
+            }
+            http_response_code(422);
+        }
+
+        $notice = $_SESSION['building_notice'] ?? '';
+        unset($_SESSION['building_notice']);
+        $title = $id === null ? 'Thêm tòa nhà' : 'Sửa tòa nhà';
+        $dashboardUrl = AuthMiddleware::dashboardUrl('admin');
+        $pageView = __DIR__ . '/../../Views/admin/buildings/form.php';
+        require __DIR__ . '/../../Views/layouts/workspace.php';
+    }
+
+    private static function validate(array $building, ?int $managerId, array $floors, array $newFloors, array $removed): array
+    {
+        $errors = [];
+        if ($building['name'] === '' || mb_strlen($building['name'], 'UTF-8') > 50) {
+            $errors[] = 'Nhập tên tòa nhà, tối đa 50 ký tự.';
+        }
+        if ($building['address'] === '' || mb_strlen($building['address'], 'UTF-8') > 255) {
+            $errors[] = 'Nhập địa chỉ, tối đa 255 ký tự.';
+        }
+        if ($building['manager_id'] !== '' && $managerId === null) {
+            $errors[] = 'Mã Manager không hợp lệ.';
+        }
+        foreach ($floors as $id => $name) {
+            if (!in_array((int) $id, $removed, true) && ($name === '' || mb_strlen($name, 'UTF-8') > 50)) {
+                $errors[] = 'Tên tầng hiện có cần từ 1 đến 50 ký tự.';
+                break;
+            }
+        }
+        foreach ($newFloors as $name) {
+            if (mb_strlen($name, 'UTF-8') > 50) {
+                $errors[] = 'Tên tầng mới tối đa 50 ký tự.';
+                break;
+            }
+        }
+        return $errors;
+    }
+}

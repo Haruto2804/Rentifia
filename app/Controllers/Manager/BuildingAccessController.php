@@ -5,8 +5,10 @@ namespace App\Controllers\Manager;
 use App\Core\Config;
 use App\Core\Database;
 use App\Middlewares\AuthMiddleware;
+use App\Model\Building;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../../Models/Building.php';
 
 final class BuildingAccessController
 {
@@ -24,24 +26,7 @@ final class BuildingAccessController
         }
 
         $role = strtolower($user->getRole());
-        $filters = [];
-        $params = [];
-        if ($role === 'manager') {
-            $filters[] = 'manager_id = :manager_id';
-            $params['manager_id'] = $user->getId();
-        }
-        if ($buildingId !== null) {
-            $filters[] = 'id = :id';
-            $params['id'] = $buildingId;
-        }
-
-        $sql = 'SELECT id, name, address FROM buildings';
-        if ($filters) {
-            $sql .= ' WHERE ' . implode(' AND ', $filters);
-        }
-        $statement = Database::getConnection()->prepare($sql . ' ORDER BY name, id');
-        $statement->execute($params);
-        $buildings = $statement->fetchAll();
+        $buildings = Building::visible(Database::getConnection(), $user, $buildingId);
 
         $title = $role === 'manager' ? 'Tòa nhà được giao' : 'Danh sách tòa nhà';
         if ($buildingId !== null && !$buildings) {

@@ -187,8 +187,8 @@ $currentEmail    = $_SESSION['email'] ?? 'admin@rentifia.vn';
                             <span>Dashboard Điều Hành</span>
                         </a>
 
-                        <!-- Sơ đồ phòng & Tòa nhà -->
-                        <a href="#"
+                        <!-- Tòa nhà và tầng -->
+                        <a href="<?= $basePath ?>/admin/buildings"
                             class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.04] text-xs font-medium transition-colors">
                             <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
