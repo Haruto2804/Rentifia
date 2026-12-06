@@ -1,0 +1,101 @@
+<?php
+
+use App\Core\Config;
+use App\Core\Form;
+use App\Model\Invoice;
+
+$formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
+$status = strtoupper($invoice['status'] ?? '');
+$remaining = max(0.0, (float) $invoice['total_amount'] - (float) ($invoice['paid_amount'] ?? 0));
+?>
+<p class="workspace-actions">
+    <a href="<?= $escape($listUrl) ?>">Về danh sách hóa đơn</a>
+    <a href="<?= $escape($publicUrl) ?>" target="_blank" rel="noopener">Link công khai (chỉ đọc)</a>
+</p>
+
+<?php if ($notice !== ''): ?>
+    <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
+<?php endif; ?>
+<?php if ($error !== ''): ?>
+    <p class="feedback feedback-error" role="alert"><?= $escape($error) ?></p>
+<?php endif; ?>
+
+<section class="panel">
+    <h2>Tổng quan hóa đơn <?= $escape($invoice['invoice_code']) ?></h2>
+    <dl>
+        <dt>Tòa nhà / Phòng</dt><dd><?= $escape($invoice['building_name']) ?> · <?= $escape($invoice['room_code']) ?> (<?= $escape($invoice['floor_name']) ?>)</dd>
+        <dt>Người đại diện</dt><dd><?= $escape($invoice['representative_name']) ?> · HĐ <?= $escape($invoice['contract_code']) ?></dd>
+        <dt>Kỳ hóa đơn</dt><dd>Tháng <?= (int) $invoice['billing_month'] ?>/<?= (int) $invoice['billing_year'] ?> (Hạn: <?= $escape((string) ($invoice['due_date'] ?? '—')) ?>)</dd>
+        <dt>Tổng phải thu</dt><dd><strong><?= $escape($formatMoney($invoice['total_amount'])) ?></strong></dd>
+        <dt>Đã thu</dt><dd><?= $escape($formatMoney($invoice['paid_amount'])) ?></dd>
+        <dt>Còn phải thu</dt><dd><strong><?= $escape($formatMoney((string) $remaining)) ?></strong></dd>
+        <dt>Trạng thái</dt><dd><?= $escape(Invoice::STATUSES[$status] ?? $status) ?></dd>
+    </dl>
+</section>
+
+<section class="panel" style="margin-top: 1rem;">
+    <h2>Chi tiết khoản thu (đơn giá đã chốt)</h2>
+    <div class="table-scroll">
+        <table class="workspace-table">
+            <thead><tr><th>Khoản mục</th><th>Chỉ số cũ</th><th>Chỉ số mới</th><th>Số lượng</th><th>Đơn giá chốt</th><th>Thành tiền</th></tr></thead>
+            <tbody>
+                <?php foreach ($details as $d): ?>
+                    <tr>
+                        <td><?= $escape($d['item_name']) ?></td>
+                        <td><?= $escape((string) ($d['old_index'] ?? '—')) ?></td>
+                        <td><?= $escape((string) ($d['new_index'] ?? '—')) ?></td>
+                        <td><?= $escape((string) $d['quantity']) ?></td>
+                        <td><?= $escape($formatMoney($d['unit_price_snapshot'])) ?></td>
+                        <td><?= $escape($formatMoney($d['subtotal'])) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <p>Nợ chuyển kỳ: <?= $escape($formatMoney($invoice['previous_debt'])) ?> · Giảm trừ: <?= $escape($formatMoney($invoice['discount_or_deduction'])) ?></p>
+</section>
+
+<section class="panel" style="margin-top: 1rem;">
+    <h2>Lịch sử phiếu thu</h2>
+    <?php if ($payments): ?>
+        <div class="table-scroll">
+            <table class="workspace-table">
+                <thead><tr><th>Mã phiếu thu</th><th>Số tiền</th><th>Hình thức</th><th>Mã giao dịch</th><th>Ngày thu</th><th>Người xác nhận</th><th>Ghi chú</th></tr></thead>
+                <tbody>
+                    <?php foreach ($payments as $p): ?>
+                        <tr>
+                            <td><?= $escape($p['receipt_code']) ?></td>
+                            <td><?= $escape($formatMoney($p['amount_paid'])) ?></td>
+                            <td><?= $escape($p['payment_method']) ?></td>
+                            <td><?= $escape($p['transaction_ref'] ?? '—') ?></td>
+                            <td><?= $escape((string) $p['paid_at']) ?></td>
+                            <td><?= $escape($p['confirmer_name'] ?? '—') ?></td>
+                            <td><?= $escape($p['note'] ?? '—') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php else: ?>
+        <p>Chưa có phiếu thu nào.</p>
+    <?php endif; ?>
+
+    <?php if (in_array($status, ['UNPAID', 'PARTIAL'], true) && $remaining > 0): ?>
+        <form class="management-form" method="post" action="<?= $escape(Config::url('/manager/payments/record')) ?>" style="margin-top: .75rem;">
+            <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
+            <input type="hidden" name="invoice_id" value="<?= (int) $invoice['id'] ?>">
+            <label>Số tiền thu (tối đa <?= $escape($formatMoney((string) $remaining)) ?>)
+                <input name="amount_paid" required inputmode="decimal" value="<?= $escape(number_format($remaining, 2, '.', '')) ?>">
+            </label>
+            <label>Hình thức thu
+                <select name="payment_method">
+                    <option value="CASH">Tiền mặt (CASH)</option>
+                    <option value="BANK_TRANSFER">Chuyển khoản xác nhận thủ công (BANK_TRANSFER)</option>
+                </select>
+            </label>
+            <label>Mã tham chiếu giao dịch (tùy chọn) <input name="transaction_ref" maxlength="100"></label>
+            <label>Ghi chú <input name="note" maxlength="255"></label>
+            <button class="workspace-button" type="submit">Ghi nhận phiếu thu</button>
+        </form>
+    <?php endif; ?>
+</section>

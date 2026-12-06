@@ -3,8 +3,10 @@
 use App\Controllers\Admin\BuildingController;
 use App\Controllers\Admin\StaffAccountController;
 use App\Controllers\Admin\TenantLinkController;
+use App\Controllers\Guest\PublicInvoiceController;
 use App\Controllers\Manager\BuildingAccessController;
 use App\Controllers\Manager\ContractController;
+use App\Controllers\Manager\InvoiceController;
 use App\Controllers\Manager\MeterController;
 use App\Controllers\Manager\RoomController;
 use App\Controllers\Manager\ServiceResidenceController;
@@ -14,8 +16,10 @@ use App\Controllers\Tenant\ProfileController;
 require_once __DIR__ . '/../app/Controllers/Admin/BuildingController.php';
 require_once __DIR__ . '/../app/Controllers/Admin/StaffAccountController.php';
 require_once __DIR__ . '/../app/Controllers/Admin/TenantLinkController.php';
+require_once __DIR__ . '/../app/Controllers/Guest/PublicInvoiceController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/BuildingAccessController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/ContractController.php';
+require_once __DIR__ . '/../app/Controllers/Manager/InvoiceController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/MeterController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/RoomController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/ServiceResidenceController.php';
@@ -79,6 +83,10 @@ $routes['/manager/meters'] = [['GET', 'HEAD', 'POST'], [MeterController::class, 
 $routes['/app/Views/manager/meters/index.php'] = $routes['/manager/meters'];
 $routes['/manager/meters/adjust'] = [['GET', 'HEAD', 'POST'], [MeterController::class, 'adjust']];
 $routes['/manager/meters/image'] = [['GET', 'HEAD'], [MeterController::class, 'image']];
+$routes['/manager/invoices'] = [['GET', 'HEAD', 'POST'], [InvoiceController::class, 'index']];
+$routes['/app/Views/manager/invoices/index.php'] = $routes['/manager/invoices'];
+$routes['/manager/invoices/show'] = [['GET', 'HEAD'], [InvoiceController::class, 'show']];
+$routes['/invoice'] = [['GET', 'HEAD'], [PublicInvoiceController::class, 'show']];
 $routes['/admin/tenant-links'] = [['GET', 'HEAD', 'POST'], [TenantLinkController::class, 'index']];
 
 return $routes;
