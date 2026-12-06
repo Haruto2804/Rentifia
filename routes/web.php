@@ -90,6 +90,7 @@ $routes['/manager/meters/image'] = [['GET', 'HEAD'], [MeterController::class, 'i
 $routes['/manager/invoices'] = [['GET', 'HEAD', 'POST'], [InvoiceController::class, 'index']];
 $routes['/app/Views/manager/invoices/index.php'] = $routes['/manager/invoices'];
 $routes['/manager/invoices/show'] = [['GET', 'HEAD'], [InvoiceController::class, 'show']];
+$routes['/app/Views/manager/invoices/show.php'] = $routes['/manager/invoices/show'];
 $routes['/manager/payments/record'] = [['POST'], [OperationsController::class, 'recordPayment']];
 $routes['/manager/feedbacks'] = [['GET', 'HEAD', 'POST'], [OperationsController::class, 'feedbacks']];
 $routes['/manager/reports'] = [['GET', 'HEAD'], [OperationsController::class, 'reports']];

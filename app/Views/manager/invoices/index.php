@@ -41,6 +41,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                 </select>
             </label>
             <button class="secondary-button" type="submit">Lọc</button>
+            <a class="secondary-button" href="<?= $escape(Config::url("/manager/invoices?building_id={$buildingId}&period=all" . ($status !== '' ? '&status=' . $status : ''))) ?>">Xem tất cả kỳ</a>
         </form>
 
         <form method="post">
@@ -108,14 +109,14 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
     </section>
 
     <section class="panel" style="margin-top: 1rem;">
-        <h2>Danh sách hóa đơn kỳ <?= $month ?>/<?= $year ?></h2>
+        <h2><?= $showAllPeriods ? 'Danh sách toàn bộ hóa đơn' : "Danh sách hóa đơn kỳ {$month}/{$year}" ?></h2>
         <?php if (!$invoices): ?>
             <p>Chưa có hóa đơn phù hợp bộ lọc.</p>
         <?php else: ?>
             <div class="table-scroll">
                 <table class="workspace-table">
                     <thead>
-                        <tr><th>Mã hóa đơn</th><th>Phòng</th><th>Cư dân</th><th>Tổng phải thu</th><th>Đã thu</th><th>Còn thu</th><th>Trạng thái</th><th>Thao tác</th></tr>
+                        <tr><th>Mã hóa đơn</th><th>Kỳ</th><th>Phòng</th><th>Cư dân</th><th>Tổng phải thu</th><th>Đã thu</th><th>Còn thu</th><th>Trạng thái</th><th>Thao tác</th></tr>
                     </thead>
                     <tbody>
                         <?php foreach ($invoices as $inv):
@@ -124,6 +125,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                         ?>
                             <tr>
                                 <td><?= $escape($inv['invoice_code']) ?></td>
+                                <td><?= (int) $inv['billing_month'] ?>/<?= (int) $inv['billing_year'] ?></td>
                                 <td><?= $escape($inv['room_code']) ?></td>
                                 <td><?= $escape($inv['representative_name']) ?></td>
                                 <td><?= $escape($formatMoney($inv['total_amount'])) ?></td>

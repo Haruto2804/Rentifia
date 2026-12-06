@@ -32,6 +32,7 @@ final class InvoiceController
             return;
         }
 
+        $showAllPeriods = ($_GET['period'] ?? '') === 'all';
         $month = Form::id($_GET['month'] ?? date('n')) ?? (int) date('n');
         $year = Form::id($_GET['year'] ?? date('Y')) ?? (int) date('Y');
         if ($month < 1 || $month > 12) {
@@ -91,7 +92,14 @@ final class InvoiceController
         }
 
         $contracts = $buildingId === null ? [] : Contract::inBuilding($db, $user, $buildingId, 'ACTIVE');
-        $invoices = $buildingId === null ? [] : Invoice::inBuilding($db, $user, $buildingId, $year, $month, $status);
+        $invoices = $buildingId === null ? [] : Invoice::inBuilding(
+            $db,
+            $user,
+            $buildingId,
+            $showAllPeriods ? null : $year,
+            $showAllPeriods ? null : $month,
+            $status
+        );
         $notice = $_SESSION['invoice_notice'] ?? '';
         unset($_SESSION['invoice_notice']);
 
