@@ -1,7 +1,10 @@
 <?php
 
 use App\Core\Config;
+use App\Core\Form;
 use App\Model\Room;
+
+require_once __DIR__ . '/../../../Core/Form.php';
 
 $roomsUrl = Config::url('/manager/rooms');
 $formatPrice = static function (string $price): string {
@@ -81,6 +84,18 @@ $formatPrice = static function (string $price): string {
                         <p>Sức chứa <?= $escape((string) ($room['max_occupants'] ?? 'chưa cập nhật')) ?></p>
                         <div class="workspace-actions">
                             <a href="<?= $escape(Config::url('/manager/rooms/edit?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Sửa phòng</a>
+                            <?php if (in_array($roomStatus, ['AVAILABLE', 'RESERVED'], true)): ?>
+                                <a href="<?= $escape(Config::url('/manager/contracts/create?building_id=' . $buildingId . '&room_id=' . $room['id'])) ?>">Lập hợp đồng</a>
+                            <?php endif; ?>
+                            <?php if (in_array($roomStatus, ['AVAILABLE', 'MAINTENANCE'], true)): ?>
+                                <form method="post" action="<?= $escape(Config::url('/manager/rooms/status')) ?>" style="display:inline;">
+                                    <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
+                                    <input type="hidden" name="building_id" value="<?= $buildingId ?>">
+                                    <input type="hidden" name="room_id" value="<?= (int) $room['id'] ?>">
+                                    <input type="hidden" name="status" value="<?= $roomStatus === 'AVAILABLE' ? 'MAINTENANCE' : 'AVAILABLE' ?>">
+                                    <button class="secondary-button" type="submit"><?= $roomStatus === 'AVAILABLE' ? 'Bảo trì' : 'Mở phòng trống' ?></button>
+                                </form>
+                            <?php endif; ?>
                             <?php if ($canDeleteRooms): ?>
                                 <a class="danger-link" href="<?= $escape(Config::url('/admin/rooms/delete?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Xóa phòng</a>
                             <?php endif; ?>

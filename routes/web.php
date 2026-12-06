@@ -4,6 +4,7 @@ use App\Controllers\Admin\BuildingController;
 use App\Controllers\Admin\StaffAccountController;
 use App\Controllers\Admin\TenantLinkController;
 use App\Controllers\Manager\BuildingAccessController;
+use App\Controllers\Manager\ContractController;
 use App\Controllers\Manager\RoomController;
 use App\Controllers\Manager\TenantController;
 use App\Controllers\Tenant\ProfileController;
@@ -12,6 +13,7 @@ require_once __DIR__ . '/../app/Controllers/Admin/BuildingController.php';
 require_once __DIR__ . '/../app/Controllers/Admin/StaffAccountController.php';
 require_once __DIR__ . '/../app/Controllers/Admin/TenantLinkController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/BuildingAccessController.php';
+require_once __DIR__ . '/../app/Controllers/Manager/ContractController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/RoomController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/TenantController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/ProfileController.php';
@@ -51,7 +53,13 @@ $routes['/admin/buildings/delete'] = [['GET', 'HEAD', 'POST'], [BuildingControll
 $routes['/manager/rooms'] = [['GET', 'HEAD'], [RoomController::class, 'index']];
 $routes['/app/Views/manager/rooms/index.php'] = $routes['/manager/rooms'];
 $routes['/manager/rooms/edit'] = [['GET', 'HEAD', 'POST'], [RoomController::class, 'edit']];
+$routes['/manager/rooms/status'] = [['POST'], [ContractController::class, 'roomStatus']];
 $routes['/admin/rooms/delete'] = [['GET', 'HEAD', 'POST'], [RoomController::class, 'delete']];
+
+$routes['/manager/contracts'] = [['GET', 'HEAD'], [ContractController::class, 'index']];
+$routes['/app/Views/manager/contracts/index.php'] = $routes['/manager/contracts'];
+$routes['/manager/contracts/create'] = [['GET', 'HEAD', 'POST'], [ContractController::class, 'create']];
+$routes['/manager/contracts/show'] = [['GET', 'HEAD', 'POST'], [ContractController::class, 'show']];
 
 $routes['/manager/tenants'] = [['GET', 'HEAD'], [TenantController::class, 'index']];
 $routes['/app/Views/manager/tenants/index.php'] = $routes['/manager/tenants'];
