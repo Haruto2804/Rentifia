@@ -21,11 +21,10 @@ final class RoomController
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildings = Building::visible($db, $user);
-        $buildingId = isset($_GET['building_id'])
-            ? Form::id($_GET['building_id'])
-            : (isset($buildings[0]) ? (int) $buildings[0]['id'] : null);
-        $building = $buildingId === null ? null : (Building::visible($db, $user, $buildingId)[0] ?? null);
+        $ctx = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildings = $ctx['buildings'];
+        $buildingId = $ctx['building_id'];
+        $building = $ctx['building'];
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
@@ -44,6 +43,17 @@ final class RoomController
         $status = Form::text($_GET, 'status');
         $status = isset(Room::STATUSES[$status]) ? $status : '';
         $rooms = $buildingId === null ? [] : Room::inBuilding($db, $buildingId, $floorId, $status);
+        $activeContractsByRoom = [];
+        if ($buildingId !== null) {
+            $cStmt = $db->prepare("SELECT c.room_id, c.id FROM contracts c
+                JOIN rooms r ON r.id = c.room_id
+                WHERE r.building_id = :b AND c.status IN ('ACTIVE', 'DRAFT')
+                ORDER BY c.id DESC");
+            $cStmt->execute(['b' => $buildingId]);
+            foreach ($cStmt->fetchAll() as $row) {
+                $activeContractsByRoom[(int) $row['room_id']] ??= (int) $row['id'];
+            }
+        }
         $counts = array_fill_keys(array_keys(Room::STATUSES), 0);
         $groups = [];
         foreach ($rooms as $room) {

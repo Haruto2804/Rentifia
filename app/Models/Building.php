@@ -62,6 +62,37 @@ final class Building
         return array_map(static fn (array $building): array => $building + ($counts[$building['id']] ?? $empty), $buildings);
     }
 
+    public static function resolveContext(PDO $db, User $user, ?int $requestedId, bool $hasParam): array
+    {
+        $buildings = self::visible($db, $user);
+        if (!$buildings) {
+            return ['buildings' => [], 'building_id' => null, 'building' => null];
+        }
+
+        $byId = [];
+        foreach ($buildings as $b) {
+            $byId[(int) $b['id']] = $b;
+        }
+
+        if ($hasParam) {
+            if ($requestedId === null || !isset($byId[$requestedId])) {
+                return ['buildings' => $buildings, 'building_id' => null, 'building' => null];
+            }
+            $_SESSION['active_building_id'] = $requestedId;
+            return ['buildings' => $buildings, 'building_id' => $requestedId, 'building' => $byId[$requestedId]];
+        }
+
+        $sessionId = isset($_SESSION['active_building_id']) ? (int) $_SESSION['active_building_id'] : null;
+        if ($sessionId !== null && isset($byId[$sessionId])) {
+            return ['buildings' => $buildings, 'building_id' => $sessionId, 'building' => $byId[$sessionId]];
+        }
+
+        $first = $buildings[0];
+        $firstId = (int) $first['id'];
+        $_SESSION['active_building_id'] = $firstId;
+        return ['buildings' => $buildings, 'building_id' => $firstId, 'building' => $first];
+    }
+
     public static function floors(PDO $db, int $buildingId): array
     {
         $statement = $db->prepare('SELECT id, name FROM floors WHERE building_id = :building ORDER BY id');

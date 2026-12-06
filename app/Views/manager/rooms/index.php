@@ -84,7 +84,9 @@ $formatPrice = static function (string $price): string {
                         <p>Sức chứa <?= $escape((string) ($room['max_occupants'] ?? 'chưa cập nhật')) ?></p>
                         <div class="workspace-actions">
                             <a href="<?= $escape(Config::url('/manager/rooms/edit?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Sửa phòng</a>
-                            <?php if (in_array($roomStatus, ['AVAILABLE', 'RESERVED'], true)): ?>
+                            <?php if (!empty($activeContractsByRoom[(int) $room['id']])): ?>
+                                <a href="<?= $escape(Config::url('/manager/contracts/show?building_id=' . $buildingId . '&id=' . $activeContractsByRoom[(int) $room['id']])) ?>">Xem hợp đồng</a>
+                            <?php elseif (in_array($roomStatus, ['AVAILABLE', 'RESERVED'], true)): ?>
                                 <a href="<?= $escape(Config::url('/manager/contracts/create?building_id=' . $buildingId . '&room_id=' . $room['id'])) ?>">Lập hợp đồng</a>
                             <?php endif; ?>
                             <?php if (in_array($roomStatus, ['AVAILABLE', 'MAINTENANCE'], true)): ?>

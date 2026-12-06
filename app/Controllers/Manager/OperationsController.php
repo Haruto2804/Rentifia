@@ -53,11 +53,10 @@ final class OperationsController
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildings = Building::visible($db, $user);
-        $buildingId = isset($_GET['building_id'])
-            ? Form::id($_GET['building_id'])
-            : (isset($buildings[0]) ? (int) $buildings[0]['id'] : null);
-        $building = $buildingId === null ? null : (Building::visible($db, $user, $buildingId)[0] ?? null);
+        $ctx = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildings = $ctx['buildings'];
+        $buildingId = $ctx['building_id'];
+        $building = $ctx['building'];
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
