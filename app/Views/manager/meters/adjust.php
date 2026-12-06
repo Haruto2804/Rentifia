@@ -1,0 +1,36 @@
+<?php
+
+use App\Core\Config;
+use App\Core\Form;
+use App\Services\MeterImages;
+
+?>
+<p><a href="<?= $escape($listUrl) ?>">Về bảng chốt điện nước</a></p>
+<?php if ($errors): ?>
+    <ul class="feedback feedback-error" role="alert">
+        <?php foreach ($errors as $err): ?><li><?= $escape($err) ?></li><?php endforeach; ?>
+    </ul>
+<?php endif; ?>
+
+<section class="panel">
+    <p>Phòng <strong><?= $escape($reading['room_code']) ?></strong> · Hợp đồng <strong><?= $escape($reading['contract_code']) ?></strong> · Kỳ <?= (int) $reading['billing_month'] ?>/<?= (int) $reading['billing_year'] ?></p>
+    <p>Chỉ số cũ: Điện <strong><?= (int) $reading['electric_old'] ?></strong> · Nước <strong><?= (int) $reading['water_old'] ?></strong></p>
+
+    <form class="management-form" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
+        <label>Chỉ số điện mới <input name="electric_new" type="number" min="<?= (int) $reading['electric_old'] ?>" required value="<?= $escape($values['electric_new']) ?>"></label>
+        <label>Ảnh công tơ điện mới (tùy chọn) <input name="electric_image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <?php if (MeterImages::isLocalKey($reading['electric_image_url'] ?? null)): ?>
+            <p><a href="<?= $escape(Config::url('/manager/meters/image?id=' . $reading['id'] . '&type=electric')) ?>">Xem ảnh điện hiện tại</a></p>
+        <?php endif; ?>
+
+        <label>Chỉ số nước mới <input name="water_new" type="number" min="<?= (int) $reading['water_old'] ?>" required value="<?= $escape($values['water_new']) ?>"></label>
+        <label>Ảnh công tơ nước mới (tùy chọn) <input name="water_image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <?php if (MeterImages::isLocalKey($reading['water_image_url'] ?? null)): ?>
+            <p><a href="<?= $escape(Config::url('/manager/meters/image?id=' . $reading['id'] . '&type=water')) ?>">Xem ảnh nước hiện tại</a></p>
+        <?php endif; ?>
+
+        <label>Lý do hiệu chỉnh (bắt buộc) <input name="adjustment_reason" required maxlength="255" value="<?= $escape($values['adjustment_reason']) ?>"></label>
+        <button class="workspace-button" type="submit">Lưu hiệu chỉnh</button>
+    </form>
+</section>

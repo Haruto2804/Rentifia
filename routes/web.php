@@ -5,6 +5,7 @@ use App\Controllers\Admin\StaffAccountController;
 use App\Controllers\Admin\TenantLinkController;
 use App\Controllers\Manager\BuildingAccessController;
 use App\Controllers\Manager\ContractController;
+use App\Controllers\Manager\MeterController;
 use App\Controllers\Manager\RoomController;
 use App\Controllers\Manager\ServiceResidenceController;
 use App\Controllers\Manager\TenantController;
@@ -15,6 +16,7 @@ require_once __DIR__ . '/../app/Controllers/Admin/StaffAccountController.php';
 require_once __DIR__ . '/../app/Controllers/Admin/TenantLinkController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/BuildingAccessController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/ContractController.php';
+require_once __DIR__ . '/../app/Controllers/Manager/MeterController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/RoomController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/ServiceResidenceController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/TenantController.php';
@@ -73,6 +75,10 @@ $routes['/manager/contracts/services'] = [['POST'], [ServiceResidenceController:
 $routes['/manager/residence'] = [['GET', 'HEAD'], [ServiceResidenceController::class, 'residence']];
 $routes['/manager/residence/export'] = [['GET', 'HEAD'], [ServiceResidenceController::class, 'exportR2']];
 $routes['/manager/vehicles'] = [['POST'], [ServiceResidenceController::class, 'vehicles']];
+$routes['/manager/meters'] = [['GET', 'HEAD', 'POST'], [MeterController::class, 'index']];
+$routes['/app/Views/manager/meters/index.php'] = $routes['/manager/meters'];
+$routes['/manager/meters/adjust'] = [['GET', 'HEAD', 'POST'], [MeterController::class, 'adjust']];
+$routes['/manager/meters/image'] = [['GET', 'HEAD'], [MeterController::class, 'image']];
 $routes['/admin/tenant-links'] = [['GET', 'HEAD', 'POST'], [TenantLinkController::class, 'index']];
 
 return $routes;
