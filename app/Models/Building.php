@@ -27,7 +27,8 @@ final class Building
             $params['id'] = $id;
         }
 
-        $sql = 'SELECT b.id, b.name, b.address, b.manager_id, u.username AS manager_name
+        $sql = 'SELECT b.id, b.name, b.address, b.manager_id, b.bank_id, b.bank_account_no, b.bank_account_name,
+                u.username AS manager_name
             FROM buildings b LEFT JOIN users u ON u.id = b.manager_id';
         if ($filters) {
             $sql .= ' WHERE ' . implode(' AND ', $filters);
@@ -90,13 +91,21 @@ final class Building
                 }
             }
 
+            $building += [
+                'bank_id' => null,
+                'bank_account_no' => null,
+                'bank_account_name' => null,
+            ];
+
             if ($id === null) {
-                $insert = $db->prepare('INSERT INTO buildings (name, address, manager_id)
-                    VALUES (:name, :address, :manager_id)');
+                $insert = $db->prepare('INSERT INTO buildings (name, address, manager_id, bank_id, bank_account_no, bank_account_name)
+                    VALUES (:name, :address, :manager_id, :bank_id, :bank_account_no, :bank_account_name)');
                 $insert->execute($building);
                 $id = (int) $db->lastInsertId();
             } else {
-                $update = $db->prepare('UPDATE buildings SET name = :name, address = :address, manager_id = :manager_id
+                $update = $db->prepare('UPDATE buildings
+                    SET name = :name, address = :address, manager_id = :manager_id,
+                        bank_id = :bank_id, bank_account_no = :bank_account_no, bank_account_name = :bank_account_name
                     WHERE id = :id');
                 $update->execute($building + ['id' => $id]);
             }

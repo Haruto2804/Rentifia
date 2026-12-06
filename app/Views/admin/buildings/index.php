@@ -16,6 +16,9 @@
                 <h2><?= $escape($item['name'] ?? 'Tòa nhà') ?></h2>
                 <p><?= $escape($item['address'] ?? 'Chưa có địa chỉ') ?></p>
                 <p>Manager: <?= $escape($item['manager_name'] ?? 'Chưa phân công') ?></p>
+                <?php if (!empty($item['bank_id']) && !empty($item['bank_account_no'])): ?>
+                    <p>Thụ hưởng: <?= $escape($item['bank_id']) ?> · <?= $escape($item['bank_account_no']) ?></p>
+                <?php endif; ?>
                 <p><?= (int) $item['floor_count'] ?> tầng · <?= (int) $item['room_count'] ?> phòng</p>
                 <div class="workspace-actions">
                     <a href="<?= $escape(Config::url('/admin/buildings/edit?id=' . $item['id'])) ?>">Sửa tòa nhà và tầng</a>

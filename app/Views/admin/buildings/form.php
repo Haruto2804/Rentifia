@@ -39,6 +39,16 @@ $listUrl = Config::url('/admin/buildings');
     </select>
 
     <fieldset>
+        <legend>Tài khoản thụ hưởng VietQR</legend>
+        <label for="building-bank-id">Mã ngân hàng (BIN / VietQR)</label>
+        <input id="building-bank-id" name="bank_id" maxlength="50" value="<?= $escape($values['bank_id']) ?>">
+        <label for="building-bank-no">Số tài khoản</label>
+        <input id="building-bank-no" name="bank_account_no" maxlength="30" value="<?= $escape($values['bank_account_no']) ?>">
+        <label for="building-bank-name">Tên chủ tài khoản</label>
+        <input id="building-bank-name" name="bank_account_name" maxlength="100" value="<?= $escape($values['bank_account_name']) ?>">
+    </fieldset>
+
+    <fieldset>
         <legend>Tầng</legend>
         <?php foreach ($floorNames as $floorId => $name): ?>
             <div class="floor-row">

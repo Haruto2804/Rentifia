@@ -45,6 +45,9 @@ final class BuildingController
             'name' => $building['name'] ?? '',
             'address' => $building['address'] ?? '',
             'manager_id' => (string) ($building['manager_id'] ?? ''),
+            'bank_id' => $building['bank_id'] ?? '',
+            'bank_account_no' => $building['bank_account_no'] ?? '',
+            'bank_account_name' => $building['bank_account_name'] ?? '',
         ];
         $floorNames = array_column($floors, 'name', 'id');
         $newFloors = [''];
@@ -61,6 +64,9 @@ final class BuildingController
                 'name' => Form::text($_POST, 'name'),
                 'address' => Form::text($_POST, 'address'),
                 'manager_id' => Form::text($_POST, 'manager_id'),
+                'bank_id' => Form::text($_POST, 'bank_id'),
+                'bank_account_no' => Form::text($_POST, 'bank_account_no'),
+                'bank_account_name' => mb_strtoupper(Form::text($_POST, 'bank_account_name'), 'UTF-8'),
             ];
             $submitted = $_POST['floors'] ?? [];
             $submittedNew = $_POST['new_floors'] ?? [];
@@ -76,10 +82,10 @@ final class BuildingController
                 }
             }
             $newFloors = array_values(array_map(
-                static fn ($name) => is_string($name) ? trim($name) : '',
+                static fn($name) => is_string($name) ? trim($name) : '',
                 $submittedNew
             ));
-            $removed = array_values(array_filter(array_map([Form::class, 'id'], $submittedRemoved), static fn ($id) => $id !== null));
+            $removed = array_values(array_filter(array_map([Form::class, 'id'], $submittedRemoved), static fn($id) => $id !== null));
 
             $managerId = Form::id($values['manager_id']);
             $errors = self::validate($values, $managerId, $floorNames, $newFloors, $removed);
@@ -89,6 +95,9 @@ final class BuildingController
                         'name' => $values['name'],
                         'address' => $values['address'],
                         'manager_id' => $managerId,
+                        'bank_id' => $values['bank_id'] === '' ? null : $values['bank_id'],
+                        'bank_account_no' => $values['bank_account_no'] === '' ? null : $values['bank_account_no'],
+                        'bank_account_name' => $values['bank_account_name'] === '' ? null : $values['bank_account_name'],
                     ], $floorNames, array_values(array_filter($newFloors, static fn ($name) => $name !== '')), $removed);
                     $_SESSION['building_notice'] = 'Đã lưu tòa nhà và các tầng.';
                     header('Location: ' . Config::url('/admin/buildings/edit?id=' . $saved), true, 303);
@@ -159,6 +168,16 @@ final class BuildingController
         }
         if ($building['manager_id'] !== '' && $managerId === null) {
             $errors[] = 'Mã Manager không hợp lệ.';
+        }
+        if (mb_strlen($building['bank_id'] ?? '', 'UTF-8') > 50) {
+            $errors[] = 'Mã ngân hàng tối đa 50 ký tự.';
+        }
+        $accountNo = $building['bank_account_no'] ?? '';
+        if ($accountNo !== '' && !preg_match('/^[A-Za-z0-9]{4,30}$/D', $accountNo)) {
+            $errors[] = 'Số tài khoản thụ hưởng cần từ 4 đến 30 ký tự chữ hoặc số.';
+        }
+        if (mb_strlen($building['bank_account_name'] ?? '', 'UTF-8') > 100) {
+            $errors[] = 'Tên chủ tài khoản tối đa 100 ký tự.';
         }
         foreach ($floors as $id => $name) {
             if (!in_array((int) $id, $removed, true) && ($name === '' || mb_strlen($name, 'UTF-8') > 50)) {
