@@ -99,11 +99,13 @@ final class RoomController
         $preferredFloor = in_array($requestedFloor, $floorIds, true) ? $requestedFloor : ($floors[0]['id'] ?? '');
         $values = [
             'floor_id' => (string) ($room['floor_id'] ?? $preferredFloor),
-            'room_code' => $room['room_code'] ?? '',
-            'base_price' => $room['base_price'] ?? '',
-            'max_occupants' => (string) ($room['max_occupants'] ?? ''),
+            'room_code' => $room['room_code'] ?? Form::text($_GET, 'next_code'),
+            'base_price' => $room['base_price'] ?? Form::text($_GET, 'base_price'),
+            'max_occupants' => (string) ($room['max_occupants'] ?? Form::text($_GET, 'max_occupants')),
         ];
         $errors = [];
+        $notice = $_SESSION['room_notice'] ?? '';
+        unset($_SESSION['room_notice']);
         $boardUrl = Config::url('/manager/rooms?building_id=' . $buildingId);
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (!Form::hasValidToken()) {
@@ -128,6 +130,18 @@ final class RoomController
                         'base_price' => $values['base_price'],
                         'max_occupants' => $capacity,
                     ]);
+                    if ($roomId === null && isset($_POST['save_and_next'])) {
+                        $nextCode = self::suggestNextRoomCode($values['room_code']);
+                        $_SESSION['room_notice'] = "Đã thêm phòng {$values['room_code']}. Tiếp tục nhập phòng mới.";
+                        header('Location: ' . Config::url(
+                            '/manager/rooms/edit?building_id=' . $buildingId
+                            . '&floor_id=' . $floorId
+                            . '&next_code=' . urlencode($nextCode)
+                            . '&base_price=' . urlencode($values['base_price'])
+                            . '&max_occupants=' . $capacity
+                        ), true, 303);
+                        return;
+                    }
                     $_SESSION['room_notice'] = $roomId === null ? 'Đã thêm phòng.' : 'Đã cập nhật phòng.';
                     header('Location: ' . $boardUrl, true, 303);
                     return;
@@ -207,5 +221,14 @@ final class RoomController
             $errors['max_occupants'] = 'Sức chứa cần là số nguyên từ 1 đến 127.';
         }
         return $errors;
+    }
+
+    private static function suggestNextRoomCode(string $code): string
+    {
+        if (preg_match('/^(.*?)(\d+)$/', $code, $m)) {
+            $num = (int) $m[2] + 1;
+            return $m[1] . str_pad((string) $num, strlen($m[2]), '0', STR_PAD_LEFT);
+        }
+        return '';
     }
 }

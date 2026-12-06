@@ -65,26 +65,42 @@ final class ContractController
             static fn (array $r): bool => in_array(strtoupper($r['status'] ?? ''), ['AVAILABLE', 'RESERVED'], true)
         ));
         $tenants = self::selectableTenants($db, $user, $buildingId);
+        $buildingServices = array_values(array_filter(
+            \App\Model\Service::inBuilding($db, $user, $buildingId, true),
+            static fn (array $s): bool => strtoupper($s['calc_type'] ?? '') !== 'METER'
+        ));
+        $lastMeterByRoom = [];
+        $mStmt = $db->prepare('SELECT ur.room_id, ur.electric_new, ur.water_new
+            FROM utility_readings ur
+            JOIN rooms r ON r.id = ur.room_id
+            WHERE r.building_id = :b
+            ORDER BY ur.billing_year DESC, ur.billing_month DESC, ur.id DESC');
+        $mStmt->execute(['b' => $buildingId]);
+        foreach ($mStmt->fetchAll() as $mr) {
+            $lastMeterByRoom[(int) $mr['room_id']] ??= [
+                'electric' => (int) $mr['electric_new'],
+                'water' => (int) $mr['water_new'],
+            ];
+        }
+
         $preferredRoom = Form::id($_GET['room_id'] ?? null);
         $roomMap = [];
         foreach ($rooms as $r) {
             $roomMap[(int) $r['id']] = $r;
         }
+        $selectedRoomId = $preferredRoom !== null && isset($roomMap[$preferredRoom]) ? $preferredRoom : (int) ($rooms[0]['id'] ?? 0);
+        $selectedMeter = $lastMeterByRoom[$selectedRoomId] ?? ['electric' => 0, 'water' => 0];
 
         $values = [
-            'room_id' => $preferredRoom !== null && isset($roomMap[$preferredRoom]) ? (string) $preferredRoom : (string) ($rooms[0]['id'] ?? ''),
+            'room_id' => $selectedRoomId > 0 ? (string) $selectedRoomId : '',
             'representative_id' => (string) ($tenants[0]['id'] ?? ''),
             'contract_code' => '',
             'start_date' => date('Y-m-d'),
             'end_date' => date('Y-m-d', strtotime('+1 year')),
-            'agreed_rent_price' => $preferredRoom !== null && isset($roomMap[$preferredRoom])
-                ? (string) $roomMap[$preferredRoom]['base_price']
-                : (string) ($rooms[0]['base_price'] ?? ''),
-            'deposit_amount' => $preferredRoom !== null && isset($roomMap[$preferredRoom])
-                ? (string) $roomMap[$preferredRoom]['base_price']
-                : (string) ($rooms[0]['base_price'] ?? ''),
-            'initial_electric_index' => '0',
-            'initial_water_index' => '0',
+            'agreed_rent_price' => (string) ($roomMap[$selectedRoomId]['base_price'] ?? ''),
+            'deposit_amount' => (string) ($roomMap[$selectedRoomId]['base_price'] ?? ''),
+            'initial_electric_index' => (string) $selectedMeter['electric'],
+            'initial_water_index' => (string) $selectedMeter['water'],
             'status' => 'ACTIVE',
             'record_deposit' => '1',
             'deposit_method' => 'CASH',
@@ -128,6 +144,16 @@ final class ContractController
                         'initial_water_index' => (int) $values['initial_water_index'],
                         'status' => $values['status'],
                     ], $depositReceipt);
+                    $selectedServices = $_POST['services'] ?? [];
+                    if (is_array($selectedServices)) {
+                        foreach ($selectedServices as $sidRaw => $svcInput) {
+                            $sid = Form::id($sidRaw);
+                            if ($sid !== null && is_array($svcInput) && !empty($svcInput['enabled'])) {
+                                $qty = Form::id($svcInput['quantity'] ?? 1) ?? 1;
+                                \App\Model\Service::registerForContract($db, $user, $buildingId, $contractId, $sid, $qty);
+                            }
+                        }
+                    }
                     $_SESSION['contract_notice'] = 'Đã lập hợp đồng và đồng bộ trạng thái phòng.';
                     header('Location: ' . Config::url('/manager/contracts/show?building_id=' . $buildingId . '&id=' . $contractId), true, 303);
                     return;

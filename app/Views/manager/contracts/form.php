@@ -21,8 +21,15 @@ use App\Core\Form;
 
         <label for="contract-room">Phòng</label>
         <select id="contract-room" name="room_id" required>
-            <?php foreach ($rooms as $room): ?>
-                <option value="<?= (int) $room['id'] ?>"<?= $values['room_id'] === (string) $room['id'] ? ' selected' : '' ?>>
+            <?php foreach ($rooms as $room):
+                $rid = (int) $room['id'];
+                $lm = $lastMeterByRoom[$rid] ?? ['electric' => 0, 'water' => 0];
+            ?>
+                <option value="<?= $rid ?>"
+                    data-price="<?= $escape((string) $room['base_price']) ?>"
+                    data-electric="<?= (int) $lm['electric'] ?>"
+                    data-water="<?= (int) $lm['water'] ?>"
+                    <?= $values['room_id'] === (string) $rid ? ' selected' : '' ?>>
                     <?= $escape($room['room_code']) ?> · <?= $escape($room['floor_name']) ?> · <?= number_format((float) $room['base_price'], 0, ',', '.') ?> đ (Tối đa <?= (int) $room['max_occupants'] ?> người)
                 </option>
             <?php endforeach; ?>
@@ -86,6 +93,38 @@ use App\Core\Form;
             <input id="deposit-note" name="deposit_note" maxlength="255" value="<?= $escape($values['deposit_note']) ?>">
         </fieldset>
 
+        <?php if (!empty($buildingServices)): ?>
+            <fieldset>
+                <legend>Đăng ký dịch vụ cố định kèm hợp đồng</legend>
+                <?php foreach ($buildingServices as $bs):
+                    $sid = (int) $bs['id'];
+                ?>
+                    <div class="floor-row">
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="services[<?= $sid ?>][enabled]" value="1">
+                            <?= $escape($bs['name']) ?> (<?= number_format((float) $bs['current_price'], 0, ',', '.') ?> đ / <?= $escape($bs['unit']) ?>)
+                        </label>
+                        <label>SL
+                            <input type="number" name="services[<?= $sid ?>][quantity]" min="1" max="100" value="1" style="width:5rem;">
+                        </label>
+                    </div>
+                <?php endforeach; ?>
+            </fieldset>
+        <?php endif; ?>
+
         <button class="workspace-button" type="submit">Lưu hợp đồng</button>
     </form>
+    <script>
+        const roomSelect = document.getElementById('contract-room');
+        if (roomSelect) {
+            roomSelect.addEventListener('change', () => {
+                const opt = roomSelect.options[roomSelect.selectedIndex];
+                if (!opt) return;
+                document.getElementById('contract-price').value = opt.dataset.price || '';
+                document.getElementById('contract-deposit').value = opt.dataset.price || '';
+                document.getElementById('contract-electric').value = opt.dataset.electric || '0';
+                document.getElementById('contract-water').value = opt.dataset.water || '0';
+            });
+        }
+    </script>
 <?php endif; ?>

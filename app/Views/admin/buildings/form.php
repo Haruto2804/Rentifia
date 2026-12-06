@@ -41,12 +41,30 @@ $listUrl = Config::url('/admin/buildings');
     <fieldset>
         <legend>Tài khoản thụ hưởng VietQR</legend>
         <label for="building-bank-id">Mã ngân hàng (BIN / VietQR)</label>
-        <input id="building-bank-id" name="bank_id" maxlength="50" value="<?= $escape($values['bank_id']) ?>">
+        <input id="building-bank-id" name="bank_id" list="vietqr-banks" maxlength="50" value="<?= $escape($values['bank_id']) ?>" placeholder="Chọn hoặc nhập mã BIN (vd: 970415)">
+        <datalist id="vietqr-banks">
+            <option value="970415">VietinBank (970415)</option>
+            <option value="970436">Vietcombank (970436)</option>
+            <option value="970418">BIDV (970418)</option>
+            <option value="970407">Techcombank (970407)</option>
+            <option value="970422">MBBank (970422)</option>
+            <option value="970416">ACB (970416)</option>
+            <option value="970423">TPBank (970423)</option>
+            <option value="970432">VPBank (970432)</option>
+            <option value="970405">Agribank (970405)</option>
+            <option value="970403">Sacombank (970403)</option>
+        </datalist>
         <label for="building-bank-no">Số tài khoản</label>
         <input id="building-bank-no" name="bank_account_no" maxlength="30" value="<?= $escape($values['bank_account_no']) ?>">
         <label for="building-bank-name">Tên chủ tài khoản</label>
         <input id="building-bank-name" name="bank_account_name" maxlength="100" value="<?= $escape($values['bank_account_name']) ?>">
     </fieldset>
+    <?php if ($id === null): ?>
+        <label class="checkbox-label">
+            <input type="checkbox" name="seed_default_services" value="1" checked>
+            Tạo sẵn 4 dịch vụ mẫu (Điện 3.500đ/kWh, Nước 18.000đ/m³, Internet &amp; Rác 150.000đ, Giữ xe 120.000đ)
+        </label>
+    <?php endif; ?>
 
     <fieldset>
         <legend>Tầng</legend>

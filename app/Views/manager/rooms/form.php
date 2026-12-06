@@ -2,6 +2,9 @@
 
 <p><a href="<?= $escape($boardUrl) ?>">Về sơ đồ phòng</a></p>
 <p><?= $escape($building['name'] ?? 'Tòa nhà') ?></p>
+<?php if (!empty($notice)): ?>
+    <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
+<?php endif; ?>
 <?php if (isset($errors['details'])): ?>
     <p class="feedback feedback-error" role="alert"><?= $escape($errors['details']) ?></p>
 <?php endif; ?>
@@ -33,6 +36,11 @@
         <input id="room-capacity" name="max_occupants" type="number" min="1" max="127" required value="<?= $escape($values['max_occupants']) ?>">
         <?php if (isset($errors['max_occupants'])): ?><p class="field-error" role="alert"><?= $escape($errors['max_occupants']) ?></p><?php endif; ?>
 
-        <button class="workspace-button" type="submit">Lưu phòng</button>
+        <div class="workspace-actions">
+            <button class="workspace-button" type="submit">Lưu phòng</button>
+            <?php if ($roomId === null): ?>
+                <button class="secondary-button" type="submit" name="save_and_next" value="1">Lưu &amp; Thêm phòng tiếp</button>
+            <?php endif; ?>
+        </div>
     </form>
 <?php endif; ?>

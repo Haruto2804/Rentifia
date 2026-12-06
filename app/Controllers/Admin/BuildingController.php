@@ -7,11 +7,13 @@ use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
 use App\Model\Building;
+use App\Model\Service;
 use DomainException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
 require_once __DIR__ . '/../../Models/Building.php';
+require_once __DIR__ . '/../../Models/Service.php';
 
 final class BuildingController
 {
@@ -99,6 +101,16 @@ final class BuildingController
                         'bank_account_no' => $values['bank_account_no'] === '' ? null : $values['bank_account_no'],
                         'bank_account_name' => $values['bank_account_name'] === '' ? null : $values['bank_account_name'],
                     ], $floorNames, array_values(array_filter($newFloors, static fn ($name) => $name !== '')), $removed);
+                    if ($id === null && isset($_POST['seed_default_services'])) {
+                        foreach ([
+                            ['name' => 'Điện sinh hoạt', 'calc_type' => 'METER', 'current_price' => '3500.00', 'unit' => 'kWh', 'is_active' => 1],
+                            ['name' => 'Nước máy', 'calc_type' => 'METER', 'current_price' => '18000.00', 'unit' => 'm3', 'is_active' => 1],
+                            ['name' => 'Internet & Rác', 'calc_type' => 'FIXED_ROOM', 'current_price' => '150000.00', 'unit' => 'Phòng/Tháng', 'is_active' => 1],
+                            ['name' => 'Giữ xe máy', 'calc_type' => 'PER_UNIT', 'current_price' => '120000.00', 'unit' => 'Xe/Tháng', 'is_active' => 1],
+                        ] as $svc) {
+                            Service::save($db, $admin, $saved, null, $svc);
+                        }
+                    }
                     $_SESSION['building_notice'] = 'Đã lưu tòa nhà và các tầng.';
                     header('Location: ' . Config::url('/admin/buildings/edit?id=' . $saved), true, 303);
                     return;
