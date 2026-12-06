@@ -6,6 +6,7 @@ use App\Controllers\Admin\TenantLinkController;
 use App\Controllers\Manager\BuildingAccessController;
 use App\Controllers\Manager\ContractController;
 use App\Controllers\Manager\RoomController;
+use App\Controllers\Manager\ServiceResidenceController;
 use App\Controllers\Manager\TenantController;
 use App\Controllers\Tenant\ProfileController;
 
@@ -15,6 +16,7 @@ require_once __DIR__ . '/../app/Controllers/Admin/TenantLinkController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/BuildingAccessController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/ContractController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/RoomController.php';
+require_once __DIR__ . '/../app/Controllers/Manager/ServiceResidenceController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/TenantController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/ProfileController.php';
 
@@ -65,6 +67,12 @@ $routes['/manager/tenants'] = [['GET', 'HEAD'], [TenantController::class, 'index
 $routes['/app/Views/manager/tenants/index.php'] = $routes['/manager/tenants'];
 $routes['/manager/tenants/edit'] = [['GET', 'HEAD', 'POST'], [TenantController::class, 'edit']];
 $routes['/manager/tenants/document'] = [['GET', 'HEAD'], [TenantController::class, 'document']];
+$routes['/manager/tenants/archive'] = [['POST'], [ServiceResidenceController::class, 'archiveTenant']];
+$routes['/manager/services'] = [['GET', 'HEAD', 'POST'], [ServiceResidenceController::class, 'services']];
+$routes['/manager/contracts/services'] = [['POST'], [ServiceResidenceController::class, 'contractServices']];
+$routes['/manager/residence'] = [['GET', 'HEAD'], [ServiceResidenceController::class, 'residence']];
+$routes['/manager/residence/export'] = [['GET', 'HEAD'], [ServiceResidenceController::class, 'exportR2']];
+$routes['/manager/vehicles'] = [['POST'], [ServiceResidenceController::class, 'vehicles']];
 $routes['/admin/tenant-links'] = [['GET', 'HEAD', 'POST'], [TenantLinkController::class, 'index']];
 
 return $routes;

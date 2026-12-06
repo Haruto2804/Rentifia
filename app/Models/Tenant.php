@@ -10,8 +10,14 @@ require_once __DIR__ . '/Building.php';
 
 final class Tenant
 {
-    public static function inBuilding(PDO $db, User $manager, int $buildingId, ?int $tenantId = null): array
+    public static function inBuilding(PDO $db, User $manager, int $buildingId, ?int $tenantId = null, bool $includeArchived = false): array
     {
+        $isAdmin = strtolower($manager->getRole()) === 'admin';
+        $buildingJoin = $isAdmin
+            ? 'JOIN buildings b ON b.id = :building'
+            : 'JOIN buildings b ON b.id = :building AND b.manager_id = :manager';
+        $archivedFilter = $includeArchived ? '' : ' AND COALESCE(t.is_archived, 0) = 0';
+
         $sql = "WITH residence AS (
             SELECT c.representative_id AS tenant_id, f.building_id,
                 c.status = 'ACTIVE' AND (c.start_date IS NULL OR c.start_date <= CURRENT_DATE)
@@ -24,8 +30,9 @@ final class Tenant
             FROM contract_members cm JOIN contracts c ON c.id = cm.contract_id
             JOIN rooms r ON r.id = c.room_id JOIN floors f ON f.id = r.floor_id
         )
-        SELECT t.id, t.full_name, t.cccd, t.phone, t.email, t.hometown, t.user_id, t.cccd_front_key, t.cccd_back_key
-        FROM tenants t JOIN buildings b ON b.id = :building AND b.manager_id = :manager
+        SELECT t.id, t.full_name, t.cccd, t.phone, t.email, t.hometown, t.user_id, t.cccd_front_key, t.cccd_back_key,
+            COALESCE(t.is_archived, 0) AS is_archived, t.archived_at
+        FROM tenants t $buildingJoin
         WHERE (
             EXISTS (SELECT 1 FROM residence x WHERE x.tenant_id = t.id AND x.staying AND x.building_id = b.id)
             OR (
@@ -36,8 +43,11 @@ final class Tenant
                     )
                 ))
             )
-        )";
-        $params = ['building' => $buildingId, 'manager' => $manager->getId()];
+        )$archivedFilter";
+        $params = ['building' => $buildingId];
+        if (!$isAdmin) {
+            $params['manager'] = $manager->getId();
+        }
         if ($tenantId !== null) {
             $sql .= ' AND t.id = :tenant';
             $params['tenant'] = $tenantId;
@@ -160,11 +170,11 @@ final class Tenant
             if (!$account->fetchColumn()) {
                 throw new DomainException('Chọn tài khoản Tenant đang hoạt động.');
             }
-            $profile = $db->prepare('SELECT user_id FROM tenants WHERE id = :id FOR UPDATE');
+            $profile = $db->prepare('SELECT user_id, COALESCE(is_archived, 0) AS is_archived FROM tenants WHERE id = :id FOR UPDATE');
             $profile->execute(['id' => $tenantId]);
             $row = $profile->fetch();
-            if (!$row || $row['user_id'] !== null) {
-                throw new DomainException('Chọn hồ sơ cư dân chưa có tài khoản.');
+            if (!$row || $row['user_id'] !== null || (int) $row['is_archived'] === 1) {
+                throw new DomainException('Chọn hồ sơ cư dân chưa lưu trữ và chưa có tài khoản.');
             }
             $duplicate = $db->prepare('SELECT id FROM tenants WHERE user_id = :user LIMIT 1');
             $duplicate->execute(['user' => $userId]);
@@ -177,6 +187,51 @@ final class Tenant
             $db->commit();
         } catch (Throwable $failure) {
             $db->rollBack();
+            throw $failure;
+        }
+    }
+
+    public static function archive(PDO $db, User $user, int $buildingId, int $tenantId): void
+    {
+        $db->beginTransaction();
+        try {
+            if (!Building::visible($db, $user, $buildingId, true)) {
+                throw new DomainException('Tòa nhà không còn trong phạm vi quản lý.');
+            }
+            $lock = $db->prepare('SELECT id, user_id, COALESCE(is_archived, 0) AS is_archived FROM tenants WHERE id = :id FOR UPDATE');
+            $lock->execute(['id' => $tenantId]);
+            $tenant = $lock->fetch();
+            if (!$tenant || !self::inBuilding($db, $user, $buildingId, $tenantId, true)) {
+                throw new DomainException('Hồ sơ không còn trong phạm vi quản lý.');
+            }
+            if ((int) $tenant['is_archived'] === 1) {
+                throw new DomainException('Hồ sơ cư dân này đã được lưu trữ.');
+            }
+
+            $active = $db->prepare("SELECT 1 FROM contracts c
+                WHERE c.representative_id = :t1 AND c.status IN ('ACTIVE', 'DRAFT')
+                UNION ALL
+                SELECT 1 FROM contract_members cm JOIN contracts c ON c.id = cm.contract_id
+                WHERE cm.tenant_id = :t2 AND COALESCE(cm.is_active, 1) = 1 AND c.status IN ('ACTIVE', 'DRAFT')
+                LIMIT 1 FOR UPDATE");
+            $active->execute(['t1' => $tenantId, 't2' => $tenantId]);
+            if ($active->fetchColumn() !== false) {
+                throw new DomainException('Cư dân vẫn đang có hợp đồng hiệu lực hoặc đang ở ghép, chưa thể lưu trữ.');
+            }
+
+            $archive = $db->prepare('UPDATE tenants SET is_archived = 1, archived_at = NOW() WHERE id = :id');
+            $archive->execute(['id' => $tenantId]);
+
+            if ($tenant['user_id'] !== null) {
+                $lockUser = $db->prepare('UPDATE users SET is_active = 0 WHERE id = :user_id');
+                $lockUser->execute(['user_id' => (int) $tenant['user_id']]);
+            }
+
+            $db->commit();
+        } catch (Throwable $failure) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
             throw $failure;
         }
     }

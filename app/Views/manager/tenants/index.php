@@ -1,4 +1,7 @@
-<?php use App\Core\Config; ?>
+<?php use App\Core\Config;
+use App\Core\Form;
+
+require_once __DIR__ . '/../../../Core/Form.php'; ?>
 
 <?php if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
@@ -20,6 +23,7 @@
             <button type="submit" class="secondary-button">Chọn tòa nhà</button>
         </form>
         <a class="workspace-button" href="<?= $escape(Config::url('/manager/tenants/edit?building_id=' . $buildingId)) ?>">Thêm hồ sơ</a>
+        <a class="secondary-button" href="<?= $escape(Config::url('/manager/residence?building_id=' . $buildingId)) ?>">Danh sách cư trú (R2)</a>
     </div>
 
     <?php if (!$residents): ?>
@@ -35,7 +39,15 @@
                             <td><?= $resident['cccd'] ? $escape('••••••••' . substr($resident['cccd'], -4)) : 'Chưa nhập' ?></td>
                             <td><?= $escape($resident['phone'] ?? 'Chưa nhập') ?></td>
                             <td><?= $resident['user_id'] === null ? 'Chưa liên kết' : 'Đã liên kết' ?></td>
-                            <td><a href="<?= $escape(Config::url('/manager/tenants/edit?building_id=' . $buildingId . '&id=' . $resident['id'])) ?>">Sửa hồ sơ</a></td>
+                            <td class="workspace-actions">
+                                <a href="<?= $escape(Config::url('/manager/tenants/edit?building_id=' . $buildingId . '&id=' . $resident['id'])) ?>">Sửa hồ sơ</a>
+                                <form method="post" action="<?= $escape(Config::url('/manager/tenants/archive')) ?>" style="display:inline;">
+                                    <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
+                                    <input type="hidden" name="building_id" value="<?= $buildingId ?>">
+                                    <input type="hidden" name="tenant_id" value="<?= (int) $resident['id'] ?>">
+                                    <button class="secondary-button" type="submit">Lưu trữ</button>
+                                </form>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

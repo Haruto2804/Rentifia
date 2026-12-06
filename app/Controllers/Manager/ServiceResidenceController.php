@@ -1,0 +1,271 @@
+<?php
+
+namespace App\Controllers\Manager;
+
+use App\Core\Config;
+use App\Core\Database;
+use App\Core\Form;
+use App\Middlewares\AuthMiddleware;
+use App\Model\Building;
+use App\Model\Contract;
+use App\Model\Residence;
+use App\Model\Service;
+use App\Model\Tenant;
+use DomainException;
+
+require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../../Core/Form.php';
+require_once __DIR__ . '/../../Models/Service.php';
+require_once __DIR__ . '/../../Models/Residence.php';
+
+final class ServiceResidenceController
+{
+    public static function services(): void
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        $db = Database::getConnection();
+        $buildings = Building::visible($db, $user);
+        $buildingId = isset($_GET['building_id'])
+            ? Form::id($_GET['building_id'])
+            : (isset($buildings[0]) ? (int) $buildings[0]['id'] : null);
+        $building = $buildingId === null ? null : (Building::visible($db, $user, $buildingId)[0] ?? null);
+        if (isset($_GET['building_id']) && $building === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return;
+        }
+
+        $errors = [];
+        if ($building !== null && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!Form::hasValidToken()) {
+                http_response_code(403);
+                echo 'Phiên biểu mẫu đã hết hiệu lực.';
+                return;
+            }
+            $serviceId = Form::id($_POST['service_id'] ?? null);
+            $name = Form::text($_POST, 'name');
+            $calcType = strtoupper(Form::text($_POST, 'calc_type'));
+            $price = Form::text($_POST, 'current_price');
+            $unit = Form::text($_POST, 'unit');
+            $isActive = isset($_POST['is_active']) ? 1 : 0;
+
+            if ($name === '' || mb_strlen($name, 'UTF-8') > 100) {
+                $errors[] = 'Nhập tên dịch vụ (tối đa 100 ký tự).';
+            }
+            if (!isset(Service::CALC_TYPES[$calcType])) {
+                $errors[] = 'Chọn cách tính giá hợp lệ.';
+            }
+            if (!preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,2})?$/D', $price)) {
+                $errors[] = 'Đơn giá dịch vụ không hợp lệ.';
+            }
+            if ($unit === '' || mb_strlen($unit, 'UTF-8') > 20) {
+                $errors[] = 'Nhập đơn vị tính (tối đa 20 ký tự).';
+            }
+
+            if (!$errors) {
+                try {
+                    Service::save($db, $user, $buildingId, $serviceId, [
+                        'name' => $name,
+                        'calc_type' => $calcType,
+                        'current_price' => $price,
+                        'unit' => $unit,
+                        'is_active' => $isActive,
+                    ]);
+                    $_SESSION['service_notice'] = $serviceId === null ? 'Đã thêm dịch vụ tòa nhà.' : 'Đã cập nhật đơn giá dịch vụ.';
+                    header('Location: ' . Config::url('/manager/services?building_id=' . $buildingId), true, 303);
+                    return;
+                } catch (DomainException $e) {
+                    $errors[] = $e->getMessage();
+                }
+            }
+            http_response_code(422);
+        }
+
+        $services = $buildingId === null ? [] : Service::inBuilding($db, $user, $buildingId);
+        $notice = $_SESSION['service_notice'] ?? '';
+        unset($_SESSION['service_notice']);
+        $title = 'Bảng giá dịch vụ';
+        $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
+        $pageView = __DIR__ . '/../../Views/manager/services/index.php';
+        require __DIR__ . '/../../Views/layouts/workspace.php';
+    }
+
+    public static function contractServices(): void
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !Form::hasValidToken()) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực.';
+            return;
+        }
+        $db = Database::getConnection();
+        $buildingId = Form::id($_POST['building_id'] ?? null);
+        $contractId = Form::id($_POST['contract_id'] ?? null);
+        $serviceId = Form::id($_POST['service_id'] ?? null);
+        $action = Form::text($_POST, 'action');
+        if ($buildingId === null || $contractId === null || $serviceId === null) {
+            http_response_code(422);
+            echo 'Thiếu thông tin hợp đồng hoặc dịch vụ.';
+            return;
+        }
+        try {
+            if ($action === 'remove') {
+                Service::removeFromContract($db, $user, $buildingId, $contractId, $serviceId);
+                $_SESSION['contract_notice'] = 'Đã hủy đăng ký dịch vụ khỏi hợp đồng.';
+            } else {
+                $qty = Form::id($_POST['quantity'] ?? 1) ?? 1;
+                Service::registerForContract($db, $user, $buildingId, $contractId, $serviceId, $qty);
+                $_SESSION['contract_notice'] = 'Đã cập nhật dịch vụ cho hợp đồng.';
+            }
+        } catch (DomainException $e) {
+            $_SESSION['contract_notice'] = $e->getMessage();
+        }
+        header('Location: ' . Config::url('/manager/contracts/show?building_id=' . $buildingId . '&id=' . $contractId), true, 303);
+    }
+
+    public static function residence(): void
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        $db = Database::getConnection();
+        $buildings = Building::visible($db, $user);
+        $buildingId = isset($_GET['building_id'])
+            ? Form::id($_GET['building_id'])
+            : (isset($buildings[0]) ? (int) $buildings[0]['id'] : null);
+        $building = $buildingId === null ? null : (Building::visible($db, $user, $buildingId)[0] ?? null);
+        if (isset($_GET['building_id']) && $building === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return;
+        }
+
+        $floors = $buildingId === null ? [] : Building::floors($db, $buildingId);
+        $floorId = Form::id($_GET['floor_id'] ?? null);
+        $checkDate = Form::text($_GET, 'check_date');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $checkDate)) {
+            $checkDate = date('Y-m-d');
+        }
+
+        $residents = $buildingId === null ? [] : Residence::r2List($db, $user, $buildingId, $floorId, $checkDate);
+        $vehicles = $buildingId === null ? [] : Residence::vehicles($db, $user, $buildingId);
+        $activeContracts = $buildingId === null ? [] : Contract::inBuilding($db, $user, $buildingId, 'ACTIVE');
+
+        $notice = $_SESSION['residence_notice'] ?? '';
+        unset($_SESSION['residence_notice']);
+        $title = 'Danh sách cư trú (R2) & Phương tiện';
+        $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
+        $pageView = __DIR__ . '/../../Views/manager/residence/index.php';
+        require __DIR__ . '/../../Views/layouts/workspace.php';
+    }
+
+    public static function exportR2(): void
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        $db = Database::getConnection();
+        $buildingId = Form::id($_GET['building_id'] ?? null);
+        $building = $buildingId === null ? null : (Building::visible($db, $user, $buildingId)[0] ?? null);
+        if ($building === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return;
+        }
+        $floorId = Form::id($_GET['floor_id'] ?? null);
+        $checkDate = Form::text($_GET, 'check_date');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $checkDate)) {
+            $checkDate = date('Y-m-d');
+        }
+        $rows = Residence::r2List($db, $user, $buildingId, $floorId, $checkDate);
+
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="cu-tru-r2-' . $buildingId . '-' . $checkDate . '.csv"');
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, ['Tầng', 'Phòng', 'Mã hợp đồng', 'Họ và tên', 'Vai trò', 'CCCD', 'Số điện thoại', 'Quê quán', 'Ngày vào', 'Phương tiện']);
+        foreach ($rows as $r) {
+            fputcsv($out, [
+                $r['floor_name'],
+                $r['room_code'],
+                $r['contract_code'],
+                $r['full_name'],
+                !empty($r['is_representative']) ? 'Đại diện' : 'Ở ghép',
+                $r['cccd'],
+                $r['phone'] ?? '',
+                $r['hometown'] ?? '',
+                $r['joined_at'] ?? '',
+                $r['vehicle_summary'] ?? '',
+            ]);
+        }
+        fclose($out);
+    }
+
+    public static function vehicles(): void
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !Form::hasValidToken()) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực.';
+            return;
+        }
+        $db = Database::getConnection();
+        $buildingId = Form::id($_POST['building_id'] ?? null);
+        $action = Form::text($_POST, 'action');
+        if ($buildingId === null) {
+            http_response_code(422);
+            echo 'Thiếu building_id.';
+            return;
+        }
+
+        try {
+            if ($action === 'remove') {
+                $vehicleId = Form::id($_POST['vehicle_id'] ?? null);
+                if ($vehicleId === null) {
+                    throw new DomainException('Mã phương tiện không hợp lệ.');
+                }
+                Residence::removeVehicle($db, $user, $buildingId, $vehicleId);
+                $_SESSION['residence_notice'] = 'Đã ngừng đăng ký phương tiện.';
+            } else {
+                $contractId = Form::id($_POST['contract_id'] ?? null);
+                $tenantId = Form::id($_POST['tenant_id'] ?? null);
+                if ($contractId === null || $tenantId === null) {
+                    throw new DomainException('Chọn hợp đồng và cư dân sở hữu xe.');
+                }
+                Residence::addVehicle($db, $user, $buildingId, $contractId, $tenantId, [
+                    'vehicle_type' => Form::text($_POST, 'vehicle_type'),
+                    'license_plate' => Form::text($_POST, 'license_plate'),
+                    'brand_color' => Form::text($_POST, 'brand_color'),
+                ]);
+                $_SESSION['residence_notice'] = 'Đã đăng ký phương tiện.';
+            }
+        } catch (DomainException $e) {
+            $_SESSION['residence_notice'] = $e->getMessage();
+        }
+        $redirect = Form::text($_POST, 'redirect_to') === 'contract' && !empty($_POST['contract_id'])
+            ? Config::url('/manager/contracts/show?building_id=' . $buildingId . '&id=' . (int) $_POST['contract_id'])
+            : Config::url('/manager/residence?building_id=' . $buildingId);
+        header('Location: ' . $redirect, true, 303);
+    }
+
+    public static function archiveTenant(): void
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !Form::hasValidToken()) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực.';
+            return;
+        }
+        $db = Database::getConnection();
+        $buildingId = Form::id($_POST['building_id'] ?? null);
+        $tenantId = Form::id($_POST['tenant_id'] ?? null);
+        if ($buildingId === null || $tenantId === null) {
+            http_response_code(422);
+            echo 'Thiếu thông tin cư dân.';
+            return;
+        }
+        try {
+            Tenant::archive($db, $user, $buildingId, $tenantId);
+            $_SESSION['resident_notice'] = 'Đã lưu trữ hồ sơ cư dân và khóa tài khoản liên kết (nếu có).';
+        } catch (DomainException $e) {
+            $_SESSION['resident_notice'] = $e->getMessage();
+        }
+        header('Location: ' . Config::url('/manager/tenants?building_id=' . $buildingId), true, 303);
+    }
+}

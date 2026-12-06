@@ -95,6 +95,58 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
 </section>
 
 <section class="panel" style="margin-top: 1rem;">
+    <h2>Dịch vụ cố định & tiện ích theo hợp đồng</h2>
+    <?php if ($contractServices): ?>
+        <div class="table-scroll">
+            <table class="workspace-table">
+                <thead><tr><th>Dịch vụ</th><th>Đơn giá</th><th>Số lượng</th><th>Đơn vị</th><th>Thao tác</th></tr></thead>
+                <tbody>
+                    <?php foreach ($contractServices as $cs): ?>
+                        <tr>
+                            <td><?= $escape($cs['name']) ?></td>
+                            <td><?= $escape($formatMoney($cs['current_price'])) ?></td>
+                            <td><?= (int) $cs['quantity'] ?></td>
+                            <td><?= $escape($cs['unit']) ?></td>
+                            <td>
+                                <?php if (in_array($status, ['ACTIVE', 'DRAFT'], true)): ?>
+                                    <form method="post" action="<?= $escape(Config::url('/manager/contracts/services')) ?>">
+                                        <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
+                                        <input type="hidden" name="building_id" value="<?= $buildingId ?>">
+                                        <input type="hidden" name="contract_id" value="<?= $id ?>">
+                                        <input type="hidden" name="service_id" value="<?= (int) $cs['service_id'] ?>">
+                                        <input type="hidden" name="action" value="remove">
+                                        <button class="secondary-button" type="submit">Gỡ</button>
+                                    </form>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php else: ?>
+        <p>Chưa đăng ký dịch vụ cố định nào.</p>
+    <?php endif; ?>
+
+    <?php if (in_array($status, ['ACTIVE', 'DRAFT'], true) && $buildingServices): ?>
+        <form class="filter-form" method="post" action="<?= $escape(Config::url('/manager/contracts/services')) ?>" style="margin-top: .75rem;">
+            <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
+            <input type="hidden" name="building_id" value="<?= $buildingId ?>">
+            <input type="hidden" name="contract_id" value="<?= $id ?>">
+            <label>Dịch vụ
+                <select name="service_id">
+                    <?php foreach ($buildingServices as $bs): ?>
+                        <option value="<?= (int) $bs['id'] ?>"><?= $escape($bs['name']) ?> (<?= $escape($formatMoney($bs['current_price'])) ?> / <?= $escape($bs['unit']) ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <label>Số lượng <input name="quantity" type="number" min="1" max="100" value="1" style="width:5rem;"></label>
+            <button class="workspace-button" type="submit">Đăng ký dịch vụ</button>
+        </form>
+    <?php endif; ?>
+</section>
+
+<section class="panel" style="margin-top: 1rem;">
     <h2>Biên nhận cọc hợp đồng</h2>
     <?php if ($deposits): ?>
         <div class="table-scroll">

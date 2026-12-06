@@ -17,6 +17,8 @@ use PDOException;
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
 require_once __DIR__ . '/../../Models/Contract.php';
+require_once __DIR__ . '/../../Models/Service.php';
+require_once __DIR__ . '/../../Models/Residence.php';
 
 final class ContractController
 {
@@ -245,6 +247,12 @@ final class ContractController
 
         $members = Contract::members($db, $id);
         $deposits = Contract::deposits($db, $id);
+        $contractServices = \App\Model\Service::forContract($db, $id);
+        $buildingServices = array_values(array_filter(
+            \App\Model\Service::inBuilding($db, $user, $buildingId, true),
+            static fn (array $s): bool => strtoupper($s['calc_type'] ?? '') !== 'METER'
+        ));
+        $vehicles = \App\Model\Residence::vehicles($db, $user, $buildingId, $id);
         $occupantCount = count(Contract::activeOccupantIds($db, $id));
         $selectableTenants = self::selectableTenants($db, $user, $buildingId);
         $notice = $_SESSION['contract_notice'] ?? '';
