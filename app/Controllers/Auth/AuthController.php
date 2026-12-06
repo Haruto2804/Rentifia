@@ -2,6 +2,7 @@
 namespace App\Controllers\Auth;
 
 use App\Controllers\Admin\UserController;
+use App\Core\Config;
 use App\Model\User;
 use App\Services\MailService;
 require_once(__DIR__ . "/../Admin/UserController.php");
@@ -18,6 +19,7 @@ class AuthController
     }
     public function showLoginForm()
     {
+        $basePath = Config::basePath();
         require_once __DIR__ . '/../../Views/auth/login.php';
     }
     public function login()
@@ -27,7 +29,7 @@ class AuthController
         $password = trim($_POST['password'] ?? '');
         if (!$username || !$password) {
             $_SESSION['flash_error'] = "Username và Password không được để trống!!";
-            header('Location: ' . ($_SERVER['HTTP_REFERER'] ?? '/Rentifia/app/Views/auth/login.php'));
+            header('Location: ' . Config::url('/app/Views/auth/login.php'));
             exit;
         }
 
@@ -35,20 +37,20 @@ class AuthController
             $user = $this->userController->findByUsername($username);
             if (!$user) {
                 $_SESSION['flash_error'] = "Tài khoản không tồn tại trong hệ thống!";
-                header("Location: /Rentifia/app/Views/auth/login.php");
+                header('Location: ' . Config::url('/app/Views/auth/login.php'));
                 exit;
             }
 
             if (!$user->getIsActive()) {
                 $_SESSION['flash_error'] = "Tài khoản của bạn đang bị tạm khóa. Vui lòng liên hệ quản trị viên!";
-                header("Location: /Rentifia/app/Views/auth/login.php");
+                header('Location: ' . Config::url('/app/Views/auth/login.php'));
                 exit;
             }
 
             $result = password_verify($password, $user->getPasswordHash());
             if (!$result) {
                 $_SESSION["flash_error"] = "Mật khẩu không chính xác. Vui lòng kiểm tra lại!";
-                header("Location: /Rentifia/app/Views/auth/login.php");
+                header('Location: ' . Config::url('/app/Views/auth/login.php'));
                 exit;
             }
 
@@ -65,17 +67,17 @@ class AuthController
 
             // 2. Phân luồng điều hướng theo Role đến từng Dashboard chuyên biệt
             $redirectUrl = match ($user->getRole()) {
-                'admin' => '/Rentifia/app/Views/admin/dashboard/index.php',
-                'manager' => '/Rentifia/app/Views/manager/dashboard/index.php',
-                'tenant' => '/Rentifia/app/Views/tenant/dashboard/index.php',
-                default => '/Rentifia/app/Views/auth/login.php',
+                'admin' => Config::url('/app/Views/admin/dashboard/index.php'),
+                'manager' => Config::url('/app/Views/manager/dashboard/index.php'),
+                'tenant' => Config::url('/app/Views/tenant/dashboard/index.php'),
+                default => Config::url('/app/Views/auth/login.php'),
             };
 
             header("Location: " . $redirectUrl);
             exit;
         } catch (PDOException $e) {
             $_SESSION["flash_error"] = $e->getMessage();
-            header("Location: /Rentifia/app/Views/auth/login.php");
+            header('Location: ' . Config::url('/app/Views/auth/login.php'));
             exit;
         }
 
@@ -103,35 +105,35 @@ class AuthController
         // 1. Kiểm tra không được để trống
         if (!$username || !$email || !$password || !$confirmPassword) {
             $_SESSION['flash_error'] = "Vui lòng điền đầy đủ tất cả các trường!";
-            header("Location: /Rentifia/app/Views/auth/register.php");
+            header('Location: ' . Config::url('/app/Views/auth/register.php'));
             exit();
         }
 
         // 2. Kiểm tra Regex Username (3-20 ký tự, chữ cái, số, gạch dưới)
         if (!preg_match('/^[a-zA-Z0-9_]{3,20}$/', $username)) {
             $_SESSION['flash_error'] = "Tên đăng nhập từ 3 - 20 ký tự, chỉ gồm chữ cái, chữ số và gạch dưới (_)!";
-            header("Location: /Rentifia/app/Views/auth/register.php");
+            header('Location: ' . Config::url('/app/Views/auth/register.php'));
             exit();
         }
 
         // 3. Kiểm tra Regex Email
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $_SESSION['flash_error'] = "Địa chỉ email không đúng định dạng!";
-            header("Location: /Rentifia/app/Views/auth/register.php");
+            header('Location: ' . Config::url('/app/Views/auth/register.php'));
             exit();
         }
 
         // 4. Kiểm tra Mật khẩu tối thiểu 8 ký tự và Regex (ít nhất 1 chữ cái và 1 chữ số)
         if (strlen($password) < 8 || !preg_match('/^(?=.*[A-Za-z])(?=.*\d).{8,}$/', $password)) {
             $_SESSION['flash_error'] = "Mật khẩu tối thiểu 8 ký tự, phải bao gồm cả chữ cái và chữ số!";
-            header("Location: /Rentifia/app/Views/auth/register.php");
+            header('Location: ' . Config::url('/app/Views/auth/register.php'));
             exit();
         }
 
         // 5. Kiểm tra mật khẩu xác nhận
         if ($password !== $confirmPassword) {
             $_SESSION['flash_error'] = "Mật khẩu xác nhận không khớp!";
-            header("Location: /Rentifia/app/Views/auth/register.php");
+            header('Location: ' . Config::url('/app/Views/auth/register.php'));
             exit();
         }
 
@@ -140,7 +142,7 @@ class AuthController
             $foundUser = $this->userController->findByUsername($username);
             if ($foundUser) {
                 $_SESSION['flash_error'] = "Tên đăng nhập này đã có người sử dụng. Vui lòng chọn tên khác!";
-                header("Location: /Rentifia/app/Views/auth/register.php");
+                header('Location: ' . Config::url('/app/Views/auth/register.php'));
                 exit();
             }
 
@@ -148,7 +150,7 @@ class AuthController
             $foundEmail = $this->userController->findByEmail($email);
             if ($foundEmail) {
                 $_SESSION['flash_error'] = "Địa chỉ email này đã được sử dụng bởi một tài khoản khác!";
-                header("Location: /Rentifia/app/Views/auth/register.php");
+                header('Location: ' . Config::url('/app/Views/auth/register.php'));
                 exit();
             }
 
@@ -176,7 +178,7 @@ class AuthController
             $sent = MailService::sendOtp($email, $otpCode);
             if (!$sent) {
                 $_SESSION['flash_error'] = "Không thể gửi mã xác thực tới email của bạn. Vui lòng kiểm tra lại địa chỉ email hoặc thử lại!";
-                header("Location: /Rentifia/app/Views/auth/register.php");
+                header('Location: ' . Config::url('/app/Views/auth/register.php'));
                 exit();
             }
 
@@ -184,13 +186,13 @@ class AuthController
             unset($_SESSION['old_input']);
 
             // Chuyển hướng sang trang nhập mã OTP
-            header("Location: /Rentifia/app/Views/auth/verify_otp.php");
+            header('Location: ' . Config::url('/app/Views/auth/verify_otp.php'));
             exit();
 
         } catch (PDOException $e) {
             error_log($e->getMessage());
             $_SESSION['flash_error'] = "Lỗi hệ thống: " . $e->getMessage();
-            header("Location: /Rentifia/app/Views/auth/register.php");
+            header('Location: ' . Config::url('/app/Views/auth/register.php'));
             exit();
         }
     }
@@ -206,7 +208,7 @@ class AuthController
 
         if (empty($_SESSION['pending_register']) || empty($_SESSION['register_otp'])) {
             $_SESSION['flash_error'] = "Phiên đăng ký đã hết hạn. Vui lòng thực hiện lại từ đầu!";
-            header("Location: /Rentifia/app/Views/auth/register.php");
+            header('Location: ' . Config::url('/app/Views/auth/register.php'));
             exit();
         }
 
@@ -214,14 +216,14 @@ class AuthController
 
         if (!$otpInput || strlen($otpInput) !== 6) {
             $_SESSION['flash_error'] = "Vui lòng nhập đầy đủ mã OTP gồm 6 chữ số!";
-            header("Location: /Rentifia/app/Views/auth/verify_otp.php");
+            header('Location: ' . Config::url('/app/Views/auth/verify_otp.php'));
             exit();
         }
 
         // Kiểm tra hết hạn (5 phút)
         if (time() > $_SESSION['register_otp']['expires_at']) {
             $_SESSION['flash_error'] = "Mã xác thực OTP đã hết hạn. Vui lòng nhấn gửi lại mã mới!";
-            header("Location: /Rentifia/app/Views/auth/verify_otp.php");
+            header('Location: ' . Config::url('/app/Views/auth/verify_otp.php'));
             exit();
         }
 
@@ -229,7 +231,7 @@ class AuthController
         if (($_SESSION['register_otp']['attempts'] ?? 0) >= 5) {
             unset($_SESSION['register_otp']);
             $_SESSION['flash_error'] = "Bạn đã nhập sai mã OTP quá 5 lần. Vui lòng yêu cầu gửi mã mới!";
-            header("Location: /Rentifia/app/Views/auth/verify_otp.php");
+            header('Location: ' . Config::url('/app/Views/auth/verify_otp.php'));
             exit();
         }
 
@@ -238,7 +240,7 @@ class AuthController
             $_SESSION['register_otp']['attempts'] = ($_SESSION['register_otp']['attempts'] ?? 0) + 1;
             $remaining = 5 - $_SESSION['register_otp']['attempts'];
             $_SESSION['flash_error'] = "Mã OTP không chính xác. Bạn còn {$remaining} lần thử!";
-            header("Location: /Rentifia/app/Views/auth/verify_otp.php");
+            header('Location: ' . Config::url('/app/Views/auth/verify_otp.php'));
             exit();
         }
 
@@ -249,13 +251,13 @@ class AuthController
             // Kiểm tra lại tính duy nhất trước khi insert
             if ($this->userController->findByUsername($pending['username'])) {
                 $_SESSION['flash_error'] = "Tên đăng nhập này đã tồn tại trong hệ thống!";
-                header("Location: /Rentifia/app/Views/auth/register.php");
+                header('Location: ' . Config::url('/app/Views/auth/register.php'));
                 exit();
             }
 
             if ($this->userController->findByEmail($pending['email'])) {
                 $_SESSION['flash_error'] = "Email này đã được đăng ký tài khoản khác!";
-                header("Location: /Rentifia/app/Views/auth/register.php");
+                header('Location: ' . Config::url('/app/Views/auth/register.php'));
                 exit();
             }
 
@@ -274,18 +276,18 @@ class AuthController
 
                 $_SESSION['registered_username'] = $registeredUsername;
                 $_SESSION['flash_success'] = "Chúc mừng bạn đã xác thực email và đăng ký thành công!";
-                header("Location: /Rentifia/app/Views/auth/register_sucessful.php");
+                header('Location: ' . Config::url('/app/Views/auth/register_sucessful.php'));
                 exit();
             }
 
             $_SESSION['flash_error'] = "Lỗi khi lưu tài khoản vào cơ sở dữ liệu. Vui lòng thử lại!";
-            header("Location: /Rentifia/app/Views/auth/verify_otp.php");
+            header('Location: ' . Config::url('/app/Views/auth/verify_otp.php'));
             exit();
 
         } catch (PDOException $e) {
             error_log($e->getMessage());
             $_SESSION['flash_error'] = "Lỗi hệ thống: " . $e->getMessage();
-            header("Location: /Rentifia/app/Views/auth/verify_otp.php");
+            header('Location: ' . Config::url('/app/Views/auth/verify_otp.php'));
             exit();
         }
     }
@@ -308,7 +310,7 @@ class AuthController
                 exit;
             }
             $_SESSION['flash_error'] = "Phiên đăng ký đã hết hạn. Vui lòng đăng ký lại!";
-            header("Location: /Rentifia/app/Views/auth/register.php");
+            header('Location: ' . Config::url('/app/Views/auth/register.php'));
             exit();
         }
 
@@ -325,7 +327,7 @@ class AuthController
                     exit;
                 }
                 $_SESSION['flash_error'] = "Vui lòng đợi {$waitSec} giây trước khi yêu cầu gửi lại mã!";
-                header("Location: /Rentifia/app/Views/auth/verify_otp.php");
+                header('Location: ' . Config::url('/app/Views/auth/verify_otp.php'));
                 exit();
             }
         }
@@ -357,7 +359,7 @@ class AuthController
         } else {
             $_SESSION['flash_error'] = "Không thể gửi email lúc này. Vui lòng thử lại!";
         }
-        header("Location: /Rentifia/app/Views/auth/verify_otp.php");
+        header('Location: ' . Config::url('/app/Views/auth/verify_otp.php'));
         exit();
     }
 
@@ -368,7 +370,7 @@ class AuthController
         return true;
     }
 
-    public function logout(): void
+    public static function logout(): void
     {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
@@ -392,7 +394,7 @@ class AuthController
             session_start();
         }
         $_SESSION['flash_success'] = "Bạn đã đăng xuất khỏi hệ thống thành công!";
-        header("Location: /Rentifia/app/Views/auth/login.php");
+        header('Location: ' . Config::url('/app/Views/auth/login.php'));
         exit();
     }
 }

@@ -140,7 +140,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
             <div class="space-y-8">
                 <!-- Brand Logo -->
                 <div class="flex items-center justify-between">
-                    <a href="/Rentifia/app/Views/manager/dashboard/index.php" class="flex items-center gap-3 group">
+                    <a href="<?= $basePath ?>/app/Views/manager/dashboard/index.php" class="flex items-center gap-3 group">
                         <div
                             class="w-10 h-10 rounded-2xl bg-forest-950 flex items-center justify-center text-white shadow-md shadow-forest-950/20 group-hover:scale-105 transition-transform">
                             <!-- Logo Icon -->
@@ -173,7 +173,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                     </p>
 
                     <!-- Dashboard (Active) -->
-                    <a href="/Rentifia/app/Views/manager/dashboard/index.php"
+                    <a href="<?= $basePath ?>/app/Views/manager/dashboard/index.php"
                         class="flex items-center justify-between px-3.5 py-3 rounded-2xl bg-forest-50/80 text-forest-950 font-semibold text-sm transition-all group">
                         <div class="flex items-center gap-3">
                             <div
@@ -192,7 +192,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                     </a>
 
                     <!-- Sơ đồ phòng -->
-                    <a href="/Rentifia/app/Views/manager/rooms/index.php"
+                    <a href="<?= $basePath ?>/app/Views/manager/rooms/index.php"
                         class="flex items-center justify-between px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-sm transition-all group">
                         <div class="flex items-center gap-3">
                             <svg class="w-5 h-5 text-slate-400 group-hover:text-forest-700 transition-colors"
@@ -209,7 +209,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                     </a>
 
                     <!-- Hợp đồng lưu trú -->
-                    <a href="/Rentifia/app/Views/manager/contracts/index.php"
+                    <a href="<?= $basePath ?>/app/Views/manager/contracts/index.php"
                         class="flex items-center gap-3 px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-sm transition-all group">
                         <svg class="w-5 h-5 text-slate-400 group-hover:text-forest-700 transition-colors" fill="none"
                             stroke="currentColor" viewBox="0 0 24 24">
@@ -221,7 +221,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                     </a>
 
                     <!-- Chốt Điện / Nước -->
-                    <a href="/Rentifia/app/Views/manager/meters/index.php"
+                    <a href="<?= $basePath ?>/app/Views/manager/meters/index.php"
                         class="flex items-center justify-between px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-sm transition-all group">
                         <div class="flex items-center gap-3">
                             <svg class="w-5 h-5 text-slate-400 group-hover:text-forest-700 transition-colors"
@@ -237,7 +237,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                     </a>
 
                     <!-- Hóa đơn & Thu tiền -->
-                    <a href="/Rentifia/app/Views/manager/invoices/index.php"
+                    <a href="<?= $basePath ?>/app/Views/manager/invoices/index.php"
                         class="flex items-center gap-3 px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-sm transition-all group">
                         <svg class="w-5 h-5 text-slate-400 group-hover:text-forest-700 transition-colors" fill="none"
                             stroke="currentColor" viewBox="0 0 24 24">
@@ -249,7 +249,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                     </a>
 
                     <!-- Cư dân & Khách thuê -->
-                    <a href="/Rentifia/app/Views/manager/tenants/index.php"
+                    <a href="<?= $basePath ?>/app/Views/manager/tenants/index.php"
                         class="flex items-center gap-3 px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-sm transition-all group">
                         <svg class="w-5 h-5 text-slate-400 group-hover:text-forest-700 transition-colors" fill="none"
                             stroke="currentColor" viewBox="0 0 24 24">
@@ -275,7 +275,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                         </svg>
                         <span>Cấu hình chi nhánh</span>
                     </a>
-                    <a href="/Rentifia/app/Views/auth/logout.php"
+                    <a href="<?= $basePath ?>/app/Views/auth/logout.php"
                         class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-rose-600 hover:bg-rose-50 font-medium text-sm transition-all">
                         <svg class="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -378,7 +378,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                             <span
                                 class="text-[11px] text-slate-400 font-medium"><?= htmlspecialchars($currentEmail) ?></span>
                         </div>
-                        <a href="/Rentifia/app/Views/auth/logout.php" title="Đăng xuất khỏi hệ thống"
+                        <a href="<?= $basePath ?>/app/Views/auth/logout.php" title="Đăng xuất khỏi hệ thống"
                             class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-full transition-colors ml-1">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -402,7 +402,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                     </div>
                     <!-- Nút hành động chuẩn form ảnh mẫu: Nút xanh đậm + Nút trắng viền -->
                     <div class="flex items-center gap-3">
-                        <a href="/Rentifia/app/Views/manager/contracts/create.php"
+                        <a href="<?= $basePath ?>/app/Views/manager/contracts/create.php"
                             class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-forest-950 hover:bg-forest-900 text-white font-semibold text-xs sm:text-sm shadow-md shadow-forest-950/15 transition-all active:scale-98">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
@@ -410,7 +410,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                             </svg>
                             <span>Lập Hợp Đồng</span>
                         </a>
-                        <a href="/Rentifia/app/Views/manager/meters/index.php"
+                        <a href="<?= $basePath ?>/app/Views/manager/meters/index.php"
                             class="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs sm:text-sm border border-slate-300/80 shadow-2xs transition-all">
                             <span>Chốt Điện Nước</span>
                         </a>
@@ -604,7 +604,7 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                         </div>
 
                         <div class="mt-6">
-                            <a href="/Rentifia/app/Views/manager/meters/index.php"
+                            <a href="<?= $basePath ?>/app/Views/manager/meters/index.php"
                                 class="w-full py-3.5 rounded-2xl bg-forest-950 hover:bg-forest-900 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-forest-950/15">
                                 <svg class="w-4 h-4 text-forest-400" fill="none" stroke="currentColor"
                                     viewBox="0 0 24 24">

@@ -1,6 +1,10 @@
 <?php
 namespace App\Middlewares;
 
+use App\Core\Config;
+
+require_once __DIR__ . '/../Core/Config.php';
+
 class AuthMiddleware
 {
 
@@ -12,7 +16,7 @@ class AuthMiddleware
         // 1. Kiểm tra trạng thái đăng nhập
         if (empty($_SESSION['logged_in']) || empty($_SESSION['role'])) {
             $_SESSION['flash_error'] = "Vui lòng đăng nhập để truy cập trang này!";
-            header("Location: /Rentifia/app/Views/auth/login.php");
+            header('Location: ' . Config::url('/app/Views/auth/login.php'));
             exit;
         }
 
@@ -21,7 +25,7 @@ class AuthMiddleware
 
         // 3. Kiểm tra xem role của user hiện tại có nằm trong danh sách được phép hay không
         if (!in_array($_SESSION['role'], $roles, true)) {
-            header("Location: /Rentifia/app/Views/unauthorized.php");
+            header('Location: ' . Config::url('/app/Views/unauthorized.php'));
             exit;
         }
     }
@@ -38,9 +42,9 @@ class AuthMiddleware
 
         if (!empty($_SESSION['logged_in']) && !empty($_SESSION['role'])) {
             $redirectUrl = match ($_SESSION['role']) {
-                'admin' => '/Rentifia/app/Views/admin/dashboard/index.php',
-                'manager' => '/Rentifia/app/Views/manager/dashboard/index.php',
-                'tenant' => '/Rentifia/app/Views/tenant/dashboard/index.php',
+                'admin' => Config::url('/app/Views/admin/dashboard/index.php'),
+                'manager' => Config::url('/app/Views/manager/dashboard/index.php'),
+                'tenant' => Config::url('/app/Views/tenant/dashboard/index.php'),
                 default => null,
             };
 

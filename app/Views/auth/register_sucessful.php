@@ -28,7 +28,7 @@ unset($_SESSION['registered_username'], $_SESSION['flash_success']);
 
         .bg-success-pattern {
             background-color: #e5eee8;
-            background-image: url('/Rentifia/public/assets/images/login_bg.jpg');
+            background-image: url('<?= $basePath ?>/assets/images/login_bg.jpg');
             background-size: cover;
             background-position: center;
             background-attachment: fixed;
@@ -74,7 +74,7 @@ unset($_SESSION['registered_username'], $_SESSION['flash_success']);
             <!-- Thanh trên cùng: Logo & Ngôn ngữ -->
             <div class="flex items-center justify-between mb-6 sm:mb-8">
                 <!-- Logo -->
-                <a href="/Rentifia/app/Views/index.php" class="flex items-center gap-2 group">
+                <a href="<?= $basePath ?>/app/Views/index.php" class="flex items-center gap-2 group">
                     <span
                         class="text-2xl font-extrabold tracking-tight text-slate-900 group-hover:opacity-90 transition-opacity">
                         Rent<span class="text-emerald-500">ifia</span>
@@ -160,7 +160,7 @@ unset($_SESSION['registered_username'], $_SESSION['flash_success']);
 
                 <!-- Các nút điều hướng -->
                 <div class="space-y-3">
-                    <a href="/Rentifia/app/Views/auth/login.php"
+                    <a href="<?= $basePath ?>/app/Views/auth/login.php"
                         class="w-full py-4 bg-slate-950 hover:bg-slate-800 text-white font-semibold text-sm rounded-2xl shadow-lg shadow-slate-950/20 transition-all active:scale-[0.99] flex items-center justify-center gap-2">
                         <span>Đăng nhập ngay</span>
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -169,7 +169,7 @@ unset($_SESSION['registered_username'], $_SESSION['flash_success']);
                         </svg>
                     </a>
 
-                    <a href="/Rentifia/app/Views/index.html"
+                    <a href="<?= $basePath ?>/app/Views/index.php"
                         class="w-full py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-2xl transition-all flex items-center justify-center gap-2">
                         <span>Về trang chủ Rentifia</span>
                     </a>
@@ -193,7 +193,7 @@ unset($_SESSION['registered_username'], $_SESSION['flash_success']);
         <!-- Cột phải: Banner hình ảnh & Kính mờ Glassmorphism (6/12) -->
         <div class="hidden lg:block lg:col-span-6 xl:col-span-6 relative bg-slate-100 overflow-hidden min-h-[640px]">
             <!-- Ảnh nền banner tương tự login/register -->
-            <img src="/Rentifia/public/assets/images/login_banner.jpg" alt="Rentifia Modern Apartment Interior"
+            <img src="<?= $basePath ?>/assets/images/login_banner.jpg" alt="Rentifia Modern Apartment Interior"
                 class="absolute inset-0 w-full h-full object-cover object-center transform scale-105 hover:scale-100 transition-transform duration-1000 ease-out">
 
             <!-- Lớp phủ tương phản nhẹ -->
@@ -261,7 +261,7 @@ unset($_SESSION['registered_username'], $_SESSION['flash_success']);
 
             if (timeLeft <= 0) {
                 clearInterval(interval);
-                window.location.href = '/Rentifia/app/Views/index.php';
+                window.location.href = '<?= $basePath ?>/app/Views/index.php';
             }
         }, 1000);
 

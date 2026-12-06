@@ -12,10 +12,10 @@ $currentUsername = $_SESSION['username'] ?? '';
 
 // Đường dẫn quay về theo Role nếu đã đăng nhập
 $dashboardUrl = match ($currentRole) {
-    'admin'   => '/Rentifia/app/Views/admin/dashboard/index.php',
-    'manager' => '/Rentifia/app/Views/manager/dashboard/index.php',
-    'tenant'  => '/Rentifia/app/Views/tenant/dashboard/index.php',
-    default   => '/Rentifia/app/Views/auth/login.php',
+    'admin'   => $basePath . '/app/Views/admin/dashboard/index.php',
+    'manager' => $basePath . '/app/Views/manager/dashboard/index.php',
+    'tenant'  => $basePath . '/app/Views/tenant/dashboard/index.php',
+    default   => $basePath . '/app/Views/auth/login.php',
 };
 ?>
 <!DOCTYPE html>
@@ -70,7 +70,7 @@ $dashboardUrl = match ($currentRole) {
 
         <!-- HÌNH ẢNH MINH HỌA (GIANT 401 & 2 QUÁI VẬT 3D ĐỘC ĐÁO) -->
         <div class="relative w-full pt-8 sm:pt-10 px-4 sm:px-8 flex justify-center overflow-hidden">
-            <img src="/Rentifia/public/assets/images/unauthorized_monsters.jpg"
+            <img src="<?= $basePath ?>/assets/images/unauthorized_monsters.jpg"
                 alt="401 - Hold on, You are not allowed here"
                 class="w-full max-w-[760px] h-auto object-contain rounded-2xl pointer-events-none shadow-md">
         </div>
@@ -89,7 +89,7 @@ $dashboardUrl = match ($currentRole) {
 
             <!-- Nút bấm quay lại trang chủ Views/index.php -->
             <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
-                <a href="/Rentifia/app/Views/index.php"
+                <a href="<?= $basePath ?>/app/Views/index.php"
                     class="btn-shadow inline-flex items-center gap-2.5 px-6 py-2.5 rounded-full bg-white text-[#2d3748] font-bold text-sm hover:scale-105 active:scale-95 transition-all duration-200">
                     <!-- Icon mũi tên quay lại hình tròn phong cách ảnh mẫu -->
                     <span class="w-5 h-5 rounded-full bg-[#09154a] text-white flex items-center justify-center">
@@ -109,7 +109,7 @@ $dashboardUrl = match ($currentRole) {
                         </svg>
                         <span>Về trang <?= ucfirst($currentRole) ?></span>
                     </a>
-                    <a href="/Rentifia/app/Views/auth/logout.php"
+                    <a href="<?= $basePath ?>/app/Views/auth/logout.php"
                         class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200 transition-all hover:scale-105"
                         title="Đăng xuất để đổi tài khoản">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

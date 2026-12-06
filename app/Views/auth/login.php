@@ -12,17 +12,15 @@ $errorMessage   = $_SESSION['flash_error'] ?? '';
 $successMessage = $_SESSION['flash_success'] ?? '';
 unset($_SESSION['flash_error'], $_SESSION['flash_success']);
 
-$authController = new AuthController();
-
 if (($_GET['action'] ?? '') === 'logout') {
-    $authController->logout();
+    AuthController::logout();
 }
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 \App\Middlewares\AuthMiddleware::requireGuest();
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && ($_POST['action'] ?? '') === 'login') {
-    $authController->login();
+    (new AuthController())->login();
 }
 ?>
 
@@ -46,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && ($_POST['action'] ?? '') === 'login'
 
         .bg-login-pattern {
             background-color: #e5eee8;
-            background-image: url('/Rentifia/public/assets/images/login_bg.jpg');
+            background-image: url('<?= $basePath ?>/assets/images/login_bg.jpg');
             background-size: cover;
             background-position: center;
             background-attachment: fixed;
@@ -203,7 +201,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && ($_POST['action'] ?? '') === 'login'
         <!-- Cột phải: Hình ảnh & Kính mờ Glassmorphism (6/12) -->
         <div class="hidden lg:block lg:col-span-6 xl:col-span-6 relative bg-slate-100 overflow-hidden min-h-[640px]">
             <!-- Ảnh nền căn hộ có cây xanh và ánh nắng -->
-            <img src="/Rentifia/public/assets/images/login_banner.jpg" alt="Rentifia Modern Apartment Interior"
+            <img src="<?= $basePath ?>/assets/images/login_banner.jpg" alt="Rentifia Modern Apartment Interior"
                 class="absolute inset-0 w-full h-full object-cover object-center transform scale-105 hover:scale-100 transition-transform duration-1000 ease-out">
 
             <!-- Lớp phủ tương phản nhẹ -->

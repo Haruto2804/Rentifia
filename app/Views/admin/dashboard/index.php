@@ -136,7 +136,7 @@ $currentEmail    = $_SESSION['email'] ?? 'admin@rentifia.vn';
                 <!-- Brand / Logo Rentifia -->
                 <div
                     class="flex items-center justify-between pb-6 mb-2 border-b border-slate-100 dark:border-white/[0.04]">
-                    <a href="/Rentifia/app/Views/index.html" class="flex items-center gap-2.5 group">
+                    <a href="<?= $basePath ?>/app/Views/index.php" class="flex items-center gap-2.5 group">
                         <div class="relative w-8 h-8 flex items-center justify-center">
                             <span
                                 class="w-2.5 h-2.5 rounded-sm bg-purple-500 absolute -top-0.5 -left-0.5 shadow-sm shadow-purple-500/50"></span>
@@ -175,7 +175,7 @@ $currentEmail    = $_SESSION['email'] ?? 'admin@rentifia.vn';
                     </p>
                     <nav class="space-y-1">
                         <!-- Active Item: Dashboard -->
-                        <a href="/Rentifia/app/Views/admin/dashboard/index.php"
+                        <a href="<?= $basePath ?>/app/Views/admin/dashboard/index.php"
                             class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-purple-500/10 dark:bg-white/[0.08] text-purple-700 dark:text-white border border-purple-500/20 dark:border-white/[0.08] font-semibold text-xs transition-all shadow-sm">
                             <svg class="w-4 h-4 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor"
                                 viewBox="0 0 24 24">
@@ -296,7 +296,7 @@ $currentEmail    = $_SESSION['email'] ?? 'admin@rentifia.vn';
                         </svg>
                         <span>Mẫu in PDF & Báo cáo</span>
                     </a>
-                    <a href="/Rentifia/app/Views/auth/logout.php"
+                    <a href="<?= $basePath ?>/app/Views/auth/logout.php"
                         class="flex items-center gap-3 px-3.5 py-2 rounded-2xl text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 text-xs font-semibold transition-colors">
                         <svg class="w-4 h-4 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -316,7 +316,7 @@ $currentEmail    = $_SESSION['email'] ?? 'admin@rentifia.vn';
                             <p class="text-[11px] text-slate-400"><?= htmlspecialchars($currentEmail) ?></p>
                         </div>
                     </div>
-                    <a href="/Rentifia/app/Views/auth/logout.php" title="Đăng xuất khỏi hệ thống"
+                    <a href="<?= $basePath ?>/app/Views/auth/logout.php" title="Đăng xuất khỏi hệ thống"
                         class="text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 p-1.5 rounded-lg transition-colors">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"

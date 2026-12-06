@@ -12,7 +12,7 @@ require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 
 // Nếu không có phiên đăng ký đang chờ, chuyển hướng về trang đăng ký
 if (empty($_SESSION['pending_register']) || empty($_SESSION['register_otp'])) {
-    header("Location: /Rentifia/app/Views/auth/register.php");
+    header('Location: ' . $basePath . '/app/Views/auth/register.php');
     exit();
 }
 
@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         .bg-register-pattern {
             background-color: #e5eee8;
-            background-image: url('/Rentifia/public/assets/images/login_bg.jpg');
+            background-image: url('<?= $basePath ?>/assets/images/login_bg.jpg');
             background-size: cover;
             background-position: center;
             background-attachment: fixed;
@@ -90,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <!-- Thanh trên cùng: Logo & Đổi ngôn ngữ -->
             <div class="flex items-center justify-between mb-6 sm:mb-8">
                 <!-- Logo -->
-                <a href="/Rentifia/app/Views/index.php" class="flex items-center gap-2 group">
+                <a href="<?= $basePath ?>/app/Views/index.php" class="flex items-center gap-2 group">
                     <span class="text-2xl font-extrabold tracking-tight text-slate-900 group-hover:opacity-90 transition-opacity">
                         Rent<span class="text-emerald-500">ifia</span>
                     </span>
@@ -98,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </a>
 
                 <!-- Nút quay lại đăng ký -->
-                <a href="/Rentifia/app/Views/auth/register.php"
+                <a href="<?= $basePath ?>/app/Views/auth/register.php"
                     class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -126,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </p>
                 <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 text-slate-800 text-xs font-bold rounded-full mb-6">
                     <span><?= htmlspecialchars($pendingEmail) ?></span>
-                    <a href="/Rentifia/app/Views/auth/register.php" class="text-emerald-600 hover:text-emerald-700 font-medium text-[11px] underline ml-1" title="Đổi email">Đổi</a>
+                    <a href="<?= $basePath ?>/app/Views/auth/register.php" class="text-emerald-600 hover:text-emerald-700 font-medium text-[11px] underline ml-1" title="Đổi email">Đổi</a>
                 </div>
 
                 <!-- Thông báo lỗi (nếu có) -->
@@ -230,7 +230,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <!-- Cột phải: Banner đồng bộ thương hiệu (6/12) -->
         <div class="hidden lg:flex lg:col-span-6 xl:col-span-6 relative p-12 flex-col justify-end overflow-hidden">
             <div class="absolute inset-0 bg-cover bg-center transition-transform duration-700 hover:scale-105"
-                style="background-image: url('/Rentifia/public/assets/images/register_building.jpg');">
+                style="background-image: url('<?= $basePath ?>/assets/images/login_banner.jpg');">
             </div>
 
             <div

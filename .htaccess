@@ -1,0 +1,6 @@
+Options -Indexes -MultiViews
+RewriteEngine On
+
+RewriteRule ^public/index\.php$ - [END]
+RewriteRule ^(?:public/)?assets/((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:css|js|png|jpe?g|svg|gif|webp|ico|woff2?))$ public/assets/$1 [END,NC]
+RewriteRule ^ public/index.php [END]

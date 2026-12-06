@@ -2,52 +2,36 @@
 
 namespace App\Services;
 
+use App\Core\Config;
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
+require_once __DIR__ . '/../Core/Config.php';
 require_once __DIR__ . '/PHPMailer/Exception.php';
 require_once __DIR__ . '/PHPMailer/PHPMailer.php';
 require_once __DIR__ . '/PHPMailer/SMTP.php';
 
 class MailService
 {
-    private static function loadEnv(): array
-    {
-        $envPath = __DIR__ . '/../../.env';
-        if (!file_exists($envPath)) {
-            return [];
-        }
-        $env = [];
-        $lines = file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        foreach ($lines as $line) {
-            $line = trim($line);
-            if ($line === '' || str_starts_with($line, '#')) {
-                continue;
-            }
-            if (strpos($line, '=') !== false) {
-                [$key, $value] = explode('=', $line, 2);
-                $env[trim($key)] = trim($value, " \t\n\r\0\x0B\"'");
-            }
-        }
-        return $env;
-    }
-
     private static function getMailer(): PHPMailer
     {
-        $env = self::loadEnv();
-
         $mail = new PHPMailer(true);
         $mail->isSMTP();
-        $mail->Host       = $env['MAIL_HOST'] ?? 'smtp.gmail.com';
-        $mail->SMTPAuth   = true;
-        $mail->Username   = $env['MAIL_USERNAME'] ?? '';
-        $mail->Password   = $env['MAIL_PASSWORD'] ?? '';
-        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Port       = (int) ($env['MAIL_PORT'] ?? 587);
-        $mail->CharSet    = 'UTF-8';
+        $mail->Host = Config::get('MAIL_HOST', 'smtp.gmail.com');
+        $mail->SMTPAuth = filter_var(Config::get('MAIL_SMTP_AUTH', 'true'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true;
+        $mail->Username = Config::get('MAIL_USERNAME');
+        $mail->Password = Config::get('MAIL_PASSWORD');
+        $mail->SMTPSecure = match (strtolower(Config::get('MAIL_ENCRYPTION', 'tls'))) {
+            'ssl', 'smtps' => PHPMailer::ENCRYPTION_SMTPS,
+            'none' => '',
+            default => PHPMailer::ENCRYPTION_STARTTLS,
+        };
+        $mail->SMTPAutoTLS = $mail->SMTPSecure !== '';
+        $mail->Port = (int) Config::get('MAIL_PORT', '587');
+        $mail->CharSet = 'UTF-8';
 
-        $fromAddress = $env['MAIL_FROM_ADDRESS'] ?? $mail->Username;
-        $fromName    = $env['MAIL_FROM_NAME'] ?? 'Rentifia';
+        $fromAddress = Config::get('MAIL_FROM_ADDRESS') ?: $mail->Username;
+        $fromName = Config::get('MAIL_FROM_NAME', 'Rentifia');
         $mail->setFrom($fromAddress, $fromName);
 
         return $mail;
