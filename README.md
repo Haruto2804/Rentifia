@@ -81,3 +81,52 @@ Rentifia/
 ├── storage/              # Lưu trữ tạm, logs hệ thống và cache PDF
 ├── composer.json         # Quản lý dependency (Dompdf, Cloudinary SDK...)
 └── .env                  # Cấu hình biến môi trường cục bộ
+
+## 5. Chạy Rentifia trên WAMP
+
+Bật Apache và MySQL. Dùng PHP 8.0 trở lên với `pdo_mysql`. Nếu chưa có `.env`, tạo từ `.env.example` và điền tên CSDL, thông tin MySQL và SMTP. Đặt `APP_URL=http://localhost/Rentifia` khi chạy dưới thư mục WAMP. Với VirtualHost trỏ vào `public/`, đặt `APP_URL` theo địa chỉ VirtualHost. Các URL trang cũ và hậu tố `/public` trong cấu hình WAMP vẫn được hỗ trợ.
+
+### CSDL mới
+
+Tạo một CSDL MySQL với mã hóa `utf8mb4`. Chọn đúng CSDL đó trong phpMyAdmin, rồi nhập theo thứ tự [001_baseline.sql](database/migrations/001_baseline.sql) và [002_unique_tenant_account.sql](database/migrations/002_unique_tenant_account.sql). Điền tên CSDL vào `DB_DATABASE`.
+
+### CSDL đã nhập Rentifia.sql
+
+Dùng 14 bảng hiện có làm nền. Sao lưu CSDL trước khi cập nhật. Kiểm tra xem một tài khoản đã được liên kết với nhiều hồ sơ hay chưa.
+
+```sql
+SELECT user_id, COUNT(*) AS profiles
+FROM tenants
+WHERE user_id IS NOT NULL
+GROUP BY user_id
+HAVING COUNT(*) > 1;
+```
+
+Nếu truy vấn có kết quả, đối chiếu các liên kết với dữ liệu thực tế trước khi thêm ràng buộc. Nếu kết quả trống và `tenants.user_id` chưa có chỉ mục duy nhất, nhập riêng [002_unique_tenant_account.sql](database/migrations/002_unique_tenant_account.sql). Các hồ sơ có `user_id` trống vẫn hợp lệ.
+
+### Dữ liệu thử
+
+Trỏ `DB_DATABASE` tới một CSDL thử nghiệm và đặt `APP_ENV=local` hoặc `APP_ENV=test`. Từ thư mục dự án, chạy lệnh sau.
+
+```powershell
+php database/seeders/demo.php --demo
+```
+
+Nếu PowerShell chưa nhận `php`, gọi `php.exe` trong phiên bản PHP đang bật ở WAMP. Trình nạp tạo một Admin, hai Manager, hai tòa nhà gán cho từng Manager và hai Tenant có hồ sơ riêng. Có thể chạy lại với cùng dữ liệu mẫu.
+
+| Vai trò | Tên đăng nhập |
+| --- | --- |
+| Admin | `demo_admin` |
+| Manager | `demo_manager_a`, `demo_manager_b` |
+| Tenant | `demo_tenant_a`, `demo_tenant_b` |
+
+Các tài khoản mẫu dùng mật khẩu `RentifiaDemo2026!`. Mở [Rentifia trên WAMP](http://localhost/Rentifia/) và đăng nhập với từng vai trò.
+
+Để chạy bằng PHP CLI khi phát triển, dùng điểm vào trong `public/`.
+
+```powershell
+$env:APP_URL = 'http://127.0.0.1:8080'
+php -S 127.0.0.1:8080 -t public public/index.php
+```
+
+Luồng OTP lấy thông tin gửi thư từ cấu hình `MAIL_*`. Với SMTP thử nghiệm chạy trong máy, đặt `MAIL_SMTP_AUTH=false`, `MAIL_ENCRYPTION=none` và điền địa chỉ người gửi. Với Gmail SMTP, giữ xác thực và mã hóa TLS như trong mẫu.
