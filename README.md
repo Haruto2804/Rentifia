@@ -84,11 +84,11 @@ Rentifia/
 
 ## 5. Chạy Rentifia trên WAMP
 
-Bật Apache và MySQL. Dùng PHP 8.0 trở lên với `pdo_mysql`. Nếu chưa có `.env`, tạo từ `.env.example` và điền tên CSDL, thông tin MySQL và SMTP. Đặt `APP_URL=http://localhost/Rentifia` khi chạy dưới thư mục WAMP. Với VirtualHost trỏ vào `public/`, đặt `APP_URL` theo địa chỉ VirtualHost. Các URL trang cũ và hậu tố `/public` trong cấu hình WAMP vẫn được hỗ trợ.
+Bật Apache và MySQL. Dùng PHP 8.0 trở lên với `pdo_mysql`, `mbstring` và `fileinfo`. Nếu chưa có `.env`, tạo từ `.env.example` và điền tên CSDL, thông tin MySQL và SMTP. Đặt `APP_URL=http://localhost/Rentifia` khi chạy dưới thư mục WAMP. Với VirtualHost trỏ vào `public/`, đặt `APP_URL` theo địa chỉ VirtualHost. Các URL trang cũ và hậu tố `/public` trong cấu hình WAMP vẫn được hỗ trợ.
 
 ### CSDL mới
 
-Tạo một CSDL MySQL với mã hóa `utf8mb4`. Chọn đúng CSDL đó trong phpMyAdmin, rồi nhập theo thứ tự [001_baseline.sql](database/migrations/001_baseline.sql) và [002_unique_tenant_account.sql](database/migrations/002_unique_tenant_account.sql). Điền tên CSDL vào `DB_DATABASE`.
+Tạo một CSDL MySQL với mã hóa `utf8mb4`. Chọn đúng CSDL đó trong phpMyAdmin, rồi nhập theo thứ tự [001](database/migrations/001_baseline.sql), [002](database/migrations/002_unique_tenant_account.sql), [003](database/migrations/003_rooms_by_building.sql) và [004](database/migrations/004_tenant_intake_and_documents.sql). Điền tên CSDL vào `DB_DATABASE`.
 
 ### CSDL đã nhập Rentifia.sql
 
@@ -104,6 +104,21 @@ HAVING COUNT(*) > 1;
 
 Nếu truy vấn có kết quả, đối chiếu các liên kết với dữ liệu thực tế trước khi thêm ràng buộc. Nếu kết quả trống và `tenants.user_id` chưa có chỉ mục duy nhất, nhập riêng [002_unique_tenant_account.sql](database/migrations/002_unique_tenant_account.sql). Các hồ sơ có `user_id` trống vẫn hợp lệ.
 
+### Nâng cấp dữ liệu phòng và cư dân
+
+Với CSDL đã có schema tuần 5, áp dụng các migration còn thiếu theo thứ tự. Kiểm tra mã phòng trùng sau chuẩn hóa trước khi nhập `003`.
+
+```sql
+SELECT f.building_id, UPPER(TRIM(r.room_code)) AS room_code, COUNT(*) AS rooms
+FROM rooms AS r
+JOIN floors AS f ON f.id = r.floor_id
+WHERE f.building_id IS NOT NULL AND r.room_code IS NOT NULL
+GROUP BY f.building_id, UPPER(TRIM(r.room_code))
+HAVING COUNT(*) > 1;
+```
+
+Nếu truy vấn trả về dòng, đối chiếu và sửa mã trùng ở tòa nhà tương ứng. Tạm dừng thao tác ghi phòng khi nhập [003_rooms_by_building.sql](database/migrations/003_rooms_by_building.sql), rồi nhập [004_tenant_intake_and_documents.sql](database/migrations/004_tenant_intake_and_documents.sql). Migration 003 điền tòa nhà từ tầng của phòng. Migration 004 thêm tòa nhà tiếp nhận và khóa ảnh cho hồ sơ cư dân. Hồ sơ đã có hợp đồng xác định phạm vi qua quan hệ cư trú.
+
 ### Dữ liệu thử
 
 Trỏ `DB_DATABASE` tới một CSDL thử nghiệm và đặt `APP_ENV=local` hoặc `APP_ENV=test`. Từ thư mục dự án, chạy lệnh sau.
@@ -112,13 +127,13 @@ Trỏ `DB_DATABASE` tới một CSDL thử nghiệm và đặt `APP_ENV=local` h
 php database/seeders/demo.php --demo
 ```
 
-Nếu PowerShell chưa nhận `php`, gọi `php.exe` trong phiên bản PHP đang bật ở WAMP. Trình nạp tạo một Admin, hai Manager, hai tòa nhà gán cho từng Manager và hai Tenant có hồ sơ riêng. Có thể chạy lại với cùng dữ liệu mẫu.
+Nếu PowerShell chưa nhận `php`, gọi `php.exe` trong phiên bản PHP đang bật ở WAMP. Trình nạp tạo một Admin, hai Manager, hai tòa nhà có tầng gán cho từng Manager, hai Tenant có hồ sơ riêng và một Tenant để thử liên kết. Có thể chạy lại với cùng dữ liệu mẫu.
 
 | Vai trò | Tên đăng nhập |
 | --- | --- |
 | Admin | `demo_admin` |
 | Manager | `demo_manager_a`, `demo_manager_b` |
-| Tenant | `demo_tenant_a`, `demo_tenant_b` |
+| Tenant | `demo_tenant_a`, `demo_tenant_b`, `demo_tenant_link` |
 
 Các tài khoản mẫu dùng mật khẩu `RentifiaDemo2026!`. Mở [Rentifia trên WAMP](http://localhost/Rentifia/) và đăng nhập với từng vai trò.
 
@@ -136,3 +151,15 @@ Luồng OTP lấy thông tin gửi thư từ cấu hình `MAIL_*`. Với SMTP th
 - Từ dashboard Admin, mở **Cấp tài khoản nhân sự** để cấp vai trò Admin hoặc Manager. Đăng nhập bằng tài khoản vừa tạo và kiểm tra dashboard của vai trò đó.
 - Từ dashboard Manager, mở **Tòa nhà được giao**. Tài khoản mẫu A xem được tòa nhà A và chỉ tài khoản mẫu B được giao tòa nhà B.
 - Từ dashboard Tenant, mở **Hồ sơ của tôi**. Trang lấy hồ sơ qua tài khoản đang đăng nhập. Đăng ký Tenant mới tiếp tục dùng OTP email.
+
+### Kiểm thử tuần 6
+
+Dùng CSDL demo, chạy trình nạp dữ liệu thử sau khi áp dụng migration. Các URL dưới đây bắt đầu từ địa chỉ ứng dụng. Tất cả tài khoản mẫu dùng mật khẩu `RentifiaDemo2026!`.
+
+1. **Admin tạo tòa nhà và tầng.** Đăng nhập `demo_admin`, mở `/admin/buildings` và chọn **Thêm tòa nhà**. Nhập tên *Demo tuần 6*, địa chỉ, chọn `demo_manager_a`. Nhập *Tầng 1*, bấm **Thêm ô nhập tầng** để thêm *Tầng 2*, rồi lưu. Kiểm tra cả hai tầng sau khi lưu.
+2. **Manager thêm và sửa phòng.** Đăng nhập `demo_manager_a`, mở `/manager/rooms` và chọn tòa nhà vừa tạo. Tạo phòng `W6-101` ở Tầng 1, giá `1500000`, sức chứa `2`. Phòng xuất hiện dưới Tầng 1 với trạng thái **Trống**. Lọc theo tầng hoặc trạng thái để đối chiếu lưới và số đếm. Thử thêm mã `w6-101` ở Tầng 2 và xem lỗi ngay ô mã phòng. Sau khi đã có phòng, Admin thử xóa tầng đó để kiểm tra hệ thống từ chối.
+3. **Kiểm tra phạm vi tòa nhà.** Đăng nhập `demo_manager_b`. Tòa nhà vừa tạo thuộc phạm vi Manager A. Manager B có thể tạo mã `W6-101` tại *Tòa nhà mẫu B*.
+4. **Manager lập hồ sơ cư dân.** Đăng nhập lại `demo_manager_a`, mở `/manager/tenants` và chọn đúng tòa nhà. Thêm hồ sơ *Cư dân demo W6* với CCCD giả `999999010601` và số `+84 901234506`. Số lưu thành `0901234506`. Thử CCCD 11 chữ số hoặc một CCCD đã dùng để xem lỗi. Có thể tải ảnh mẫu JPEG, PNG hoặc WebP, rồi mở ảnh từ trang sửa hồ sơ.
+5. **Admin liên kết, Tenant kiểm tra hồ sơ.** Đăng nhập `demo_admin`, mở `/admin/tenant-links`, chọn hồ sơ vừa tạo và `demo_tenant_link`. Đăng nhập bằng `demo_tenant_link` rồi mở `/tenant/profile`. Kiểm tra tên cư dân và thử lưu email hoặc số điện thoại liên hệ. Tài khoản `demo_tenant_a` vẫn xem hồ sơ mẫu của chính mình.
+
+Đổi mã phòng, CCCD và số điện thoại khi thử tạo lần tiếp theo. Để thử lại liên kết trên cùng CSDL, dùng một tài khoản Tenant chưa liên kết.
