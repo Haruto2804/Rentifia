@@ -144,3 +144,8 @@ dd:last-child { margin-bottom: 0; }
 .workspace-table th, .workspace-table td { padding: .65rem .8rem; border-bottom: 1px solid #d9e5db; text-align: left; }
 .workspace-table th { background: #eaf2eb; }
 .management-form input[type="file"] { margin-bottom: .5rem; }
+
+.danger-link { color: #851e1a; }
+.danger-link:hover { color: #65130e; }
+.workspace-button.danger-button { border-color: #9a2b23; background: #9a2b23; }
+.workspace-button.danger-button:hover { background: #65130e; }

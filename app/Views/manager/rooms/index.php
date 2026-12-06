@@ -79,7 +79,12 @@ $formatPrice = static function (string $price): string {
                         <p class="room-status <?= $escape($statusClass) ?>"><?= $escape(Room::STATUSES[$roomStatus] ?? 'Chưa xác định') ?></p>
                         <p><?= $room['base_price'] === null ? 'Chưa niêm yết giá' : $escape($formatPrice($room['base_price'])) ?></p>
                         <p>Sức chứa <?= $escape((string) ($room['max_occupants'] ?? 'chưa cập nhật')) ?></p>
-                        <a href="<?= $escape(Config::url('/manager/rooms/edit?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Sửa phòng</a>
+                        <div class="workspace-actions">
+                            <a href="<?= $escape(Config::url('/manager/rooms/edit?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Sửa phòng</a>
+                            <?php if ($canDeleteRooms): ?>
+                                <a class="danger-link" href="<?= $escape(Config::url('/admin/rooms/delete?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Xóa phòng</a>
+                            <?php endif; ?>
+                        </div>
                     </li>
                 <?php endforeach; ?>
             </ul>

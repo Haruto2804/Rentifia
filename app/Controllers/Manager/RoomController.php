@@ -56,6 +56,7 @@ final class RoomController
 
         $notice = $_SESSION['room_notice'] ?? '';
         unset($_SESSION['room_notice']);
+        $canDeleteRooms = strtolower($user->getRole()) === 'admin';
         $title = 'Sơ đồ phòng';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
         $pageView = __DIR__ . '/../../Views/manager/rooms/index.php';
@@ -135,6 +136,48 @@ final class RoomController
         $title = $roomId === null ? 'Thêm phòng' : 'Sửa phòng';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
         $pageView = __DIR__ . '/../../Views/manager/rooms/form.php';
+        require __DIR__ . '/../../Views/layouts/workspace.php';
+    }
+
+    public static function delete(): void
+    {
+        $admin = AuthMiddleware::requireRole('admin');
+        $db = Database::getConnection();
+        $buildingId = Form::id($_GET['building_id'] ?? null);
+        $id = Form::id($_GET['id'] ?? null);
+        $building = $buildingId === null ? null : (Building::visible($db, $admin, $buildingId)[0] ?? null);
+        $room = $building === null || $id === null ? null : (Room::inBuilding($db, $buildingId, null, '', $id)[0] ?? null);
+        if ($room === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy phòng trong tòa nhà.';
+            return;
+        }
+
+        $error = '';
+        $cancelUrl = Config::url('/manager/rooms?building_id=' . $buildingId);
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!Form::hasValidToken()) {
+                http_response_code(403);
+                echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
+                return;
+            }
+
+            try {
+                Room::delete($db, $admin, $buildingId, $id);
+                $_SESSION['room_notice'] = 'Đã xóa phòng.';
+                header('Location: ' . $cancelUrl, true, 303);
+                return;
+            } catch (DomainException $failure) {
+                $error = $failure->getMessage();
+                http_response_code(409);
+            }
+        }
+
+        $title = 'Xóa phòng';
+        $itemName = ($room['room_code'] ?? 'Phòng #' . $id) . ' · ' . ($building['name'] ?? 'Tòa nhà #' . $buildingId);
+        $description = 'Xác nhận xóa phòng này khỏi sơ đồ. Chỉ phòng đã giải phóng và chưa có dữ liệu nghiệp vụ mới xóa được.';
+        $dashboardUrl = AuthMiddleware::dashboardUrl('admin');
+        $pageView = __DIR__ . '/../../Views/layouts/confirm_delete.php';
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 

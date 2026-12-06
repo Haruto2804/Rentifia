@@ -4,6 +4,9 @@
     <a class="workspace-button" href="<?= $escape(Config::url('/admin/buildings/edit')) ?>">Thêm tòa nhà</a>
     <a href="<?= $escape(Config::url('/manager/rooms')) ?>">Sơ đồ phòng</a>
 </p>
+<?php if ($notice !== ''): ?>
+    <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
+<?php endif; ?>
 <?php if (!$buildings): ?>
     <p class="panel">Chưa có tòa nhà. Thêm tòa nhà và tầng để bắt đầu quản lý phòng.</p>
 <?php else: ?>
@@ -13,7 +16,15 @@
                 <h2><?= $escape($item['name'] ?? 'Tòa nhà') ?></h2>
                 <p><?= $escape($item['address'] ?? 'Chưa có địa chỉ') ?></p>
                 <p>Manager: <?= $escape($item['manager_name'] ?? 'Chưa phân công') ?></p>
-                <a href="<?= $escape(Config::url('/admin/buildings/edit?id=' . $item['id'])) ?>">Sửa tòa nhà và tầng</a>
+                <p><?= (int) $item['floor_count'] ?> tầng · <?= (int) $item['room_count'] ?> phòng</p>
+                <div class="workspace-actions">
+                    <a href="<?= $escape(Config::url('/admin/buildings/edit?id=' . $item['id'])) ?>">Sửa tòa nhà và tầng</a>
+                    <a href="<?= $escape(Config::url('/manager/rooms?building_id=' . $item['id'])) ?>">Xem phòng</a>
+                    <?php if ((int) $item['floor_count'] > 0): ?>
+                        <a href="<?= $escape(Config::url('/manager/rooms/edit?building_id=' . $item['id'])) ?>">Thêm phòng</a>
+                    <?php endif; ?>
+                    <a class="danger-link" href="<?= $escape(Config::url('/admin/buildings/delete?id=' . $item['id'])) ?>">Xóa tòa nhà</a>
+                </div>
             </li>
         <?php endforeach; ?>
     </ul>

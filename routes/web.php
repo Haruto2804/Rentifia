@@ -46,10 +46,12 @@ $routes['/admin/users'] = [['GET', 'HEAD', 'POST'], [StaffAccountController::cla
 
 $routes['/admin/buildings'] = [['GET', 'HEAD'], [BuildingController::class, 'index']];
 $routes['/admin/buildings/edit'] = [['GET', 'HEAD', 'POST'], [BuildingController::class, 'edit']];
+$routes['/admin/buildings/delete'] = [['GET', 'HEAD', 'POST'], [BuildingController::class, 'delete']];
 
 $routes['/manager/rooms'] = [['GET', 'HEAD'], [RoomController::class, 'index']];
 $routes['/app/Views/manager/rooms/index.php'] = $routes['/manager/rooms'];
 $routes['/manager/rooms/edit'] = [['GET', 'HEAD', 'POST'], [RoomController::class, 'edit']];
+$routes['/admin/rooms/delete'] = [['GET', 'HEAD', 'POST'], [RoomController::class, 'delete']];
 
 $routes['/manager/tenants'] = [['GET', 'HEAD'], [TenantController::class, 'index']];
 $routes['/app/Views/manager/tenants/index.php'] = $routes['/manager/tenants'];

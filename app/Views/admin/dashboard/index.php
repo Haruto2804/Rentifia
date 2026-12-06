@@ -194,7 +194,16 @@ $currentEmail    = $_SESSION['email'] ?? 'admin@rentifia.vn';
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                             </svg>
-                            <span>Tòa nhà & Sơ đồ phòng</span>
+                            <span>Tòa nhà và tầng</span>
+                        </a>
+
+                        <a href="<?= $basePath ?>/manager/rooms"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.04] text-xs font-medium transition-colors">
+                            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <rect x="3" y="3" width="18" height="18" rx="2" stroke-width="2" />
+                                <path d="M3 10h18M10 10v11" stroke-width="2" />
+                            </svg>
+                            <span>Quản lý phòng</span>
                         </a>
 
                         <!-- Hợp đồng thuê lưu trú -->

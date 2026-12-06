@@ -4,6 +4,7 @@ namespace App\Model;
 
 use DomainException;
 use PDO;
+use PDOException;
 use Throwable;
 
 require_once __DIR__ . '/Building.php';
@@ -17,7 +18,7 @@ final class Room
         'MAINTENANCE' => 'Bảo trì',
     ];
 
-    public static function inBuilding(PDO $db, int $buildingId, ?int $floorId = null, string $status = '', ?int $id = null): array
+    public static function inBuilding(PDO $db, int $buildingId, ?int $floorId = null, string $status = '', ?int $id = null, bool $lock = false): array
     {
         $conditions = ['f.building_id = :building'];
         $params = ['building' => $buildingId];
@@ -35,7 +36,7 @@ final class Room
         }
         $statement = $db->prepare('SELECT r.id, r.floor_id, r.room_code, r.base_price, r.max_occupants, r.status, f.name AS floor_name
             FROM rooms r JOIN floors f ON f.id = r.floor_id
-            WHERE ' . implode(' AND ', $conditions) . ' ORDER BY f.id, r.room_code, r.id');
+            WHERE ' . implode(' AND ', $conditions) . ' ORDER BY f.id, r.room_code, r.id' . ($lock ? ' FOR UPDATE OF r' : ''));
         $statement->execute($params);
         return $statement->fetchAll();
     }
@@ -75,6 +76,35 @@ final class Room
             $db->commit();
         } catch (Throwable $failure) {
             $db->rollBack();
+            throw $failure;
+        }
+    }
+
+    public static function delete(PDO $db, User $admin, int $buildingId, int $id): void
+    {
+        $db->beginTransaction();
+        try {
+            if (!Building::visible($db, $admin, $buildingId, true)) {
+                throw new DomainException('Tòa nhà không còn khả dụng.');
+            }
+            $room = self::inBuilding($db, $buildingId, null, '', $id, true)[0] ?? null;
+            if ($room === null) {
+                throw new DomainException('Phòng không còn khả dụng trong tòa nhà.');
+            }
+            if (in_array(strtoupper($room['status'] ?? ''), ['OCCUPIED', 'RESERVED'], true)) {
+                throw new DomainException('Phòng đang thuê hoặc đã đặt cọc.');
+            }
+
+            $statement = $db->prepare('DELETE FROM rooms WHERE id = :id');
+            $statement->execute(['id' => $id]);
+            $db->commit();
+        } catch (Throwable $failure) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            if ($failure instanceof PDOException && (int) ($failure->errorInfo[1] ?? 0) === 1451) {
+                throw new DomainException('Phòng có hợp đồng, hóa đơn, chỉ số hoặc phản ánh liên quan.', 0, $failure);
+            }
             throw $failure;
         }
     }

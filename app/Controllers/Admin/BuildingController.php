@@ -18,7 +18,9 @@ final class BuildingController
     public static function index(): void
     {
         $admin = AuthMiddleware::requireRole('admin');
-        $buildings = Building::visible(Database::getConnection(), $admin);
+        $buildings = Building::inventory(Database::getConnection(), $admin);
+        $notice = $_SESSION['building_list_notice'] ?? '';
+        unset($_SESSION['building_list_notice']);
         $title = 'Tòa nhà và tầng';
         $dashboardUrl = AuthMiddleware::dashboardUrl('admin');
         $pageView = __DIR__ . '/../../Views/admin/buildings/index.php';
@@ -103,6 +105,46 @@ final class BuildingController
         $title = $id === null ? 'Thêm tòa nhà' : 'Sửa tòa nhà';
         $dashboardUrl = AuthMiddleware::dashboardUrl('admin');
         $pageView = __DIR__ . '/../../Views/admin/buildings/form.php';
+        require __DIR__ . '/../../Views/layouts/workspace.php';
+    }
+
+    public static function delete(): void
+    {
+        $admin = AuthMiddleware::requireRole('admin');
+        $db = Database::getConnection();
+        $id = Form::id($_GET['id'] ?? null);
+        $building = $id === null ? null : (Building::visible($db, $admin, $id)[0] ?? null);
+        if ($building === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà.';
+            return;
+        }
+
+        $error = '';
+        $cancelUrl = Config::url('/admin/buildings');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!Form::hasValidToken()) {
+                http_response_code(403);
+                echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
+                return;
+            }
+
+            try {
+                Building::delete($db, $admin, $id);
+                $_SESSION['building_list_notice'] = 'Đã xóa tòa nhà.';
+                header('Location: ' . $cancelUrl, true, 303);
+                return;
+            } catch (DomainException $failure) {
+                $error = $failure->getMessage();
+                http_response_code(409);
+            }
+        }
+
+        $title = 'Xóa tòa nhà';
+        $itemName = $building['name'] ?? 'Tòa nhà #' . $id;
+        $description = 'Thao tác này xóa tòa nhà cùng các tầng trống. Tòa nhà cần hết dữ liệu phụ thuộc để xóa.';
+        $dashboardUrl = AuthMiddleware::dashboardUrl('admin');
+        $pageView = __DIR__ . '/../../Views/layouts/confirm_delete.php';
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 

@@ -4,6 +4,7 @@ namespace App\Model;
 
 use DomainException;
 use PDO;
+use PDOException;
 use Throwable;
 
 final class Building
@@ -35,6 +36,29 @@ final class Building
         $statement->execute($params);
 
         return $statement->fetchAll();
+    }
+
+    public static function inventory(PDO $db, User $user): array
+    {
+        $buildings = self::visible($db, $user);
+        if (!$buildings) {
+            return [];
+        }
+
+        $ids = array_column($buildings, 'id');
+        $bindings = implode(', ', array_fill(0, count($ids), '?'));
+        $statement = $db->prepare("SELECT f.building_id,
+                COUNT(DISTINCT f.id) AS floor_count, COUNT(r.id) AS room_count,
+                COUNT(CASE WHEN r.status = 'AVAILABLE' THEN 1 END) AS available_count,
+                COUNT(CASE WHEN r.status = 'OCCUPIED' THEN 1 END) AS occupied_count
+            FROM floors f LEFT JOIN rooms r ON r.floor_id = f.id
+            WHERE f.building_id IN ($bindings)
+            GROUP BY f.building_id");
+        $statement->execute($ids);
+        $counts = $statement->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+        $empty = ['floor_count' => 0, 'room_count' => 0, 'available_count' => 0, 'occupied_count' => 0];
+
+        return array_map(static fn (array $building): array => $building + ($counts[$building['id']] ?? $empty), $buildings);
     }
 
     public static function floors(PDO $db, int $buildingId): array
@@ -87,6 +111,30 @@ final class Building
             return $id;
         } catch (Throwable $failure) {
             $db->rollBack();
+            throw $failure;
+        }
+    }
+
+    public static function delete(PDO $db, User $admin, int $id): void
+    {
+        $db->beginTransaction();
+        try {
+            if (!self::visible($db, $admin, $id, true)) {
+                throw new DomainException('Tòa nhà không còn khả dụng.');
+            }
+
+            $deleteFloors = $db->prepare('DELETE FROM floors WHERE building_id = :id');
+            $deleteFloors->execute(['id' => $id]);
+            $deleteBuilding = $db->prepare('DELETE FROM buildings WHERE id = :id');
+            $deleteBuilding->execute(['id' => $id]);
+            $db->commit();
+        } catch (Throwable $failure) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            if ($failure instanceof PDOException && (int) ($failure->errorInfo[1] ?? 0) === 1451) {
+                throw new DomainException('Tòa nhà còn phòng, dịch vụ hoặc hồ sơ cư dân liên quan.', 0, $failure);
+            }
             throw $failure;
         }
     }
