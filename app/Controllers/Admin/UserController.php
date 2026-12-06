@@ -41,17 +41,7 @@ class UserController
             if (!$data) {
                 return null;
             }
-            return new User(
-                (int) $data['id'],
-                $data['username'],
-                $data['password_hash'],
-                $data['email'],
-                $data['role'] ?? 'tenant',
-                $data['reset_token'] ?? null,
-                (bool) ($data['is_active'] ?? true),
-                $data['created_at'] ?? null,
-                $data['updated_at'] ?? null
-            );
+            return $this->hydrateUser($data);
         } catch (PDOException $e) {
             error_log($e->getMessage());
             return null;
@@ -154,17 +144,7 @@ class UserController
             if (!$data) {
                 return null;
             }
-            return new User(
-                (int) $data['id'],
-                $data['username'],
-                $data['password_hash'],
-                $data['email'],
-                $data['role'] ?? 'tenant',
-                $data['reset_token'] ?? null,
-                (bool) ($data['is_active'] ?? true),
-                $data['created_at'] ?? null,
-                $data['updated_at'] ?? null
-            );
+            return $this->hydrateUser($data);
         } catch (PDOException $e) {
             error_log($e->getMessage());
             return null;
@@ -181,21 +161,26 @@ class UserController
             if (!$data) {
                 return null;
             }
-            return new User(
-                (int) $data['id'],
-                $data['username'],
-                $data['password_hash'],
-                $data['email'],
-                $data['role'] ?? 'tenant',
-                $data['reset_token'] ?? null,
-                (bool) ($data['is_active'] ?? true),
-                $data['created_at'] ?? null,
-                $data['updated_at'] ?? null
-            );
+            return $this->hydrateUser($data);
         } catch (PDOException $e) {
             error_log($e->getMessage());
             return null;
         }
+    }
+
+    private function hydrateUser(array $data): User
+    {
+        return new User(
+            (int) $data['id'],
+            (string) $data['username'],
+            (string) $data['password_hash'],
+            (string) $data['email'],
+            $data['role'] ?? 'tenant',
+            $data['reset_token'] ?? null,
+            (bool) ($data['is_active'] ?? true),
+            $data['created_at'] ?? null,
+            $data['updated_at'] ?? null
+        );
     }
 }
 ?>

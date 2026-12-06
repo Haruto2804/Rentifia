@@ -1,22 +1,16 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 
-// Thiết lập mã HTTP 401/403
-$isLoggedIn = !empty($_SESSION['logged_in']);
+use App\Core\Config;
+use App\Middlewares\AuthMiddleware;
+
+require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
+
+$user = AuthMiddleware::currentUser();
+$isLoggedIn = $user !== null;
+$currentUsername = $user?->getUsername() ?? '';
+$dashboardUrl = AuthMiddleware::dashboardUrl($user?->getRole() ?? '') ?? Config::url('/app/Views/auth/login.php');
+
 http_response_code($isLoggedIn ? 403 : 401);
-
-$currentRole = $_SESSION['role'] ?? 'guest';
-$currentUsername = $_SESSION['username'] ?? '';
-
-// Đường dẫn quay về theo Role nếu đã đăng nhập
-$dashboardUrl = match ($currentRole) {
-    'admin'   => $basePath . '/app/Views/admin/dashboard/index.php',
-    'manager' => $basePath . '/app/Views/manager/dashboard/index.php',
-    'tenant'  => $basePath . '/app/Views/tenant/dashboard/index.php',
-    default   => $basePath . '/app/Views/auth/login.php',
-};
 ?>
 <!DOCTYPE html>
 <html lang="vi">

@@ -3,9 +3,11 @@ namespace App\Controllers\Auth;
 
 use App\Controllers\Admin\UserController;
 use App\Core\Config;
+use App\Middlewares\AuthMiddleware;
 use App\Model\User;
 use App\Services\MailService;
 require_once(__DIR__ . "/../Admin/UserController.php");
+require_once(__DIR__ . "/../../Middlewares/AuthMiddleware.php");
 require_once(__DIR__ . "/../../Models/User.php");
 require_once(__DIR__ . "/../../Services/MailService.php");
 use PDOException;
@@ -24,6 +26,10 @@ class AuthController
     }
     public function login()
     {
+
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
 
         $username = trim($_POST['username'] ?? '');
         $password = trim($_POST['password'] ?? '');
@@ -54,29 +60,26 @@ class AuthController
                 exit;
             }
 
-            // 1. Khởi tạo session an toàn
-            if (session_status() === PHP_SESSION_NONE) {
-                session_start();
+            $role = strtolower($user->getRole());
+            $redirectUrl = AuthMiddleware::dashboardUrl($role);
+            if ($redirectUrl === null) {
+                $_SESSION['flash_error'] = "Vai trò tài khoản không hợp lệ.";
+                header('Location: ' . Config::url('/app/Views/auth/login.php'));
+                exit;
             }
+
             session_regenerate_id(true);
             $_SESSION['user_id'] = $user->getId();
             $_SESSION['username'] = $user->getUsername();
             $_SESSION['email'] = $user->getEmail();
-            $_SESSION['role'] = $user->getRole();
+            $_SESSION['role'] = $role;
             $_SESSION['logged_in'] = true;
-
-            // 2. Phân luồng điều hướng theo Role đến từng Dashboard chuyên biệt
-            $redirectUrl = match ($user->getRole()) {
-                'admin' => Config::url('/app/Views/admin/dashboard/index.php'),
-                'manager' => Config::url('/app/Views/manager/dashboard/index.php'),
-                'tenant' => Config::url('/app/Views/tenant/dashboard/index.php'),
-                default => Config::url('/app/Views/auth/login.php'),
-            };
 
             header("Location: " . $redirectUrl);
             exit;
         } catch (PDOException $e) {
-            $_SESSION["flash_error"] = $e->getMessage();
+            error_log($e->getMessage());
+            $_SESSION["flash_error"] = "Chưa thể đăng nhập. Vui lòng thử lại.";
             header('Location: ' . Config::url('/app/Views/auth/login.php'));
             exit;
         }
@@ -191,7 +194,7 @@ class AuthController
 
         } catch (PDOException $e) {
             error_log($e->getMessage());
-            $_SESSION['flash_error'] = "Lỗi hệ thống: " . $e->getMessage();
+            $_SESSION['flash_error'] = "Chưa thể đăng ký. Vui lòng thử lại.";
             header('Location: ' . Config::url('/app/Views/auth/register.php'));
             exit();
         }

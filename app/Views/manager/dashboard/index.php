@@ -191,6 +191,11 @@ $currentEmail    = $_SESSION['email'] ?? 'chuongbut.manager@rentifia.vn';
                         <span class="w-2 h-2 rounded-full bg-forest-600"></span>
                     </a>
 
+                    <a href="<?= $basePath ?>/manager/buildings"
+                        class="flex items-center gap-3 px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 font-medium text-sm">
+                        Tòa nhà được giao
+                    </a>
+
                     <!-- Sơ đồ phòng -->
                     <a href="<?= $basePath ?>/app/Views/manager/rooms/index.php"
                         class="flex items-center justify-between px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-sm transition-all group">

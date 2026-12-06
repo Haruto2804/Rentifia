@@ -102,6 +102,11 @@ $currentEmail    = $_SESSION['email'] ?? 'nhathoang.tenant@rentifia.vn';
                         <span class="w-2 h-2 rounded-full bg-forest-600"></span>
                     </a>
 
+                    <a href="<?= $basePath ?>/tenant/profile"
+                        class="flex items-center gap-3 px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 font-medium text-sm">
+                        Hồ sơ của tôi
+                    </a>
+
                     <!-- Hóa đơn & Thanh toán -->
                     <a href="#" class="flex items-center justify-between px-3.5 py-3 rounded-2xl text-slate-600 hover:bg-slate-50 font-medium text-sm">
                         <div class="flex items-center gap-3">

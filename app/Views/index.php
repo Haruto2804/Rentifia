@@ -1,18 +1,16 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 
-$isLoggedIn = !empty($_SESSION['logged_in']);
-$currentRole = $_SESSION['role'] ?? 'guest';
-$currentUsername = $_SESSION['username'] ?? '';
+use App\Core\Config;
+use App\Middlewares\AuthMiddleware;
 
-$dashboardUrl = match ($currentRole) {
-    'admin' => $basePath . '/app/Views/admin/dashboard/index.php',
-    'manager' => $basePath . '/app/Views/manager/dashboard/index.php',
-    'tenant' => $basePath . '/app/Views/tenant/dashboard/index.php',
-    default => $basePath . '/app/Views/auth/login.php',
-};
+require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
+
+$user = AuthMiddleware::currentUser();
+$isLoggedIn = $user !== null;
+$currentUsername = $user?->getUsername() ?? '';
+$currentRole = strtolower($user?->getRole() ?? 'guest');
+$dashboardUrl = AuthMiddleware::dashboardUrl($user?->getRole() ?? '') ?? Config::url('/app/Views/auth/login.php');
+
 ?>
 <!DOCTYPE html>
 <html lang="vi" class="scroll-smooth dark">

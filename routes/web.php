@@ -1,5 +1,11 @@
 <?php
 
+use App\Controllers\Manager\BuildingAccessController;
+use App\Controllers\Tenant\ProfileController;
+
+require_once __DIR__ . '/../app/Controllers/Manager/BuildingAccessController.php';
+require_once __DIR__ . '/../app/Controllers/Tenant/ProfileController.php';
+
 $home = '/app/Views/index.php';
 $views = [
     $home => ['GET', 'HEAD'],
@@ -22,5 +28,8 @@ $routes = [
 foreach ($views as $uri => $methods) {
     $routes[$uri] = [$methods, $uri];
 }
+
+$routes['/manager/buildings'] = [['GET', 'HEAD'], [BuildingAccessController::class, 'index']];
+$routes['/tenant/profile'] = [['GET', 'HEAD'], [ProfileController::class, 'show']];
 
 return $routes;

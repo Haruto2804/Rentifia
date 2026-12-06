@@ -37,7 +37,7 @@ try {
         return;
     }
 
-    [$methods, $view] = $route;
+    [$methods, $handler] = $route;
     if (!in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', $methods, true)) {
         http_response_code(405);
         header('Allow: ' . implode(', ', $methods));
@@ -45,7 +45,11 @@ try {
         return;
     }
 
-    require __DIR__ . '/..' . $view;
+    if (is_string($handler)) {
+        require __DIR__ . '/..' . $handler;
+    } else {
+        $handler();
+    }
 } catch (Throwable $error) {
     error_log('Rentifia: ' . $error->getMessage());
     http_response_code(500);
