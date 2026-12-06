@@ -19,7 +19,7 @@ $formatPrice = static function (string $price): string {
     <section class="panel room-filters" aria-label="Bộ lọc phòng">
         <form class="filter-form" method="get" action="<?= $escape($roomsUrl) ?>">
             <label>Tòa nhà
-                <select name="building_id">
+                <select name="building_id" data-room-building="<?= $buildingId ?>">
                     <?php foreach ($buildings as $item): ?>
                         <option value="<?= (int) $item['id'] ?>"<?= $buildingId === (int) $item['id'] ? ' selected' : '' ?>>
                             <?= $escape($item['name'] ?? 'Tòa nhà') ?>
@@ -85,4 +85,5 @@ $formatPrice = static function (string $price): string {
             </ul>
         </section>
     <?php endforeach; ?>
+    <script src="<?= $escape(Config::url('/assets/js/room-filters.js')) ?>" defer></script>
 <?php endif; ?>

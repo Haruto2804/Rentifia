@@ -83,8 +83,11 @@ final class RoomController
         }
 
         $floors = Building::floors($db, $buildingId);
+        $requestedFloor = Form::id($_GET['floor_id'] ?? null);
+        $floorIds = array_map('intval', array_column($floors, 'id'));
+        $preferredFloor = in_array($requestedFloor, $floorIds, true) ? $requestedFloor : ($floors[0]['id'] ?? '');
         $values = [
-            'floor_id' => (string) ($room['floor_id'] ?? Form::id($_GET['floor_id'] ?? null) ?? $floors[0]['id'] ?? ''),
+            'floor_id' => (string) ($room['floor_id'] ?? $preferredFloor),
             'room_code' => $room['room_code'] ?? '',
             'base_price' => $room['base_price'] ?? '',
             'max_occupants' => (string) ($room['max_occupants'] ?? ''),
