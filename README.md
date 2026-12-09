@@ -88,7 +88,7 @@ Bật Apache và MySQL. Dùng PHP 8.0 trở lên với `pdo_mysql`, `mbstring` v
 
 ### CSDL mới
 
-Tạo một CSDL MySQL với mã hóa `utf8mb4`. Chọn đúng CSDL đó trong phpMyAdmin, rồi nhập theo thứ tự [001](database/migrations/001_baseline.sql), [002](database/migrations/002_unique_tenant_account.sql), [003](database/migrations/003_rooms_by_building.sql) và [004](database/migrations/004_tenant_intake_and_documents.sql). Điền tên CSDL vào `DB_DATABASE`.
+Tạo một CSDL MySQL với mã hóa `utf8mb4`. Chọn đúng CSDL đó trong phpMyAdmin, rồi nhập các tệp trong [database/migrations](database/migrations/) theo thứ tự `001` đến `010`. Điền tên CSDL vào `DB_DATABASE`.
 
 ### CSDL đã nhập Rentifia.sql
 
@@ -145,6 +145,28 @@ php -S 127.0.0.1:8080 -t public public/index.php
 ```
 
 Luồng OTP lấy thông tin gửi thư từ cấu hình `MAIL_*`. Với SMTP thử nghiệm chạy trong máy, đặt `MAIL_SMTP_AUTH=false`, `MAIL_ENCRYPTION=none` và điền địa chỉ người gửi. Với Gmail SMTP, giữ xác thực và mã hóa TLS như trong mẫu.
+
+### Gửi hóa đơn qua email và Zalo (FR24–FR27)
+
+Admin hoặc Manager có thể chọn mỗi kênh khi phát hành từng hóa đơn, phát hành cả tòa nhà hoặc mở **Chi tiết & Thu tiền** để gửi một hóa đơn đã phát hành. Rentifia dùng email và số di động trong hồ sơ người đại diện hợp đồng. Khách thuê mở phiếu báo tiền để xem số dư hiện tại và quét mã VietQR chuyển khoản. Khi nhận tiền, quản lý cập nhật **Ghi nhận phiếu thu** trên màn hình chi tiết.
+
+#### Email kèm VietQR
+
+1. Dùng PHP 8.1 trở lên và bật `gd` trong PHP của WAMP. Chạy `composer install --no-dev` tại thư mục dự án để cài thư viện tạo ảnh QR.
+2. Trong **Admin → Tòa nhà → Sửa**, điền mã BIN ngân hàng gồm 6 chữ số, số tài khoản thụ hưởng và tên chủ tài khoản. Rentifia tạo mã tại máy chủ theo số tiền VND nguyên còn phải thu và mã hóa đơn. Với mã hóa đơn dài hơn 25 ký tự, nội dung chuyển khoản dùng `INV-<ID hóa đơn>` và được hiển thị trên màn hình chi tiết. Nếu thiếu dữ liệu tạo QR, email vẫn có liên kết phiếu báo tiền và màn hình gửi báo thiếu mã.
+3. Điền cấu hình `MAIL_*` trong `.env` và đặt `APP_URL` thành URL khách thuê truy cập được. Email có ảnh QR nhúng và số tiền tại thời điểm gửi. Phiếu báo tiền luôn đọc số dư hiện tại.
+
+#### Tin Zalo theo số điện thoại
+
+1. Trên CSDL đã áp dụng `001`–`009`, chọn đúng CSDL trong phpMyAdmin và nhập [010_invoice_zalo_notifications.sql](database/migrations/010_invoice_zalo_notifications.sql).
+2. Công khai Rentifia qua HTTPS, điền đúng `APP_URL` và bật PHP `curl`. Liên kết OA doanh nghiệp đã xác thực với tài khoản ZBS và AppID. Cấp quyền gửi ZBS Template Message qua số điện thoại cho ứng dụng. [Hướng dẫn liên kết và cấp quyền](https://oa.zalo.me/home/documents/guides/Khoi-tao-ung-dung-va-cap-quyen_117071366476220195)
+3. Đăng ký mẫu giao dịch thông báo phát hành phiếu báo tiền có các tham số `customer_name`, `invoice_code`, `room_code`, `amount_due` và `due_date`. Đặt nút **Xem phiếu báo tiền** đến `https://ten-mien-cua-ban/Rentifia/invoice/<invoice_token>` nếu ứng dụng nằm ở `/Rentifia`. Dùng đường dẫn tương ứng với `APP_URL` nếu cài ở thư mục khác. `invoice_token` là tham số URL của nút. Điền ID của mẫu đã duyệt vào `ZALO_TEMPLATE_ID`. [Thiết lập nút và tham số](https://zalo.solutions/business-message/guidelines/nut-thao-tac-cta)
+4. Lấy mã của OA bằng Zalo API Explorer. Để thử nhanh, điền `ZALO_OA_ACCESS_TOKEN`. Để tự làm mới mã hết hạn, điền `ZALO_APP_ID`, `ZALO_APP_SECRET` và `ZALO_OA_REFRESH_TOKEN`. Rentifia lưu cặp mã mới trong CSDL sau mỗi lần làm mới. [Cấp và làm mới mã truy cập](https://docs.zaloplatforms.com/docs/OA/bat-dau/xac-thuc-va-uy-quyen-cho-ung-dung-new)
+5. Đặt `ZALO_SEND_MODE=development` và dùng hồ sơ thuê thử có số Zalo của quản trị viên OA hoặc ứng dụng. Sau khi thử thành công trên OA, chuyển sang `production` để gửi tới số khách thuê đã đăng ký Zalo. Giá trị mặc định là `off`. [Chế độ thử nghiệm Zalo](https://docs.zaloplatforms.com/docs/ZBS/gui-tin-template-qua-sdt/api-gui-tin-qua-sdt/api-gui-tin-su-dung-development-mode)
+
+Chi tiết hóa đơn hiển thị mã tin khi Zalo tiếp nhận yêu cầu. Nếu Zalo trả về lỗi từ chối, quản lý có thể sửa nguyên nhân rồi gửi lại. Nếu mất phản hồi sau khi gửi yêu cầu, đối chiếu với Zalo theo mã hiển thị trên hóa đơn. Sau khi Zalo xác nhận chưa tiếp nhận tin, quản trị CSDL có thể mở lại nút gửi bằng cách xóa đúng bản ghi `invoice_zalo_notifications` theo `invoice_id`, `mode`, `tracking_id` và `message_id IS NULL`.
+
+Zalo tính phí gói OA và phí tin đã xử lý thành công. Đối chiếu đơn giá của mẫu thực tế trong tài khoản ZBS trước khi bật gửi chính thức. [Bảng giá gói OA](https://zalo.solutions/oa/pricing) · [Bảng giá tin ZBS](https://zalo.solutions/business-message/pricing)
 
 ### Kiểm tra nghiệp vụ tuần 5
 

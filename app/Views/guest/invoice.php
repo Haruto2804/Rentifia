@@ -2,10 +2,11 @@
 
 use App\Core\Config;
 use App\Model\Invoice;
+use App\Services\InvoiceVietQr;
 
-$formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
+$formatMoney = [Invoice::class, 'formatVnd'];
 $status = strtoupper($invoice['status'] ?? '');
-$remaining = max(0.0, (float) $invoice['total_amount'] - (float) ($invoice['paid_amount'] ?? 0));
+$remaining = Invoice::amountToCollect($invoice);
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -29,7 +30,7 @@ $remaining = max(0.0, (float) $invoice['total_amount'] - (float) ($invoice['paid
                 <dt>Kỳ</dt><dd>Tháng <?= (int) $invoice['billing_month'] ?>/<?= (int) $invoice['billing_year'] ?> · Hạn: <?= $escape((string) ($invoice['due_date'] ?? '—')) ?></dd>
                 <dt>Tổng phải thu</dt><dd><strong><?= $escape($formatMoney($invoice['total_amount'])) ?></strong></dd>
                 <dt>Đã thanh toán</dt><dd><?= $escape($formatMoney($invoice['paid_amount'])) ?></dd>
-                <dt>Còn lại</dt><dd><strong><?= $escape($formatMoney((string) $remaining)) ?></strong></dd>
+                <dt>Còn phải thu</dt><dd><strong><?= $escape($formatMoney($remaining)) ?></strong></dd>
                 <dt>Trạng thái</dt><dd><?= $escape(Invoice::STATUSES[$status] ?? $status) ?></dd>
             </dl>
         </section>
@@ -52,10 +53,16 @@ $remaining = max(0.0, (float) $invoice['total_amount'] - (float) ($invoice['paid
                     </tbody>
                 </table>
             </div>
-            <?php if (!empty($invoice['bank_id']) && !empty($invoice['bank_account_no'])): ?>
-                <p><strong>Thông tin chuyển khoản:</strong> <?= $escape($invoice['bank_id']) ?> · STK <?= $escape($invoice['bank_account_no']) ?> · <?= $escape($invoice['bank_account_name'] ?? '') ?> · Nội dung: <?= $escape($invoice['invoice_code']) ?></p>
-            <?php endif; ?>
         </section>
+        <?php if ($remaining !== null && !empty($invoice['bank_id']) && !empty($invoice['bank_account_no'])): ?>
+            <section class="panel" style="margin-top: 1rem;">
+                <h2>Chuyển khoản thanh toán</h2>
+                <?php if ($paymentQr !== null): ?>
+                    <img src="data:image/png;base64,<?= base64_encode($paymentQr) ?>" alt="Mã VietQR chuyển khoản số tiền còn phải thu" width="248" height="248" style="max-width:100%;height:auto;">
+                <?php endif; ?>
+                <p><strong>Thông tin chuyển khoản:</strong> <?= $escape($invoice['bank_id']) ?> · STK <?= $escape($invoice['bank_account_no']) ?> · <?= $escape($invoice['bank_account_name'] ?? '') ?> · Nội dung: <?= $escape(InvoiceVietQr::transferMemo($invoice)) ?></p>
+            </section>
+        <?php endif; ?>
     </main>
 </body>
 </html>

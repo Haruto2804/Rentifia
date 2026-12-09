@@ -2,10 +2,11 @@
 
 use App\Core\Config;
 use App\Model\Invoice;
+use App\Services\InvoiceVietQr;
 
-$formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
+$formatMoney = [Invoice::class, 'formatVnd'];
 $status = strtoupper($invoice['status'] ?? '');
-$remaining = max(0.0, (float) $invoice['total_amount'] - (float) ($invoice['paid_amount'] ?? 0));
+$remaining = Invoice::amountToCollect($invoice);
 ?>
 <p><a href="<?= $escape(Config::url('/tenant/invoices')) ?>">Về danh sách hóa đơn</a></p>
 
@@ -15,7 +16,7 @@ $remaining = max(0.0, (float) $invoice['total_amount'] - (float) ($invoice['paid
         <dt>Kỳ</dt><dd>Tháng <?= (int) $invoice['billing_month'] ?>/<?= (int) $invoice['billing_year'] ?> · Hạn: <?= $escape((string) ($invoice['due_date'] ?? '—')) ?></dd>
         <dt>Tổng phải thu</dt><dd><strong><?= $escape($formatMoney($invoice['total_amount'])) ?></strong></dd>
         <dt>Đã thanh toán</dt><dd><?= $escape($formatMoney($invoice['paid_amount'])) ?></dd>
-        <dt>Còn lại</dt><dd><strong><?= $escape($formatMoney((string) $remaining)) ?></strong></dd>
+        <dt>Còn phải thu</dt><dd><strong><?= $escape($formatMoney($remaining)) ?></strong></dd>
         <dt>Trạng thái</dt><dd><?= $escape(Invoice::STATUSES[$status] ?? $status) ?></dd>
     </dl>
     <?php if (!empty($invoice['utility_reading_id'])): ?>
@@ -24,12 +25,15 @@ $remaining = max(0.0, (float) $invoice['total_amount'] - (float) ($invoice['paid
             <a href="<?= $escape(Config::url('/manager/meters/image?id=' . $invoice['utility_reading_id'] . '&type=water')) ?>">Ảnh công tơ nước</a>
         </p>
     <?php endif; ?>
-    <?php if (!empty($invoice['bank_id']) && !empty($invoice['bank_account_no']) && $remaining > 0): ?>
+    <?php if ($remaining !== null && !empty($invoice['bank_id']) && !empty($invoice['bank_account_no'])): ?>
         <div class="panel" style="margin-top: 1rem; background: #f8fbf8;">
             <h3>Thông tin chuyển khoản thanh toán</h3>
+            <?php if ($paymentQr !== null): ?>
+                <img src="data:image/png;base64,<?= base64_encode($paymentQr) ?>" alt="Mã VietQR chuyển khoản số tiền còn phải thu" width="248" height="248" style="max-width:100%;height:auto;">
+            <?php endif; ?>
             <p>Ngân hàng: <strong><?= $escape($invoice['bank_id']) ?></strong> · Chủ TK: <strong><?= $escape($invoice['bank_account_name'] ?? '') ?></strong></p>
-            <p>Số tài khoản: <strong id="t-stk"><?= $escape($invoice['bank_account_no']) ?></strong> · Số tiền: <strong><?= $escape($formatMoney((string) $remaining)) ?></strong></p>
-            <p>Nội dung chuyển khoản: <strong id="t-memo"><?= $escape($invoice['invoice_code']) ?></strong></p>
+            <p>Số tài khoản: <strong id="t-stk"><?= $escape($invoice['bank_account_no']) ?></strong> · Số tiền: <strong><?= $escape($formatMoney($remaining)) ?></strong></p>
+            <p>Nội dung chuyển khoản: <strong id="t-memo"><?= $escape(InvoiceVietQr::transferMemo($invoice)) ?></strong></p>
             <div class="workspace-actions">
                 <button type="button" class="secondary-button" onclick="navigator.clipboard?.writeText(document.getElementById('t-stk').textContent).then(() => this.textContent = 'Đã copy STK!')">Copy STK</button>
                 <button type="button" class="secondary-button" onclick="navigator.clipboard?.writeText(document.getElementById('t-memo').textContent).then(() => this.textContent = 'Đã copy nội dung!')">Copy nội dung CK</button>

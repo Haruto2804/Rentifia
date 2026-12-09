@@ -9,13 +9,20 @@ use App\Middlewares\AuthMiddleware;
 use App\Model\Building;
 use App\Model\Contract;
 use App\Model\Invoice;
+use App\Model\User;
+use App\Services\InvoiceVietQr;
 use App\Services\MailService;
+use App\Services\ZaloInvoiceService;
 use DomainException;
+use PDO;
+use PDOException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
 require_once __DIR__ . '/../../Models/Invoice.php';
+require_once __DIR__ . '/../../Services/InvoiceVietQr.php';
 require_once __DIR__ . '/../../Services/MailService.php';
+require_once __DIR__ . '/../../Services/ZaloInvoiceService.php';
 
 final class InvoiceController
 {
@@ -55,7 +62,10 @@ final class InvoiceController
             $action = Form::text($_POST, 'action');
             $pMonth = Form::id($_POST['billing_month'] ?? $month) ?? $month;
             $pYear = Form::id($_POST['billing_year'] ?? $year) ?? $year;
-            $sendEmail = !empty($_POST['send_email']);
+            $channels = array_keys(array_filter([
+                'email' => !empty($_POST['send_email']),
+                'zalo' => Form::text($_POST, 'send_zalo') === '1',
+            ]));
 
             try {
                 if ($action === 'preview_building') {
@@ -64,16 +74,8 @@ final class InvoiceController
                     $year = $pYear;
                 } elseif ($action === 'issue_building') {
                     $res = Invoice::issueForBuilding($db, $user, $buildingId, $pYear, $pMonth);
-                    $sentCount = 0;
-                    if ($sendEmail && !empty($res['issued_ids'])) {
-                        foreach ($res['issued_ids'] as $newInvId) {
-                            if (self::sendInvoiceEmailById($db, $user, (int) $newInvId)) {
-                                $sentCount++;
-                            }
-                        }
-                    }
-                    $mailNote = $sendEmail ? " Đã gửi email thông báo cho {$sentCount} cư dân." : '';
-                    $_SESSION['invoice_notice'] = "Phát hành xong: {$res['issued']} hóa đơn mới, {$res['existing']} hóa đơn đã tồn tại từ trước.{$mailNote}";
+                    $_SESSION['invoice_notice'] = "Phát hành xong {$res['issued']} hóa đơn mới. Đã có {$res['existing']} hóa đơn của kỳ này.";
+                    self::notifyBuilding($db, $user, $res['issued_ids'], $channels);
                     header('Location: ' . Config::url("/manager/invoices?building_id={$buildingId}&month={$pMonth}&year={$pYear}"), true, 303);
                     return;
                 } else {
@@ -93,15 +95,15 @@ final class InvoiceController
                     } elseif ($action === 'issue_one') {
                         $dueDate = Form::text($_POST, 'due_date');
                         $res = Invoice::issue($db, $user, $buildingId, $contractId, $pYear, $pMonth, $discount, $stayDays, $dueDate === '' ? null : $dueDate);
-                        $mailNote = '';
-                        if ($sendEmail && !$res['already_issued']) {
-                            $mailNote = self::sendInvoiceEmailById($db, $user, (int) $res['invoice']['id'])
-                                ? ' Đã gửi email thông báo tới cư dân.'
-                                : ' (Chưa gửi được email — kiểm tra email cư dân hoặc cấu hình SMTP.)';
-                        }
-                        $_SESSION['invoice_notice'] = ($res['already_issued']
+                        $_SESSION['invoice_notice'] = $res['already_issued']
                             ? 'Hóa đơn kỳ này đã được phát hành trước đó (đối chiếu về hóa đơn hiện có).'
-                            : 'Đã phát hành hóa đơn mới thành công.') . $mailNote;
+                            : 'Đã phát hành hóa đơn mới thành công.';
+                        if ($channels && !$res['already_issued']) {
+                            $issued = Invoice::findVisible($db, $user, (int) $res['invoice']['id']);
+                            if ($issued !== null) {
+                                self::notifyOne($db, $issued, $channels);
+                            }
+                        }
                         header('Location: ' . Config::url('/manager/invoices/show?id=' . $res['invoice']['id']), true, 303);
                         return;
                     } else {
@@ -124,7 +126,12 @@ final class InvoiceController
             $status
         );
         $notice = $_SESSION['invoice_notice'] ?? '';
-        unset($_SESSION['invoice_notice']);
+        if (!empty($_SESSION['invoice_error'])) {
+            $errors[] = $_SESSION['invoice_error'];
+        }
+        unset($_SESSION['invoice_notice'], $_SESSION['invoice_error']);
+        $zaloSetupError = ZaloInvoiceService::setupError();
+        $zaloMode = ZaloInvoiceService::mode();
 
         $title = 'Tính & phát hành hóa đơn';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
@@ -150,15 +157,13 @@ final class InvoiceController
                 echo 'Phiên biểu mẫu đã hết hiệu lực.';
                 return;
             }
-            if (Form::text($_POST, 'action') === 'notify') {
-                $email = trim((string) ($invoice['representative_email'] ?? ''));
-                if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    $_SESSION['invoice_error'] = 'Hồ sơ người đại diện chưa có địa chỉ email hợp lệ.';
-                } elseif (MailService::sendInvoiceNotification($email, $invoice, self::absolutePublicUrl((string) $invoice['public_token']))) {
-                    $_SESSION['invoice_notice'] = 'Đã gửi email thông báo hóa đơn tới ' . $email . '.';
-                } else {
-                    $_SESSION['invoice_error'] = 'Không gửi được email lúc này. Kiểm tra cấu hình SMTP trong .env.';
-                }
+            $channel = match (Form::text($_POST, 'action')) {
+                'notify' => 'email',
+                'notify_zalo' => 'zalo',
+                default => null,
+            };
+            if ($channel !== null) {
+                self::notifyOne($db, $invoice, [$channel]);
                 header('Location: ' . Config::url('/manager/invoices/show?id=' . $id), true, 303);
                 return;
             }
@@ -170,6 +175,10 @@ final class InvoiceController
         unset($_SESSION['invoice_notice']);
         $error = $_SESSION['invoice_error'] ?? '';
         unset($_SESSION['invoice_error']);
+        $zaloSetupError = ZaloInvoiceService::setupError();
+        $zaloMode = ZaloInvoiceService::mode();
+        $zaloPhone = ZaloInvoiceService::phone($invoice);
+        $zaloNotification = $zaloSetupError === null ? ZaloInvoiceService::notification($db, $id) : null;
 
         $listUrl = Config::url('/manager/invoices?building_id=' . $invoice['building_id'] . '&month=' . $invoice['billing_month'] . '&year=' . $invoice['billing_year']);
         $publicUrl = Config::url('/invoice?token=' . urlencode((string) $invoice['public_token']));
@@ -180,17 +189,92 @@ final class InvoiceController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
-    private static function sendInvoiceEmailById(\PDO $db, \App\Model\User $user, int $invoiceId): bool
+    private static function notifyOne(PDO $db, array $invoice, array $channels): void
     {
-        $full = Invoice::findVisible($db, $user, $invoiceId);
-        if (!$full) {
+        $notices = [$_SESSION['invoice_notice'] ?? ''];
+        $errors = [];
+        foreach ($channels as $channel) {
+            try {
+                $qrMissing = self::sendNotification($db, $invoice, $channel);
+                $notices[] = $channel === 'zalo'
+                    ? 'Zalo đã tiếp nhận yêu cầu gửi.'
+                    : 'Đã gửi email thông báo tới ' . $invoice['representative_email'] . '.';
+                if ($qrMissing) {
+                    $errors[] = 'Email có liên kết phiếu báo tiền. Thiếu VietQR, hãy kiểm tra tài khoản thụ hưởng, số tiền và cấu hình tạo mã.';
+                }
+            } catch (DomainException $error) {
+                $errors[] = $error->getMessage();
+            }
+        }
+        $_SESSION['invoice_notice'] = trim(implode(' ', $notices));
+        $_SESSION['invoice_error'] = implode(' ', $errors);
+    }
+
+    private static function notifyBuilding(PDO $db, User $user, array $ids, array $channels): void
+    {
+        if (!$ids || !$channels) {
+            return;
+        }
+        $counts = array_fill_keys($channels, ['accepted' => 0, 'missing_qr' => 0, 'error' => null]);
+        foreach ($ids as $id) {
+            $invoice = Invoice::findVisible($db, $user, $id);
+            if ($invoice === null) {
+                continue;
+            }
+            foreach ($channels as $channel) {
+                try {
+                    $qrMissing = self::sendNotification($db, $invoice, $channel);
+                    $counts[$channel]['accepted']++;
+                    $counts[$channel]['missing_qr'] += (int) $qrMissing;
+                } catch (DomainException $error) {
+                    $counts[$channel]['error'] ??= $error->getMessage();
+                }
+            }
+        }
+        $total = count($ids);
+        $errors = [];
+        foreach ($counts as $channel => $count) {
+            $label = $channel === 'zalo' ? 'Zalo' : 'Email';
+            $_SESSION['invoice_notice'] .= $channel === 'zalo'
+                ? " Zalo đã tiếp nhận {$count['accepted']}/{$total} yêu cầu."
+                : " Đã gửi {$count['accepted']}/{$total} email.";
+            if ($count['missing_qr'] > 0) {
+                $errors[] = "Có {$count['missing_qr']} email đã gửi kèm liên kết phiếu báo tiền, chưa có VietQR.";
+            }
+            if ($count['accepted'] < $total) {
+                $failed = $total - $count['accepted'];
+                $errors[] = "{$label} có {$failed} hóa đơn chưa gửi thành công. " . ($count['error'] ?? 'Kiểm tra chi tiết hóa đơn.');
+            }
+        }
+        $_SESSION['invoice_error'] = implode(' ', $errors);
+    }
+
+    /** Trả về true khi email đã gửi và hóa đơn còn phải thu chưa có ảnh QR. */
+    private static function sendNotification(PDO $db, array $invoice, string $channel): bool
+    {
+        if ($channel === 'zalo') {
+            try {
+                ZaloInvoiceService::send($db, $invoice);
+            } catch (PDOException $error) {
+                error_log('Rentifia: lỗi ghi nhận yêu cầu gửi Zalo, hóa đơn ' . $invoice['id']);
+                throw new DomainException('Chưa ghi nhận được trạng thái gửi Zalo. Kiểm tra cấu hình CSDL của kênh Zalo.');
+            }
             return false;
         }
-        $email = trim((string) ($full['representative_email'] ?? ''));
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            return false;
+
+        $email = trim((string) ($invoice['representative_email'] ?? ''));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new DomainException('Hồ sơ người đại diện chưa có địa chỉ email hợp lệ.');
         }
-        return MailService::sendInvoiceNotification($email, $full, self::absolutePublicUrl((string) $full['public_token']));
+        $token = (string) ($invoice['public_token'] ?? '');
+        if ($token === '') {
+            throw new DomainException('Hóa đơn thiếu liên kết phiếu báo tiền hợp lệ.');
+        }
+        $qr = InvoiceVietQr::png($invoice);
+        if (!MailService::sendInvoiceNotification($email, $invoice, self::absolutePublicUrl($token), $qr)) {
+            throw new DomainException('Chưa gửi được email. Kiểm tra kết nối và cấu hình SMTP.');
+        }
+        return $qr === null && Invoice::amountToCollect($invoice) !== null;
     }
 
     private static function absolutePublicUrl(string $token): string

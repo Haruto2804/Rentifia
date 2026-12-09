@@ -75,41 +75,41 @@ final class Invoice
 
     public static function findVisible(PDO $db, User $user, int $invoiceId): ?array
     {
-        $stmt = $db->prepare('SELECT i.*, c.contract_code, c.representative_id, r.room_code, r.building_id,
+        $role = strtolower($user->getRole());
+        $scope = match ($role) {
+            'admin' => 'r.building_id = b.id',
+            'manager' => 'r.building_id = b.id AND b.manager_id = :user_id',
+            'tenant' => 'EXISTS (SELECT 1 FROM tenants resident WHERE resident.user_id = :user_id AND (
+                resident.id = c.representative_id OR EXISTS (
+                    SELECT 1 FROM contract_members cm WHERE cm.contract_id = c.id
+                    AND cm.tenant_id = resident.id AND COALESCE(cm.is_active, 1) = 1
+                )
+            ))',
+            default => null,
+        };
+        if ($scope === null) {
+            return null;
+        }
+        $params = ['id' => $invoiceId];
+        if ($role !== 'admin') {
+            $params['user_id'] = $user->getId();
+        }
+        $contactFields = $role === 'tenant' ? '' : 't.email AS representative_email, t.phone AS representative_phone,';
+
+        $stmt = $db->prepare("SELECT i.*, c.contract_code, c.representative_id, r.room_code, r.building_id,
                 f.name AS floor_name, b.name AS building_name, b.address AS building_address,
                 b.bank_id, b.bank_account_no, b.bank_account_name,
-                t.full_name AS representative_name, t.email AS representative_email
+                t.full_name AS representative_name, {$contactFields}
+                GREATEST(COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0), 0) AS remaining_amount
             FROM invoices i
             JOIN contracts c ON c.id = i.contract_id
             JOIN rooms r ON r.id = i.room_id
             JOIN floors f ON f.id = r.floor_id
             JOIN buildings b ON b.id = f.building_id
             JOIN tenants t ON t.id = c.representative_id
-            WHERE i.id = :id LIMIT 1');
-        $stmt->execute(['id' => $invoiceId]);
-        $row = $stmt->fetch();
-        if (!$row) {
-            return null;
-        }
-
-        $role = strtolower($user->getRole());
-        if (in_array($role, ['admin', 'manager'], true)) {
-            return Building::visible($db, $user, (int) $row['building_id']) ? $row : null;
-        }
-        if ($role === 'tenant') {
-            $access = $db->prepare("SELECT 1 FROM tenants t
-                WHERE t.user_id = :user_id AND (
-                    t.id = :rep_id
-                    OR EXISTS (SELECT 1 FROM contract_members cm WHERE cm.contract_id = :cid AND cm.tenant_id = t.id AND COALESCE(cm.is_active, 1) = 1)
-                ) LIMIT 1");
-            $access->execute([
-                'user_id' => $user->getId(),
-                'rep_id' => $row['representative_id'],
-                'cid' => $row['contract_id'],
-            ]);
-            return $access->fetchColumn() ? $row : null;
-        }
-        return null;
+            WHERE i.id = :id AND ({$scope}) LIMIT 1");
+        $stmt->execute($params);
+        return $stmt->fetch() ?: null;
     }
 
     public static function findByPublicToken(PDO $db, string $token): ?array
@@ -120,7 +120,8 @@ final class Invoice
         }
         $stmt = $db->prepare('SELECT i.*, c.contract_code, r.room_code, f.name AS floor_name,
                 b.name AS building_name, b.address AS building_address,
-                b.bank_id, b.bank_account_no, b.bank_account_name, t.full_name AS representative_name
+                b.bank_id, b.bank_account_no, b.bank_account_name, t.full_name AS representative_name,
+                GREATEST(COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0), 0) AS remaining_amount
             FROM invoices i
             JOIN contracts c ON c.id = i.contract_id
             JOIN rooms r ON r.id = i.room_id
@@ -130,6 +131,20 @@ final class Invoice
             WHERE i.public_token = :token LIMIT 1');
         $stmt->execute(['token' => $token]);
         return $stmt->fetch() ?: null;
+    }
+
+    public static function amountToCollect(array $invoice): ?string
+    {
+        $remaining = (string) ($invoice['remaining_amount'] ?? '0');
+        $collectible = in_array(strtoupper((string) ($invoice['status'] ?? '')), ['UNPAID', 'PARTIAL'], true);
+
+        return $collectible && (float) $remaining > 0 ? $remaining : null;
+    }
+
+    public static function formatVnd(?string $amount): string
+    {
+        $decimals = preg_match('/\.[0-9]*[1-9][0-9]*$/D', $amount ?? '') ? 2 : 0;
+        return number_format((float) $amount, $decimals, ',', '.') . ' ₫';
     }
 
     public static function details(PDO $db, int $invoiceId): array

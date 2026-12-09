@@ -6,6 +6,7 @@ use App\Model\Invoice;
 
 $invoicesUrl = Config::url('/manager/invoices');
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
+$zaloLabel = $zaloMode === 'development' ? 'Gửi tin Zalo thử nghiệm' : 'Gửi tin Zalo (có phí)';
 ?>
 <?php if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
@@ -50,7 +51,11 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
             <input type="hidden" name="billing_year" value="<?= $year ?>">
             <label class="checkbox-label">
                 <input type="checkbox" name="send_email" value="1">
-                Gửi email thông báo
+                Gửi email kèm VietQR
+            </label>
+            <label class="checkbox-label" title="<?= $escape($zaloSetupError ?? '') ?>">
+                <input type="checkbox" name="send_zalo" value="1"<?= $zaloSetupError !== null ? ' disabled' : '' ?>>
+                <?= $escape($zaloLabel) ?>
             </label>
             <button class="secondary-button" type="submit" name="action" value="preview_building">Xem nháp cả tòa nhà</button>
             <button class="workspace-button" type="submit" name="action" value="issue_building">Phát hành hàng loạt kỳ <?= $month ?>/<?= $year ?></button>
@@ -129,7 +134,11 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                 <label>Hạn thanh toán <input name="due_date" type="date"></label>
                 <label class="checkbox-label">
                     <input type="checkbox" name="send_email" value="1">
-                    Gửi email thông báo kèm link hóa đơn cho cư dân khi phát hành
+                    Gửi email kèm VietQR khi phát hành
+                </label>
+                <label class="checkbox-label" title="<?= $escape($zaloSetupError ?? '') ?>">
+                    <input type="checkbox" name="send_zalo" value="1"<?= $zaloSetupError !== null ? ' disabled' : '' ?>>
+                    <?= $escape($zaloLabel) ?> khi phát hành
                 </label>
                 <div class="workspace-actions">
                     <button class="secondary-button" type="submit" name="action" value="preview">Tính thử (Chưa phát hành)</button>

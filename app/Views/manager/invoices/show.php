@@ -3,21 +3,29 @@
 use App\Core\Config;
 use App\Core\Form;
 use App\Model\Invoice;
+use App\Services\InvoiceVietQr;
 
-$formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
+$formatMoney = [Invoice::class, 'formatVnd'];
 $status = strtoupper($invoice['status'] ?? '');
-$remaining = max(0.0, (float) $invoice['total_amount'] - (float) ($invoice['paid_amount'] ?? 0));
+$remaining = $invoice['remaining_amount'];
+$zaloUnavailable = $zaloSetupError ?? match (true) {
+    Invoice::amountToCollect($invoice) === null => 'Zalo chỉ gửi thông báo cho hóa đơn còn phải thu.',
+    $zaloPhone === null => 'Thêm số di động hợp lệ vào hồ sơ người đại diện để gửi Zalo.',
+    default => null,
+};
 ?>
-<p class="workspace-actions">
+<div class="workspace-actions">
     <a href="<?= $escape($listUrl) ?>">Về danh sách hóa đơn</a>
     <a href="<?= $escape($publicUrl) ?>" target="_blank" rel="noopener">Link công khai (chỉ đọc)</a>
-    <button type="button" class="secondary-button" onclick="navigator.clipboard?.writeText('<?= $escape($fullPublicUrl) ?>').then(() => this.textContent = 'Đã copy link!')">Copy link gửi khách</button>
-    <form method="post" style="display:inline;">
+    <button type="button" class="secondary-button" data-url="<?= $escape($fullPublicUrl) ?>" onclick="navigator.clipboard?.writeText(this.dataset.url).then(() => this.textContent = 'Đã copy link!')">Copy link gửi khách</button>
+    <form method="post" class="workspace-actions">
         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
-        <input type="hidden" name="action" value="notify">
-        <button type="submit" class="secondary-button">Gửi email thông báo</button>
+        <button type="submit" class="secondary-button" name="action" value="notify">Gửi email thông báo</button>
+        <button type="submit" class="secondary-button" name="action" value="notify_zalo"<?= $zaloUnavailable !== null || $zaloNotification !== null ? ' disabled' : '' ?>>
+            <?= $zaloMode === 'development' ? 'Gửi Zalo thử nghiệm' : 'Gửi qua Zalo (có phí)' ?>
+        </button>
     </form>
-</p>
+</div>
 
 <?php if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
@@ -31,12 +39,26 @@ $remaining = max(0.0, (float) $invoice['total_amount'] - (float) ($invoice['paid
     <dl>
         <dt>Tòa nhà / Phòng</dt><dd><?= $escape($invoice['building_name']) ?> · <?= $escape($invoice['room_code']) ?> (<?= $escape($invoice['floor_name']) ?>)</dd>
         <dt>Người đại diện</dt><dd><?= $escape($invoice['representative_name']) ?> · HĐ <?= $escape($invoice['contract_code']) ?></dd>
+        <dt>Email</dt><dd><?= $escape($invoice['representative_email'] ?: 'Chưa nhập') ?></dd>
+        <dt>Số điện thoại</dt><dd><?= $escape($invoice['representative_phone'] ?: 'Chưa nhập') ?></dd>
         <dt>Kỳ hóa đơn</dt><dd>Tháng <?= (int) $invoice['billing_month'] ?>/<?= (int) $invoice['billing_year'] ?> (Hạn: <?= $escape((string) ($invoice['due_date'] ?? '—')) ?>)</dd>
         <dt>Tổng phải thu</dt><dd><strong><?= $escape($formatMoney($invoice['total_amount'])) ?></strong></dd>
         <dt>Đã thu</dt><dd><?= $escape($formatMoney($invoice['paid_amount'])) ?></dd>
         <dt>Còn phải thu</dt><dd><strong><?= $escape($formatMoney((string) $remaining)) ?></strong></dd>
         <dt>Trạng thái</dt><dd><?= $escape(Invoice::STATUSES[$status] ?? $status) ?></dd>
+        <?php if (Invoice::amountToCollect($invoice) !== null && !empty($invoice['bank_account_no'])): ?>
+            <dt>Nội dung chuyển khoản</dt><dd><?= $escape(InvoiceVietQr::transferMemo($invoice)) ?></dd>
+        <?php endif; ?>
     </dl>
+    <?php if ($zaloNotification !== null): ?>
+        <?php if ($zaloNotification['message_id'] !== null): ?>
+            <p>Zalo đã tiếp nhận yêu cầu. Mã tin <strong><?= $escape($zaloNotification['message_id']) ?></strong>.</p>
+        <?php else: ?>
+            <p>Đang chờ xác định kết quả gửi Zalo. Mã đối soát <strong><?= $escape($zaloNotification['tracking_id']) ?></strong>.</p>
+        <?php endif; ?>
+    <?php elseif ($zaloUnavailable !== null): ?>
+        <p><?= $escape($zaloUnavailable) ?></p>
+    <?php endif; ?>
 </section>
 
 <section class="panel" style="margin-top: 1rem;">

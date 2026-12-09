@@ -3,10 +3,13 @@
 namespace App\Services;
 
 use App\Core\Config;
+use App\Model\Invoice;
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
 require_once __DIR__ . '/../Core/Config.php';
+require_once __DIR__ . '/../Models/Invoice.php';
+require_once __DIR__ . '/InvoiceVietQr.php';
 require_once __DIR__ . '/PHPMailer/Exception.php';
 require_once __DIR__ . '/PHPMailer/PHPMailer.php';
 require_once __DIR__ . '/PHPMailer/SMTP.php';
@@ -106,15 +109,16 @@ class MailService
     }
 
     /**
-     * Gửi thông báo hóa đơn tiền phòng tới cư dân kèm liên kết xem chi tiết
+     * Gửi thông báo hóa đơn kèm phiếu báo tiền và ảnh VietQR nếu có.
      */
-    public static function sendInvoiceNotification(string $recipientEmail, array $invoice, string $publicUrl): bool
+    public static function sendInvoiceNotification(string $recipientEmail, array $invoice, string $publicUrl, ?string $paymentQr = null): bool
     {
         if (!filter_var($recipientEmail, FILTER_VALIDATE_EMAIL)) {
             return false;
         }
         try {
             $mail = self::getMailer();
+            $mail->Timeout = 10;
             $mail->addAddress($recipientEmail);
             $mail->isHTML(true);
 
@@ -122,18 +126,32 @@ class MailService
             $room = (string) ($invoice['room_code'] ?? '');
             $building = (string) ($invoice['building_name'] ?? 'Rentifia');
             $period = sprintf('%02d/%d', (int) ($invoice['billing_month'] ?? 0), (int) ($invoice['billing_year'] ?? 0));
-            $total = number_format((float) ($invoice['total_amount'] ?? 0), 0, ',', '.') . ' ₫';
-            $remaining = number_format(max(0.0, (float) ($invoice['total_amount'] ?? 0) - (float) ($invoice['paid_amount'] ?? 0)), 0, ',', '.') . ' ₫';
+            $total = Invoice::formatVnd($invoice['total_amount'] ?? null);
+            $amount = Invoice::amountToCollect($invoice);
+            $remaining = Invoice::formatVnd($amount);
             $due = (string) ($invoice['due_date'] ?? '—');
 
             $bankHtml = '';
-            if (!empty($invoice['bank_id']) && !empty($invoice['bank_account_no'])) {
+            $bankText = '';
+            if ($amount !== null && !empty($invoice['bank_id']) && !empty($invoice['bank_account_no'])) {
+                $memo = InvoiceVietQr::transferMemo($invoice);
                 $bankHtml = '<p style="margin-top:12px;"><strong>Chuyển khoản:</strong> '
                     . htmlspecialchars((string) $invoice['bank_id']) . ' · STK <strong>'
                     . htmlspecialchars((string) $invoice['bank_account_no']) . '</strong> · '
                     . htmlspecialchars((string) ($invoice['bank_account_name'] ?? ''))
-                    . ' · Nội dung: <strong>' . htmlspecialchars($code) . '</strong></p>';
+                    . ' · Nội dung: <strong>' . htmlspecialchars($memo) . '</strong></p>';
+                $bankText = " Chuyển khoản: {$invoice['bank_id']} · STK {$invoice['bank_account_no']} · Nội dung {$memo}.";
             }
+
+            $qrHtml = '';
+            if ($amount !== null && $paymentQr !== null) {
+                $mail->addStringEmbeddedImage($paymentQr, 'vietqr-payment', 'vietqr.png', PHPMailer::ENCODING_BASE64, 'image/png');
+                $qrHtml = '<p><img src="cid:vietqr-payment" alt="Mã VietQR chuyển khoản" width="220" height="220"></p>'
+                    . '<p>Số tiền trên mã QR được tính lúc gửi email. Mở phiếu báo tiền để xem số dư hiện tại.</p>';
+            }
+
+            $status = strtoupper((string) ($invoice['status'] ?? ''));
+            $statusLabel = Invoice::STATUSES[$status] ?? $status;
 
             $mail->Subject = "[{$code}] Thông báo hóa đơn phòng {$room} kỳ {$period} - Rentifia";
             $mail->Body = '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;border:1px solid #d9e5db;border-radius:12px;">'
@@ -143,17 +161,19 @@ class MailService
                 . '<ul>'
                 . '<li>Mã hóa đơn: <strong>' . htmlspecialchars($code) . '</strong></li>'
                 . '<li>Tổng phải thu: <strong>' . $total . '</strong> (Còn lại: <strong>' . $remaining . '</strong>)</li>'
+                . '<li>Trạng thái: <strong>' . htmlspecialchars($statusLabel) . '</strong></li>'
                 . '<li>Hạn thanh toán: <strong>' . htmlspecialchars($due) . '</strong></li>'
                 . '</ul>'
                 . $bankHtml
+                . $qrHtml
                 . '<p style="margin:20px 0;"><a href="' . htmlspecialchars($publicUrl) . '" style="background:#185c43;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold;">Xem chi tiết hóa đơn</a></p>'
                 . '<p style="font-size:12px;color:#64748b;">Nếu nút không bấm được, mở liên kết: ' . htmlspecialchars($publicUrl) . '</p>'
                 . '</div>';
-            $mail->AltBody = "Thông báo hóa đơn {$code} phòng {$room} kỳ {$period}. Còn phải thu: {$remaining}. Hạn: {$due}. Xem chi tiết: {$publicUrl}";
+            $mail->AltBody = "Thông báo hóa đơn {$code} phòng {$room} kỳ {$period}. {$statusLabel}. Còn phải thu: {$remaining}. Hạn: {$due}.{$bankText} Xem chi tiết: {$publicUrl}";
 
             return $mail->send();
         } catch (Exception $e) {
-            error_log("Rentifia Invoice Mail Error: " . $e->getMessage());
+            error_log('Rentifia: SMTP không chấp nhận email thông báo hóa đơn.');
             return false;
         }
     }

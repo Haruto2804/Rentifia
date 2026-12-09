@@ -22,6 +22,12 @@ try {
         $routePath = substr($routePath, strlen('/public')) ?: '/';
     }
 
+    // Zalo nhận tham số của nút mở hóa đơn trong phần đường dẫn.
+    if (preg_match('~^/invoice/([a-f0-9]{48})$~D', $routePath, $tokenMatch)) {
+        $_GET['token'] = $tokenMatch[1];
+        $routePath = '/invoice';
+    }
+
     if (PHP_SAPI === 'cli-server'
         && $requestPath === $routePath
         && preg_match('~^/assets/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:css|js|png|jpe?g|svg|gif|webp|ico|woff2?)$~Di', $routePath)

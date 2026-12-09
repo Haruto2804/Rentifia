@@ -1,0 +1,10 @@
+{
+    "name": "rentifia/rentifia",
+    "description": "Ứng dụng quản lý căn hộ và phòng trọ Rentifia",
+    "type": "project",
+    "require": {
+        "php": ">=8.1 <9.0",
+        "ext-gd": "*",
+        "endroid/qr-code": "^5.1"
+    }
+}

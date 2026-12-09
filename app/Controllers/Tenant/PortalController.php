@@ -9,12 +9,14 @@ use App\Middlewares\AuthMiddleware;
 use App\Model\Contract;
 use App\Model\Feedback;
 use App\Model\Invoice;
+use App\Services\InvoiceVietQr;
 use DomainException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
 require_once __DIR__ . '/../../Models/Contract.php';
 require_once __DIR__ . '/../../Models/Invoice.php';
+require_once __DIR__ . '/../../Services/InvoiceVietQr.php';
 require_once __DIR__ . '/../../Models/Feedback.php';
 
 final class PortalController
@@ -54,6 +56,7 @@ final class PortalController
         }
         $details = Invoice::details($db, $id);
         $payments = Invoice::payments($db, $id);
+        $paymentQr = InvoiceVietQr::png($invoice);
         $title = 'Hóa đơn ' . $invoice['invoice_code'];
         $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
         $pageView = __DIR__ . '/../../Views/tenant/invoice_show.php';
