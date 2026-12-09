@@ -16,6 +16,8 @@ if (in_array($role, ['admin', 'manager'], true)) {
         $navLinks[] = ['/admin/buildings', 'Tòa nhà'];
         $navLinks[] = ['/admin/users', 'Tài khoản'];
         $navLinks[] = ['/admin/tenant-links', 'Liên kết cư dân'];
+    } else {
+        $navLinks[] = ['/manager/buildings', 'Tòa nhà'];
     }
     $navLinks[] = ['/manager/rooms' . $bQuery, 'Sơ đồ phòng', '/manager/rooms'];
     if ($role === 'manager') {
@@ -47,7 +49,9 @@ if (in_array($role, ['admin', 'manager'], true)) {
     <header class="site-header">
         <a class="brand" href="<?= $escape(Config::url()) ?>">Rentifia</a>
         <div class="header-links">
-            <a href="<?= $escape($dashboardUrl) ?>">Về bảng điều khiển</a>
+            <?php if ($currentPath !== $dashboardUrl): ?>
+                <a href="<?= $escape($dashboardUrl) ?>">Về bảng điều khiển</a>
+            <?php endif; ?>
             <a href="<?= $escape(Config::url('/app/Views/auth/logout.php')) ?>">Đăng xuất</a>
         </div>
     </header>

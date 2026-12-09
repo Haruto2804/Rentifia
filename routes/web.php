@@ -3,6 +3,7 @@
 use App\Controllers\Admin\BuildingController;
 use App\Controllers\Admin\StaffAccountController;
 use App\Controllers\Admin\TenantLinkController;
+use App\Controllers\DashboardController;
 use App\Controllers\Guest\PublicInvoiceController;
 use App\Controllers\Manager\BuildingAccessController;
 use App\Controllers\Manager\ContractController;
@@ -18,6 +19,7 @@ use App\Controllers\Tenant\ProfileController;
 require_once __DIR__ . '/../app/Controllers/Admin/BuildingController.php';
 require_once __DIR__ . '/../app/Controllers/Admin/StaffAccountController.php';
 require_once __DIR__ . '/../app/Controllers/Admin/TenantLinkController.php';
+require_once __DIR__ . '/../app/Controllers/DashboardController.php';
 require_once __DIR__ . '/../app/Controllers/Guest/PublicInvoiceController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/BuildingAccessController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/ContractController.php';
@@ -38,8 +40,6 @@ $views = [
     '/app/Views/auth/verify_otp.php' => ['GET', 'HEAD', 'POST'],
     '/app/Views/auth/register_sucessful.php' => ['GET', 'HEAD'],
     '/app/Views/auth/logout.php' => ['GET', 'POST'],
-    '/app/Views/admin/dashboard/index.php' => ['GET', 'HEAD'],
-    '/app/Views/tenant/dashboard/index.php' => ['GET', 'HEAD'],
     '/app/Views/unauthorized.php' => ['GET', 'HEAD'],
 ];
 
@@ -52,7 +52,9 @@ foreach ($views as $uri => $methods) {
     $routes[$uri] = [$methods, $uri];
 }
 
-$routes['/app/Views/manager/dashboard/index.php'] = [['GET', 'HEAD'], [BuildingAccessController::class, 'dashboard']];
+$routes['/app/Views/admin/dashboard/index.php'] = [['GET', 'HEAD'], [DashboardController::class, 'admin']];
+$routes['/app/Views/manager/dashboard/index.php'] = [['GET', 'HEAD'], [DashboardController::class, 'manager']];
+$routes['/app/Views/tenant/dashboard/index.php'] = [['GET', 'HEAD'], [DashboardController::class, 'tenant']];
 $routes['/manager/buildings'] = [['GET', 'HEAD'], [BuildingAccessController::class, 'index']];
 $routes['/tenant/profile'] = [['GET', 'HEAD', 'POST'], [ProfileController::class, 'show']];
 

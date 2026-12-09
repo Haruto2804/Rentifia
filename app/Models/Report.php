@@ -22,6 +22,7 @@ final class Report
                     'total_billed' => '0.00',
                     'total_collected' => '0.00',
                     'outstanding_debt' => '0.00',
+                    'overdue_count' => 0,
                 ],
             ];
         }
@@ -72,7 +73,8 @@ final class Report
 
         // Dư nợ hiện tại (chỉ tính các hóa đơn chưa chuyển nợ để không thu/đếm hai lần)
         $debtStmt = $db->prepare("SELECT r.building_id,
-                COALESCE(SUM(GREATEST(0, COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0))), 0) AS outstanding_debt
+                COALESCE(SUM(GREATEST(0, COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0))), 0) AS outstanding_debt,
+                COUNT(CASE WHEN i.due_date < CURRENT_DATE AND i.total_amount > COALESCE(i.paid_amount, 0) THEN 1 END) AS overdue_count
             FROM invoices i
             JOIN rooms r ON r.id = i.room_id
             WHERE r.building_id IN ($placeholders)
@@ -80,7 +82,7 @@ final class Report
               AND UPPER(i.status) IN ('UNPAID', 'PARTIAL', 'OVERDUE')
             GROUP BY r.building_id");
         $debtStmt->execute($ids);
-        $debtMap = $debtStmt->fetchAll(PDO::FETCH_KEY_PAIR);
+        $debtMap = $debtStmt->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
 
         $rows = [];
         $totRooms = 0;
@@ -89,6 +91,7 @@ final class Report
         $totBilled = 0.0;
         $totCollected = 0.0;
         $totDebt = 0.0;
+        $totOverdue = 0;
 
         foreach ($buildings as $b) {
             $bid = (int) $b['id'];
@@ -97,7 +100,8 @@ final class Report
             $avail = (int) ($b['available_count'] ?? 0);
             $billed = (float) ($billedMap[$bid] ?? 0);
             $collected = (float) ($paidMap[$bid] ?? 0);
-            $debt = (float) ($debtMap[$bid] ?? 0);
+            $debt = (float) ($debtMap[$bid]['outstanding_debt'] ?? 0);
+            $overdue = (int) ($debtMap[$bid]['overdue_count'] ?? 0);
 
             $totRooms += $rooms;
             $totOcc += $occ;
@@ -105,12 +109,14 @@ final class Report
             $totBilled += $billed;
             $totCollected += $collected;
             $totDebt += $debt;
+            $totOverdue += $overdue;
 
             $rows[] = $b + [
                 'occupancy_rate' => $rooms > 0 ? round(($occ / $rooms) * 100, 1) : 0.0,
                 'total_billed' => number_format($billed, 2, '.', ''),
                 'total_collected' => number_format($collected, 2, '.', ''),
                 'outstanding_debt' => number_format($debt, 2, '.', ''),
+                'overdue_count' => $overdue,
             ];
         }
 
@@ -124,6 +130,7 @@ final class Report
                 'total_billed' => number_format($totBilled, 2, '.', ''),
                 'total_collected' => number_format($totCollected, 2, '.', ''),
                 'outstanding_debt' => number_format($totDebt, 2, '.', ''),
+                'overdue_count' => $totOverdue,
             ],
         ];
     }

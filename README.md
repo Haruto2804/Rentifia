@@ -137,6 +137,8 @@ Nếu PowerShell chưa nhận `php`, gọi `php.exe` trong phiên bản PHP đan
 
 Các tài khoản mẫu dùng mật khẩu `RentifiaDemo2026!`. Mở [Rentifia trên WAMP](http://localhost/Rentifia/) và đăng nhập với từng vai trò.
 
+Admin và Manager xem phòng, hóa đơn, phiếu thu và công nợ theo tòa nhà trong phạm vi được cấp. Bảng điều khiển dùng tổng tất cả các kỳ. Mở **Báo cáo** để lọc số phát sinh và đã thu theo kỳ hóa đơn. Khách thuê thấy hóa đơn và hợp đồng của hồ sơ đã liên kết.
+
 Để chạy bằng PHP CLI khi phát triển, dùng điểm vào trong `public/`.
 
 ```powershell

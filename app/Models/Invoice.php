@@ -56,7 +56,8 @@ final class Invoice
 
     public static function forAccount(PDO $db, int $userId): array
     {
-        $stmt = $db->prepare("SELECT DISTINCT i.*, c.contract_code, r.room_code, f.name AS floor_name, b.name AS building_name
+        $stmt = $db->prepare("SELECT DISTINCT i.*, c.contract_code, r.room_code, f.name AS floor_name, b.name AS building_name,
+                GREATEST(COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0), 0) AS remaining_amount
             FROM tenants self_t
             JOIN contracts c ON c.representative_id = self_t.id
                 OR EXISTS (
@@ -70,6 +71,24 @@ final class Invoice
             WHERE self_t.user_id = :user_id
             ORDER BY i.billing_year DESC, i.billing_month DESC, i.id DESC");
         $stmt->execute(['user_id' => $userId]);
+        return $stmt->fetchAll();
+    }
+
+    public static function recentVisible(PDO $db, User $user, ?int $buildingId = null): array
+    {
+        $buildings = Building::visible($db, $user, $buildingId);
+        if (!$buildings) {
+            return [];
+        }
+        $ids = array_column($buildings, 'id');
+        $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+        $stmt = $db->prepare("SELECT i.id, i.invoice_code, i.billing_month, i.billing_year, i.total_amount, i.paid_amount, i.status,
+                r.room_code, b.name AS building_name
+            FROM invoices i JOIN rooms r ON r.id = i.room_id
+            JOIN buildings b ON b.id = r.building_id
+            WHERE r.building_id IN ($placeholders)
+            ORDER BY i.issued_at DESC, i.id DESC LIMIT 8");
+        $stmt->execute($ids);
         return $stmt->fetchAll();
     }
 

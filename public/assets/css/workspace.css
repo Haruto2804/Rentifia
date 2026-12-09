@@ -23,6 +23,27 @@ a:hover { color: #0d3820; }
 main { max-width: 64rem; margin: 0 auto; padding: 2rem 1rem; }
 h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.15; margin: 0 0 1.25rem; }
 h2 { font-size: 1.125rem; margin: 0 0 .5rem; }
+.dashboard-stack { display: grid; gap: 1rem; }
+.dashboard-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: .5rem;
+}
+.dashboard-heading h2 { margin: 0; }
+.dashboard-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: .75rem;
+    margin: 0;
+}
+.dashboard-stats dt { color: #38554a; }
+.dashboard-stats dd { margin: .25rem 0 0; }
+.dashboard-stats strong { display: block; font-size: 1.5rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dashboard-stats small { display: block; }
+.dashboard-highlight { background: #eaf4ec; border-color: #b2d4bf; }
 .panel {
     padding: 1.25rem;
     border: 1px solid #d9e5db;
