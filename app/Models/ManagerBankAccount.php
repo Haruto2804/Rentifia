@@ -74,7 +74,8 @@ final class ManagerBankAccount
         $update = $db->prepare("UPDATE invoices i JOIN rooms r ON r.id = i.room_id JOIN buildings b ON b.id = r.building_id
             SET i.manager_bank_account_id = :account_id
             WHERE b.manager_id = :manager_id AND i.manager_bank_account_id IS NULL
-                AND i.legacy_bank_account_no IS NULL AND i.status IN ('UNPAID', 'PARTIAL', 'OVERDUE')$buildingFilter");
+                AND i.carried_to_invoice_id IS NULL AND i.status IN ('UNPAID', 'PARTIAL', 'OVERDUE')
+                AND i.total_amount > COALESCE(i.paid_amount, 0)$buildingFilter");
         $update->execute($params);
     }
 }

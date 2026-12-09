@@ -34,6 +34,7 @@ final class OperationsController
         $method = Form::text($_POST, 'payment_method') ?: 'CASH';
         $txRef = Form::text($_POST, 'transaction_ref');
         $note = Form::text($_POST, 'note');
+        $bankDestination = Form::text($_POST, 'bank_destination');
         if ($invoiceId === null || !preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,2})?$/D', $amount)) {
             $_SESSION['invoice_error'] = 'Số tiền thu hoặc mã hóa đơn không hợp lệ.';
             header('Location: ' . Config::url('/manager/invoices/show?id=' . ($invoiceId ?? 0)), true, 303);
@@ -41,7 +42,7 @@ final class OperationsController
         }
 
         try {
-            $res = Payment::recordInternal(Database::getConnection(), $user, $invoiceId, $amount, $method, $txRef, $note);
+            $res = Payment::recordInternal(Database::getConnection(), $user, $invoiceId, $amount, $method, $txRef, $note, $bankDestination);
             $_SESSION['invoice_notice'] = "Đã lập phiếu thu {$res['receipt_code']}. Trạng thái hóa đơn: {$res['status']}.";
         } catch (DomainException $e) {
             $_SESSION['invoice_error'] = $e->getMessage();

@@ -16,7 +16,7 @@ final class InvoiceVietQr
         $amount = Invoice::amountToCollect($invoice);
         $bank = (string) ($invoice['bank_id'] ?? '');
         $account = (string) ($invoice['bank_account_no'] ?? '');
-        if ($amount === null
+        if ($amount === null || !Invoice::hasManagerBankAccount($invoice)
             || !preg_match('/^([1-9][0-9]{0,12})(?:\.00)?$/D', $amount, $dong)
             || !preg_match('/^[0-9]{6}$/D', $bank)
             || !preg_match('/^[A-Za-z0-9]{4,19}$/D', $account)) {

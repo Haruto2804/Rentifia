@@ -200,7 +200,9 @@ final class InvoiceController
                     ? 'Zalo đã tiếp nhận yêu cầu gửi.'
                     : 'Đã gửi email thông báo tới ' . $invoice['representative_email'] . '.';
                 if ($qrMissing) {
-                    $errors[] = 'Email có liên kết phiếu báo tiền. Thiếu VietQR, hãy kiểm tra tài khoản thụ hưởng, số tiền và cấu hình tạo mã.';
+                    $errors[] = Invoice::hasManagerBankAccount($invoice)
+                        ? 'Email có liên kết phiếu báo tiền. Kiểm tra số tiền và cấu hình tạo mã VietQR.'
+                        : 'Email có liên kết phiếu báo tiền. Quản lý cần lưu tài khoản nhận tiền để khách chuyển khoản.';
                 }
             } catch (DomainException $error) {
                 $errors[] = $error->getMessage();
@@ -239,7 +241,7 @@ final class InvoiceController
                 ? " Zalo đã tiếp nhận {$count['accepted']}/{$total} yêu cầu."
                 : " Đã gửi {$count['accepted']}/{$total} email.";
             if ($count['missing_qr'] > 0) {
-                $errors[] = "Có {$count['missing_qr']} email đã gửi kèm liên kết phiếu báo tiền, chưa có VietQR.";
+                $errors[] = "Có {$count['missing_qr']} email gửi kèm liên kết phiếu báo tiền và đang thiếu VietQR. Kiểm tra tài khoản nhận tiền của quản lý và số tiền hóa đơn.";
             }
             if ($count['accepted'] < $total) {
                 $failed = $total - $count['accepted'];

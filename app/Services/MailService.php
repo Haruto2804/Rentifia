@@ -133,21 +133,26 @@ class MailService
 
             $bankHtml = '';
             $bankText = '';
-            if ($amount !== null && !empty($invoice['bank_id']) && !empty($invoice['bank_account_no'])) {
+            $hasBankAccount = Invoice::hasManagerBankAccount($invoice);
+            if ($amount !== null && $hasBankAccount) {
                 $memo = InvoiceVietQr::transferMemo($invoice);
-                $bankHtml = '<p style="margin-top:12px;"><strong>Chuyển khoản:</strong> '
+                $bankHtml = '<p style="margin-top:12px;"><strong>Tài khoản nhận tiền của quản lý:</strong> '
                     . htmlspecialchars((string) $invoice['bank_id']) . ' · STK <strong>'
                     . htmlspecialchars((string) $invoice['bank_account_no']) . '</strong> · '
                     . htmlspecialchars((string) ($invoice['bank_account_name'] ?? ''))
                     . ' · Nội dung: <strong>' . htmlspecialchars($memo) . '</strong></p>';
-                $bankText = " Chuyển khoản: {$invoice['bank_id']} · STK {$invoice['bank_account_no']} · Nội dung {$memo}.";
+                $bankText = " Tài khoản nhận tiền của quản lý: {$invoice['bank_id']} · STK {$invoice['bank_account_no']} · Nội dung {$memo}.";
+            } elseif ($amount !== null) {
+                $message = 'Hóa đơn đang chờ tài khoản nhận tiền của quản lý. Mở phiếu báo tiền để xem thông tin trước khi chuyển khoản.';
+                $bankHtml = '<p>' . htmlspecialchars($message) . '</p>';
+                $bankText = ' ' . $message;
             }
 
             $qrHtml = '';
-            if ($amount !== null && $paymentQr !== null) {
+            if ($amount !== null && $hasBankAccount && $paymentQr !== null) {
                 $mail->addStringEmbeddedImage($paymentQr, 'vietqr-payment', 'vietqr.png', PHPMailer::ENCODING_BASE64, 'image/png');
                 $qrHtml = '<p><img src="cid:vietqr-payment" alt="Mã VietQR chuyển khoản" width="220" height="220"></p>'
-                    . '<p>Số tiền trên mã QR được tính lúc gửi email. Mở phiếu báo tiền để xem số dư hiện tại.</p>';
+                    . '<p>Mở phiếu báo tiền để kiểm tra tài khoản nhận và số còn phải thu trước khi chuyển khoản.</p>';
             }
 
             $status = strtoupper((string) ($invoice['status'] ?? ''));

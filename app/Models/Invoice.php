@@ -119,9 +119,7 @@ final class Invoice
 
         $stmt = $db->prepare("SELECT i.*, c.contract_code, c.representative_id, r.room_code, r.building_id,
                 f.name AS floor_name, b.name AS building_name, b.address AS building_address,
-                COALESCE(receiving.bank_id, i.legacy_bank_id) AS bank_id,
-                COALESCE(receiving.bank_account_no, i.legacy_bank_account_no) AS bank_account_no,
-                COALESCE(receiving.bank_account_name, i.legacy_bank_account_name) AS bank_account_name,
+                receiving.bank_id, receiving.bank_account_no, receiving.bank_account_name,
                 t.full_name AS representative_name, {$contactFields}
                 GREATEST(COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0), 0) AS remaining_amount
             FROM invoices i
@@ -144,9 +142,7 @@ final class Invoice
         }
         $stmt = $db->prepare('SELECT i.*, c.contract_code, r.room_code, f.name AS floor_name,
                 b.name AS building_name, b.address AS building_address,
-                COALESCE(receiving.bank_id, i.legacy_bank_id) AS bank_id,
-                COALESCE(receiving.bank_account_no, i.legacy_bank_account_no) AS bank_account_no,
-                COALESCE(receiving.bank_account_name, i.legacy_bank_account_name) AS bank_account_name,
+                receiving.bank_id, receiving.bank_account_no, receiving.bank_account_name,
                 t.full_name AS representative_name,
                 GREATEST(COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0), 0) AS remaining_amount
             FROM invoices i
@@ -159,6 +155,17 @@ final class Invoice
             WHERE i.public_token = :token LIMIT 1');
         $stmt->execute(['token' => $token]);
         return $stmt->fetch() ?: null;
+    }
+
+    public static function hasManagerBankAccount(array $invoice): bool
+    {
+        return !empty($invoice['manager_bank_account_id']) && !empty($invoice['bank_id']) && !empty($invoice['bank_account_no']);
+    }
+
+    public static function hasDifferentPreviousBankAccount(array $invoice): bool
+    {
+        return self::hasManagerBankAccount($invoice) && !empty($invoice['legacy_bank_id']) && !empty($invoice['legacy_bank_account_no'])
+            && ($invoice['legacy_bank_id'] !== $invoice['bank_id'] || $invoice['legacy_bank_account_no'] !== $invoice['bank_account_no']);
     }
 
     public static function amountToCollect(array $invoice): ?string

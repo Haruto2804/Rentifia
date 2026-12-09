@@ -46,8 +46,8 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
         <dt>Đã thu</dt><dd><?= $escape($formatMoney($invoice['paid_amount'])) ?></dd>
         <dt>Còn phải thu</dt><dd><strong><?= $escape($formatMoney($invoice['remaining_amount'])) ?></strong></dd>
         <dt>Trạng thái</dt><dd><?= $escape(Invoice::STATUSES[$status] ?? $status) ?></dd>
-        <?php if (Invoice::amountToCollect($invoice) !== null && !empty($invoice['bank_account_no'])): ?>
-            <dt>Tài khoản nhận chuyển khoản</dt><dd><?= $escape($invoice['bank_id']) ?> · <?= $escape($invoice['bank_account_no']) ?> · <?= $escape($invoice['bank_account_name'] ?? '') ?></dd>
+        <?php if (Invoice::amountToCollect($invoice) !== null && Invoice::hasManagerBankAccount($invoice)): ?>
+            <dt>Tài khoản nhận tiền của quản lý</dt><dd><?= $escape($invoice['bank_id']) ?> · <?= $escape($invoice['bank_account_no']) ?> · <?= $escape($invoice['bank_account_name'] ?? '') ?></dd>
             <dt>Nội dung chuyển khoản</dt><dd><?= $escape(InvoiceVietQr::transferMemo($invoice)) ?></dd>
         <?php elseif (Invoice::amountToCollect($invoice) !== null): ?>
             <dt>Tài khoản nhận chuyển khoản</dt>
@@ -137,6 +137,15 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
                 </select>
             </label>
             <label>Mã giao dịch trên sao kê (với chuyển khoản) <input name="transaction_ref" maxlength="100"></label>
+            <?php if (Invoice::hasDifferentPreviousBankAccount($invoice)): ?>
+                <label>Tài khoản thực nhận theo sao kê (với chuyển khoản)
+                    <select name="bank_destination">
+                        <option value="">Chọn tài khoản thực nhận</option>
+                        <option value="MANAGER">Tài khoản quản lý trên hóa đơn · đuôi <?= $escape(substr($invoice['bank_account_no'], -4)) ?></option>
+                        <option value="PREVIOUS">Tài khoản ghi trong thông báo cũ · đuôi <?= $escape(substr($invoice['legacy_bank_account_no'], -4)) ?></option>
+                    </select>
+                </label>
+            <?php endif; ?>
             <label>Ghi chú <input name="note" maxlength="255"></label>
             <button class="workspace-button" type="submit">Ghi nhận phiếu thu</button>
         </form>
