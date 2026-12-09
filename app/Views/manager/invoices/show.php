@@ -44,10 +44,16 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
         <dt>Kỳ hóa đơn</dt><dd>Tháng <?= (int) $invoice['billing_month'] ?>/<?= (int) $invoice['billing_year'] ?> (Hạn: <?= $escape((string) ($invoice['due_date'] ?? '—')) ?>)</dd>
         <dt>Tổng phải thu</dt><dd><strong><?= $escape($formatMoney($invoice['total_amount'])) ?></strong></dd>
         <dt>Đã thu</dt><dd><?= $escape($formatMoney($invoice['paid_amount'])) ?></dd>
-        <dt>Còn phải thu</dt><dd><strong><?= $escape($formatMoney((string) $remaining)) ?></strong></dd>
+        <dt>Còn phải thu</dt><dd><strong><?= $escape($formatMoney($invoice['remaining_amount'])) ?></strong></dd>
         <dt>Trạng thái</dt><dd><?= $escape(Invoice::STATUSES[$status] ?? $status) ?></dd>
         <?php if (Invoice::amountToCollect($invoice) !== null && !empty($invoice['bank_account_no'])): ?>
+            <dt>Tài khoản nhận chuyển khoản</dt><dd><?= $escape($invoice['bank_id']) ?> · <?= $escape($invoice['bank_account_no']) ?> · <?= $escape($invoice['bank_account_name'] ?? '') ?></dd>
             <dt>Nội dung chuyển khoản</dt><dd><?= $escape(InvoiceVietQr::transferMemo($invoice)) ?></dd>
+        <?php elseif (Invoice::amountToCollect($invoice) !== null): ?>
+            <dt>Tài khoản nhận chuyển khoản</dt>
+            <dd><?= $role === 'manager' ? 'Cấu hình tài khoản nhận tiền để phát mã VietQR.' : 'Quản lý phụ trách cần cấu hình tài khoản nhận tiền.' ?>
+                <?php if ($role === 'manager'): ?><a href="<?= $escape(Config::url('/manager/bank-account')) ?>">Mở cấu hình</a><?php endif; ?>
+            </dd>
         <?php endif; ?>
     </dl>
     <?php if ($zaloNotification !== null): ?>
@@ -88,7 +94,7 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
     <?php if ($payments): ?>
         <div class="table-scroll">
             <table class="workspace-table">
-                <thead><tr><th>Mã phiếu thu</th><th>Số tiền</th><th>Hình thức</th><th>Mã giao dịch</th><th>Ngày thu</th><th>Người xác nhận</th><th>Ghi chú</th></tr></thead>
+                <thead><tr><th>Mã phiếu thu</th><th>Số tiền</th><th>Hình thức</th><th>Mã giao dịch</th><th>Ngày thu</th><th>Bên giữ tiền</th><th>Người xác nhận</th><th>Ghi chú</th></tr></thead>
                 <tbody>
                     <?php foreach ($payments as $p): ?>
                         <tr>
@@ -97,6 +103,11 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
                             <td><?= $escape($p['payment_method']) ?></td>
                             <td><?= $escape($p['transaction_ref'] ?? '—') ?></td>
                             <td><?= $escape((string) $p['paid_at']) ?></td>
+                            <td><?= $escape(match ($p['recipient_role']) {
+                                'MANAGER' => $p['recipient_manager_name'] ?? 'Quản lý',
+                                'OWNER' => 'Chủ trọ',
+                                default => 'Chưa đối soát',
+                            }) ?></td>
                             <td><?= $escape($p['confirmer_name'] ?? '—') ?></td>
                             <td><?= $escape($p['note'] ?? '—') ?></td>
                         </tr>
@@ -108,15 +119,15 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
         <p>Chưa có phiếu thu nào.</p>
     <?php endif; ?>
 
-    <?php if (in_array($status, ['UNPAID', 'PARTIAL'], true) && $remaining > 0): ?>
+    <?php if (Invoice::amountToCollect($invoice) !== null): ?>
         <form class="management-form" method="post" action="<?= $escape(Config::url('/manager/payments/record')) ?>" style="margin-top: .75rem;">
             <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
             <input type="hidden" name="invoice_id" value="<?= (int) $invoice['id'] ?>">
-            <label>Số tiền thu (tối đa <?= $escape($formatMoney((string) $remaining)) ?>)
-                <input id="pay-amount" name="amount_paid" required inputmode="decimal" value="<?= $escape(number_format($remaining, 2, '.', '')) ?>">
+            <label>Số tiền thu (tối đa <?= $escape($formatMoney($invoice['remaining_amount'])) ?>)
+                <input id="pay-amount" name="amount_paid" required inputmode="decimal" value="<?= $escape($invoice['remaining_amount']) ?>">
             </label>
             <div class="workspace-actions">
-                <button type="button" class="secondary-button" onclick="document.getElementById('pay-amount').value='<?= number_format($remaining, 2, '.', '') ?>'">Đóng đủ 100%</button>
+                <button type="button" class="secondary-button" data-amount="<?= $escape($invoice['remaining_amount']) ?>" onclick="document.getElementById('pay-amount').value=this.dataset.amount">Đóng đủ 100%</button>
                 <button type="button" class="secondary-button" onclick="document.getElementById('pay-amount').value='<?= number_format(round($remaining / 2, 0), 2, '.', '') ?>'">Đóng 50%</button>
             </div>
             <label>Hình thức thu
@@ -125,7 +136,7 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
                     <option value="BANK_TRANSFER">Chuyển khoản xác nhận thủ công (BANK_TRANSFER)</option>
                 </select>
             </label>
-            <label>Mã tham chiếu giao dịch (tùy chọn) <input name="transaction_ref" maxlength="100"></label>
+            <label>Mã giao dịch trên sao kê (với chuyển khoản) <input name="transaction_ref" maxlength="100"></label>
             <label>Ghi chú <input name="note" maxlength="255"></label>
             <button class="workspace-button" type="submit">Ghi nhận phiếu thu</button>
         </form>

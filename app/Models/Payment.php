@@ -8,6 +8,7 @@ use PDOException;
 use Throwable;
 
 require_once __DIR__ . '/Building.php';
+require_once __DIR__ . '/Invoice.php';
 
 final class Payment
 {
@@ -29,26 +30,41 @@ final class Payment
         if (!isset(self::METHODS[$method])) {
             throw new DomainException('Hình thức thu tiền không hợp lệ.');
         }
-        $amount = round((float) $amountPaid, 2);
-        if ($amount <= 0) {
+        $amount = trim($amountPaid);
+        if (!preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,2})?$/D', $amount) || trim($amount, '0.') === '') {
             throw new DomainException('Số tiền thu phải lớn hơn 0.');
         }
 
-        $txRef = $transactionRef !== null ? trim($transactionRef) : null;
-        if ($txRef === '') {
-            $txRef = null;
+        $txRef = trim($transactionRef ?? '');
+        if (($method === 'BANK_TRANSFER' && $txRef === '') || mb_strlen($txRef, 'UTF-8') > 100) {
+            throw new DomainException('Phiếu thu chuyển khoản cần mã giao dịch trên sao kê, tối đa 100 ký tự.');
+        }
+        $note = trim($note);
+        if (mb_strlen($note, 'UTF-8') > 255) {
+            throw new DomainException('Ghi chú phiếu thu tối đa 255 ký tự.');
         }
 
         $db->beginTransaction();
         try {
-            $stmt = $db->prepare('SELECT i.*, r.building_id
+            $location = $db->prepare('SELECT r.building_id FROM invoices i JOIN rooms r ON r.id = i.room_id WHERE i.id = ?');
+            $location->execute([$invoiceId]);
+            $buildingId = (int) $location->fetchColumn();
+            if ($buildingId <= 0 || !Building::visible($db, $user, $buildingId, true)) {
+                throw new DomainException('Không tìm thấy hóa đơn trong phạm vi quản lý.');
+            }
+
+            $stmt = $db->prepare('SELECT i.status, receiving.manager_id AS bank_manager_id,
+                    GREATEST(0, COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0)) AS remaining,
+                    COALESCE(i.paid_amount, 0) + CAST(? AS DECIMAL(18,2)) AS new_paid,
+                    COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0) - CAST(? AS DECIMAL(18,2)) AS new_remaining
                 FROM invoices i
                 JOIN rooms r ON r.id = i.room_id
-                WHERE i.id = :id
+                LEFT JOIN manager_bank_accounts receiving ON receiving.id = i.manager_bank_account_id
+                WHERE i.id = ? AND r.building_id = ?
                 FOR UPDATE OF i');
-            $stmt->execute(['id' => $invoiceId]);
+            $stmt->execute([$amount, $amount, $invoiceId, $buildingId]);
             $invoice = $stmt->fetch();
-            if (!$invoice || !Building::visible($db, $user, (int) $invoice['building_id'])) {
+            if (!$invoice) {
                 throw new DomainException('Không tìm thấy hóa đơn trong phạm vi quản lý.');
             }
 
@@ -57,37 +73,41 @@ final class Payment
                 throw new DomainException('Hóa đơn không ở trạng thái có thể ghi nhận thu tiền.');
             }
 
-            $total = round((float) $invoice['total_amount'], 2);
-            $paid = round((float) ($invoice['paid_amount'] ?? 0), 2);
-            $remaining = round(max(0.0, $total - $paid), 2);
-            if ($amount > $remaining + 0.001) {
-                throw new DomainException('Số tiền thu vượt quá dư nợ còn lại (' . number_format($remaining, 0, ',', '.') . ' đ).');
+            if ($invoice['new_remaining'] < 0) {
+                throw new DomainException('Số tiền thu vượt quá dư nợ còn lại (' . Invoice::formatVnd($invoice['remaining']) . ').');
             }
 
-            $receiptCode = 'PT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
+            $managerId = $method === 'BANK_TRANSFER'
+                ? $invoice['bank_manager_id']
+                : (strtolower($user->getRole()) === 'manager' ? $user->getId() : null);
+            $recipientRole = $managerId !== null ? 'MANAGER' : ($method === 'CASH' ? 'OWNER' : null);
+            $receiptCode = 'PT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
             $insert = $db->prepare('INSERT INTO payments (
-                    receipt_code, invoice_id, amount_paid, payment_method, transaction_ref, confirmed_by, paid_at, note
+                    receipt_code, invoice_id, amount_paid, payment_method, transaction_ref, confirmed_by, paid_at, note,
+                    collection_building_id, recipient_role, recipient_manager_id
                 ) VALUES (
-                    :receipt_code, :invoice_id, :amount_paid, :payment_method, :transaction_ref, :confirmed_by, NOW(), :note
+                    :receipt_code, :invoice_id, :amount_paid, :payment_method, :transaction_ref, :confirmed_by, NOW(), :note,
+                    :collection_building_id, :recipient_role, :recipient_manager_id
                 )');
             $insert->execute([
                 'receipt_code' => $receiptCode,
                 'invoice_id' => $invoiceId,
-                'amount_paid' => number_format($amount, 2, '.', ''),
+                'amount_paid' => $amount,
                 'payment_method' => $method,
-                'transaction_ref' => $txRef,
+                'transaction_ref' => $txRef === '' ? null : $txRef,
                 'confirmed_by' => $user->getId(),
-                'note' => trim($note) === '' ? null : trim($note),
+                'note' => $note === '' ? null : $note,
+                'collection_building_id' => $buildingId,
+                'recipient_role' => $recipientRole,
+                'recipient_manager_id' => $managerId,
             ]);
             $paymentId = (int) $db->lastInsertId();
 
-            $newPaid = round($paid + $amount, 2);
-            $newRemaining = round(max(0.0, $total - $newPaid), 2);
-            $newStatus = $newRemaining <= 0.001 ? 'PAID' : 'PARTIAL';
+            $newStatus = $invoice['new_remaining'] == 0 ? 'PAID' : 'PARTIAL';
 
             $upd = $db->prepare('UPDATE invoices SET paid_amount = :paid_amount, status = :status WHERE id = :id');
             $upd->execute([
-                'paid_amount' => number_format($newPaid, 2, '.', ''),
+                'paid_amount' => $invoice['new_paid'],
                 'status' => $newStatus,
                 'id' => $invoiceId,
             ]);
@@ -96,8 +116,8 @@ final class Payment
             return [
                 'payment_id' => $paymentId,
                 'receipt_code' => $receiptCode,
-                'paid_amount' => number_format($newPaid, 2, '.', ''),
-                'remaining' => number_format($newRemaining, 2, '.', ''),
+                'paid_amount' => $invoice['new_paid'],
+                'remaining' => $invoice['new_remaining'],
                 'status' => $newStatus,
             ];
         } catch (PDOException $failure) {

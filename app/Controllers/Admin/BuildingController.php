@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
 use App\Model\Building;
+use App\Model\ManagerBankAccount;
 use App\Model\Service;
 use DomainException;
 
@@ -43,6 +44,7 @@ final class BuildingController
 
         $floors = $id === null ? [] : Building::floors($db, $id);
         $managers = Building::activeManagers($db);
+        $managerBankAccount = empty($building['manager_id']) ? null : ManagerBankAccount::current($db, (int) $building['manager_id']);
         $values = [
             'name' => $building['name'] ?? '',
             'address' => $building['address'] ?? '',

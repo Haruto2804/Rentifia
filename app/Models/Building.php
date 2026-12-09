@@ -7,6 +7,8 @@ use PDO;
 use PDOException;
 use Throwable;
 
+require_once __DIR__ . '/ManagerBankAccount.php';
+
 final class Building
 {
     public static function visible(PDO $db, User $user, ?int $id = null, bool $lock = false): array
@@ -147,6 +149,12 @@ final class Building
             }
 
             self::saveFloors($db, $id, $floors, $newFloors, $removed);
+            if ($building['manager_id'] !== null) {
+                $account = ManagerBankAccount::current($db, (int) $building['manager_id']);
+                if ($account !== null) {
+                    ManagerBankAccount::assignMissingDestinations($db, (int) $building['manager_id'], (int) $account['id'], $id);
+                }
+            }
             $db->commit();
             return $id;
         } catch (Throwable $failure) {

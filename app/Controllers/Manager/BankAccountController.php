@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Controllers\Manager;
+
+use App\Core\Config;
+use App\Core\Database;
+use App\Core\Form;
+use App\Middlewares\AuthMiddleware;
+use App\Model\ManagerBankAccount;
+use DomainException;
+
+require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../../Core/Form.php';
+require_once __DIR__ . '/../../Models/ManagerBankAccount.php';
+
+final class BankAccountController
+{
+    public static function show(): void
+    {
+        $manager = AuthMiddleware::requireRole('manager');
+        $db = Database::getConnection();
+        $account = ManagerBankAccount::current($db, (int) $manager->getId());
+        $values = $account ?? ['bank_id' => '', 'bank_account_no' => '', 'bank_account_name' => ''];
+        $error = '';
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!Form::hasValidToken()) {
+                http_response_code(403);
+                echo 'Phiên biểu mẫu đã hết hiệu lực.';
+                return;
+            }
+            $values = [
+                'bank_id' => Form::text($_POST, 'bank_id'),
+                'bank_account_no' => Form::text($_POST, 'bank_account_no'),
+                'bank_account_name' => mb_strtoupper(Form::text($_POST, 'bank_account_name'), 'UTF-8'),
+            ];
+            try {
+                ManagerBankAccount::save($db, $manager, $values);
+                $_SESSION['bank_account_notice'] = 'Đã lưu tài khoản nhận tiền.';
+                header('Location: ' . Config::url('/manager/bank-account'), true, 303);
+                return;
+            } catch (DomainException $e) {
+                $error = $e->getMessage();
+                http_response_code(422);
+            }
+        }
+
+        $notice = $_SESSION['bank_account_notice'] ?? '';
+        unset($_SESSION['bank_account_notice']);
+        $title = 'Tài khoản nhận tiền của tôi';
+        $dashboardUrl = AuthMiddleware::dashboardUrl('manager');
+        $pageView = __DIR__ . '/../../Views/manager/bank_account.php';
+        require __DIR__ . '/../../Views/layouts/workspace.php';
+    }
+}

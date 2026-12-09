@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Core\Config;
+use App\Core\Database;
+use App\Core\Form;
+use App\Middlewares\AuthMiddleware;
+use App\Model\Building;
+use App\Model\Remittance;
+use DateTimeImmutable;
+use DateTimeZone;
+use DomainException;
+
+require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../Core/Form.php';
+require_once __DIR__ . '/../Models/Invoice.php';
+require_once __DIR__ . '/../Models/Remittance.php';
+
+final class RemittanceController
+{
+    public static function manager(): void
+    {
+        self::index('manager');
+    }
+
+    public static function admin(): void
+    {
+        self::index('admin');
+    }
+
+    private static function index(string $role): void
+    {
+        $user = AuthMiddleware::requireRole($role);
+        $isOwner = $role === 'admin';
+        $db = Database::getConnection();
+        $url = Config::url('/' . $role . '/remittances');
+        $buildingId = Form::id($_GET['building_id'] ?? null);
+        $byBuilding = array_column(Building::visible($db, $user), 'name', 'id');
+        if (!$isOwner) {
+            // Quản lý có thể đối soát phần mình thu trong thời gian từng phụ trách tòa nhà.
+            $byBuilding += array_column(Remittance::balances($db, $user), 'building_name', 'building_id');
+        }
+        if (isset($_GET['building_id']) && $_GET['building_id'] !== '' && !isset($byBuilding[$buildingId])) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong sổ đối soát của bạn.';
+            return;
+        }
+        $query = $buildingId === null ? [] : ['building_id' => $buildingId];
+        $page = min(100000, Form::id($_GET['page'] ?? null) ?? 1);
+        $today = (new DateTimeImmutable('today', new DateTimeZone('Asia/Ho_Chi_Minh')))->format('Y-m-d');
+        $values = ['amount' => '', 'transaction_ref' => '', 'transfer_date' => $today, 'note' => '', 'destination_key' => ''];
+        $error = '';
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!Form::hasValidToken()) {
+                http_response_code(403);
+                echo 'Phiên biểu mẫu đã hết hiệu lực.';
+                return;
+            }
+            try {
+                $action = Form::text($_POST, 'action');
+                if ($isOwner) {
+                    $id = Form::id($_POST['remittance_id'] ?? null);
+                    if ($id === null || !in_array($action, ['CONFIRMED', 'REJECTED'], true)) {
+                        throw new DomainException('Chọn khoản nộp và kết quả đối soát.');
+                    }
+                    Remittance::review($db, $user, $id, $action, Form::text($_POST, 'review_note'));
+                    $_SESSION['remittance_notice'] = $action === 'CONFIRMED' ? 'Đã xác nhận chủ trọ nhận tiền.' : 'Đã lưu kết quả từ chối khoản nộp.';
+                } else {
+                    if ($action !== 'submit' || $buildingId === null) {
+                        throw new DomainException('Chọn tòa nhà để báo chuyển tiền.');
+                    }
+                    foreach (array_keys($values) as $field) {
+                        $values[$field] = Form::text($_POST, $field);
+                    }
+                    Remittance::submit($db, $user, $buildingId, $values);
+                    $_SESSION['remittance_notice'] = 'Đã lưu báo chuyển tiền. Chủ trọ sẽ đối chiếu giao dịch trên sao kê.';
+                }
+                header('Location: ' . $url . ($query ? '?' . http_build_query($query) : ''), true, 303);
+                return;
+            } catch (DomainException $failure) {
+                http_response_code(422);
+                $error = $failure->getMessage();
+            }
+        }
+
+        $balances = Remittance::balances($db, $user, $buildingId);
+        $selected = $buildingId === null ? null : ($balances[0] ?? null);
+        $transfers = Remittance::history($db, $user, $buildingId, $page);
+        $receipts = Remittance::receipts($db, $user, $buildingId, $page);
+        $notice = $_SESSION['remittance_notice'] ?? '';
+        unset($_SESSION['remittance_notice']);
+        $title = 'Đối soát tiền nộp chủ trọ';
+        $dashboardUrl = AuthMiddleware::dashboardUrl($role);
+        $pageView = __DIR__ . '/../Views/remittances/index.php';
+        require __DIR__ . '/../Views/layouts/workspace.php';
+    }
+}

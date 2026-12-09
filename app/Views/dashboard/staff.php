@@ -30,6 +30,22 @@ $totals = $report['totals'];
 
     <section class="panel">
         <div class="dashboard-heading">
+            <h2>Tiền quản lý nộp chủ trọ</h2>
+            <a href="<?= $escape(Config::url('/' . $role . '/remittances' . ($buildingId === null ? '' : '?building_id=' . $buildingId))) ?>">Mở sổ đối soát</a>
+        </div>
+        <dl class="dashboard-stats">
+            <div class="panel"><dt>Quản lý đã thu</dt><dd><strong><?= $escape(Invoice::formatVnd($remittanceTotals['total_collected'] ?? null)) ?></strong></dd></div>
+            <div class="panel"><dt>Chờ xác nhận</dt><dd><strong><?= $escape(Invoice::formatVnd($remittanceTotals['total_pending'] ?? null)) ?></strong></dd></div>
+            <div class="panel"><dt>Chủ trọ đã xác nhận</dt><dd><strong><?= $escape(Invoice::formatVnd($remittanceTotals['total_confirmed'] ?? null)) ?></strong></dd></div>
+            <div class="panel dashboard-highlight"><dt>Còn cần chuyển</dt><dd><strong><?= $escape(Invoice::formatVnd($remittanceTotals['total_available'] ?? null)) ?></strong></dd></div>
+        </dl>
+        <?php if ($ownerReceipts !== null): ?>
+            <p>Chủ trọ thu trực tiếp <?= $escape(Invoice::formatVnd($ownerReceipts['direct'])) ?> · Phiếu thu chưa phân loại bên giữ <?= $escape(Invoice::formatVnd($ownerReceipts['unclassified'])) ?></p>
+        <?php endif; ?>
+    </section>
+
+    <section class="panel">
+        <div class="dashboard-heading">
             <h2>Tình hình theo tòa nhà</h2>
             <a href="<?= $escape(Config::url($role === 'admin' ? '/admin/buildings' : '/manager/buildings')) ?>">Danh sách tòa nhà</a>
         </div>

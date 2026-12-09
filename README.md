@@ -88,7 +88,7 @@ Bật Apache và MySQL. Dùng PHP 8.0 trở lên với `pdo_mysql`, `mbstring` v
 
 ### CSDL mới
 
-Tạo một CSDL MySQL với mã hóa `utf8mb4`. Chọn đúng CSDL đó trong phpMyAdmin, rồi nhập các tệp trong [database/migrations](database/migrations/) theo thứ tự `001` đến `010`. Điền tên CSDL vào `DB_DATABASE`.
+Tạo một CSDL MySQL với mã hóa `utf8mb4`. Chọn đúng CSDL đó trong phpMyAdmin, rồi nhập các tệp trong [database/migrations](database/migrations/) theo thứ tự `001` đến `012`. Điền tên CSDL vào `DB_DATABASE`.
 
 ### CSDL đã nhập Rentifia.sql
 
@@ -155,7 +155,7 @@ Admin hoặc Manager có thể chọn mỗi kênh khi phát hành từng hóa đ
 #### Email kèm VietQR
 
 1. Dùng PHP 8.1 trở lên và bật `gd` trong PHP của WAMP. Chạy `composer install --no-dev` tại thư mục dự án để cài thư viện tạo ảnh QR.
-2. Trong **Admin → Tòa nhà → Sửa**, điền mã BIN ngân hàng gồm 6 chữ số, số tài khoản thụ hưởng và tên chủ tài khoản. Rentifia tạo mã tại máy chủ theo số tiền VND nguyên còn phải thu và mã hóa đơn. Với mã hóa đơn dài hơn 25 ký tự, nội dung chuyển khoản dùng `INV-<ID hóa đơn>` và được hiển thị trên màn hình chi tiết. Nếu thiếu dữ liệu tạo QR, email vẫn có liên kết phiếu báo tiền và màn hình gửi báo thiếu mã.
+2. Trong tài khoản Manager, mở **Tài khoản nhận tiền**, điền mã BIN gồm 6 chữ số, số tài khoản và tên chủ tài khoản. Hóa đơn lấy tài khoản của quản lý đang được phân công. Rentifia tạo mã tại máy chủ theo số tiền VND nguyên còn phải thu. Với mã hóa đơn dài hơn 25 ký tự, nội dung chuyển khoản dùng `INV-<ID hóa đơn>`. Nếu thiếu dữ liệu tạo QR, email vẫn có liên kết phiếu báo tiền và màn hình gửi báo thiếu mã.
 3. Điền cấu hình `MAIL_*` trong `.env` và đặt `APP_URL` thành URL khách thuê truy cập được. Email có ảnh QR nhúng và số tiền tại thời điểm gửi. Phiếu báo tiền luôn đọc số dư hiện tại.
 
 #### Tin Zalo theo số điện thoại
@@ -169,6 +169,16 @@ Admin hoặc Manager có thể chọn mỗi kênh khi phát hành từng hóa đ
 Chi tiết hóa đơn hiển thị mã tin khi Zalo tiếp nhận yêu cầu. Nếu Zalo trả về lỗi từ chối, quản lý có thể sửa nguyên nhân rồi gửi lại. Nếu mất phản hồi sau khi gửi yêu cầu, đối chiếu với Zalo theo mã hiển thị trên hóa đơn. Sau khi Zalo xác nhận chưa tiếp nhận tin, quản trị CSDL có thể mở lại nút gửi bằng cách xóa đúng bản ghi `invoice_zalo_notifications` theo `invoice_id`, `mode`, `tracking_id` và `message_id IS NULL`.
 
 Zalo tính phí gói OA và phí tin đã xử lý thành công. Đối chiếu đơn giá của mẫu thực tế trong tài khoản ZBS trước khi bật gửi chính thức. [Bảng giá gói OA](https://zalo.solutions/oa/pricing) · [Bảng giá tin ZBS](https://zalo.solutions/business-message/pricing)
+
+### Đối soát tiền quản lý nộp chủ trọ (FR27, BR19–BR21)
+
+Với CSDL đã có `010`, nhập [011_manager_bank_accounts.sql](database/migrations/011_manager_bank_accounts.sql) rồi [012_manager_remittances.sql](database/migrations/012_manager_remittances.sql) trong phpMyAdmin. Migration `011` lưu thông tin chuyển khoản hiện có vào các hóa đơn cũ. Migration `012` để trống bên giữ tiền trên phiếu thu lịch sử để chủ trọ đối chiếu theo chứng từ đã có.
+
+1. **Manager → Tài khoản nhận tiền.** Điền tài khoản dùng cho các hóa đơn của tòa nhà được giao. Hóa đơn mới và hóa đơn đang còn nợ mà chưa có tài khoản nhận sẽ lấy cấu hình này. Hóa đơn đã công bố tài khoản dùng phiên bản đã lưu trên hóa đơn, kể cả khi tòa nhà đổi quản lý.
+2. **Admin → Tòa nhà → Sửa.** Điền tài khoản chủ trọ nhận tiền quản lý nộp cho tòa nhà. Thông tin này xuất hiện ở màn hình báo chuyển tiền của quản lý.
+3. **Manager → Chi tiết & Thu tiền.** Đối chiếu tiền khách trả rồi lập phiếu thu. Phiếu chuyển khoản cần mã giao dịch trên sao kê. Tiền chuyển khoản có tài khoản quản lý trên hóa đơn được gắn với quản lý đó. Tiền mặt được gắn với người lập phiếu theo vai trò. Chuyển khoản theo hóa đơn cũ chưa xác định quản lý thực nhận xuất hiện ở mục **Chưa đối soát**.
+4. **Manager → Đối soát nộp tiền.** Chọn tòa nhà, chuyển tiền vào tài khoản chủ trọ qua ngân hàng rồi lưu số tiền, ngày chuyển và mã giao dịch. Khoản chờ xác nhận được tính vào số đang đối soát. Quản lý từng phụ trách vẫn xem được khoản mình đã thu và báo nộp phần đó.
+5. **Admin → Đối soát nộp tiền.** Đối chiếu giao dịch với sao kê rồi bấm **Đã nhận tiền** hoặc **Từ chối** kèm lý do. Cả hai bên xem được số đã thu, chờ xác nhận, đã xác nhận, còn cần chuyển và lịch sử kèm người xử lý. Báo cáo doanh thu lấy từ phiếu thu khách thuê. Sổ nộp tiền ghi nhận việc chuyển khoản thu về chủ trọ.
 
 ### Kiểm tra nghiệp vụ tuần 5
 

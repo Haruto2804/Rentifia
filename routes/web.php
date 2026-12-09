@@ -5,6 +5,7 @@ use App\Controllers\Admin\StaffAccountController;
 use App\Controllers\Admin\TenantLinkController;
 use App\Controllers\DashboardController;
 use App\Controllers\Guest\PublicInvoiceController;
+use App\Controllers\Manager\BankAccountController;
 use App\Controllers\Manager\BuildingAccessController;
 use App\Controllers\Manager\ContractController;
 use App\Controllers\Manager\InvoiceController;
@@ -13,6 +14,7 @@ use App\Controllers\Manager\OperationsController;
 use App\Controllers\Manager\RoomController;
 use App\Controllers\Manager\ServiceResidenceController;
 use App\Controllers\Manager\TenantController;
+use App\Controllers\RemittanceController;
 use App\Controllers\Tenant\PortalController;
 use App\Controllers\Tenant\ProfileController;
 
@@ -21,6 +23,7 @@ require_once __DIR__ . '/../app/Controllers/Admin/StaffAccountController.php';
 require_once __DIR__ . '/../app/Controllers/Admin/TenantLinkController.php';
 require_once __DIR__ . '/../app/Controllers/DashboardController.php';
 require_once __DIR__ . '/../app/Controllers/Guest/PublicInvoiceController.php';
+require_once __DIR__ . '/../app/Controllers/Manager/BankAccountController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/BuildingAccessController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/ContractController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/InvoiceController.php';
@@ -29,6 +32,7 @@ require_once __DIR__ . '/../app/Controllers/Manager/OperationsController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/RoomController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/ServiceResidenceController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/TenantController.php';
+require_once __DIR__ . '/../app/Controllers/RemittanceController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/PortalController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/ProfileController.php';
 
@@ -56,6 +60,7 @@ $routes['/app/Views/admin/dashboard/index.php'] = [['GET', 'HEAD'], [DashboardCo
 $routes['/app/Views/manager/dashboard/index.php'] = [['GET', 'HEAD'], [DashboardController::class, 'manager']];
 $routes['/app/Views/tenant/dashboard/index.php'] = [['GET', 'HEAD'], [DashboardController::class, 'tenant']];
 $routes['/manager/buildings'] = [['GET', 'HEAD'], [BuildingAccessController::class, 'index']];
+$routes['/manager/bank-account'] = [['GET', 'HEAD', 'POST'], [BankAccountController::class, 'show']];
 $routes['/tenant/profile'] = [['GET', 'HEAD', 'POST'], [ProfileController::class, 'show']];
 
 $routes['/admin/users'] = [['GET', 'HEAD', 'POST'], [StaffAccountController::class, 'index']];
@@ -94,6 +99,8 @@ $routes['/app/Views/manager/invoices/index.php'] = $routes['/manager/invoices'];
 $routes['/manager/invoices/show'] = [['GET', 'HEAD', 'POST'], [InvoiceController::class, 'show']];
 $routes['/app/Views/manager/invoices/show.php'] = $routes['/manager/invoices/show'];
 $routes['/manager/payments/record'] = [['POST'], [OperationsController::class, 'recordPayment']];
+$routes['/manager/remittances'] = [['GET', 'HEAD', 'POST'], [RemittanceController::class, 'manager']];
+$routes['/admin/remittances'] = [['GET', 'HEAD', 'POST'], [RemittanceController::class, 'admin']];
 $routes['/manager/feedbacks'] = [['GET', 'HEAD', 'POST'], [OperationsController::class, 'feedbacks']];
 $routes['/manager/reports'] = [['GET', 'HEAD'], [OperationsController::class, 'reports']];
 $routes['/app/Views/manager/reports/index.php'] = $routes['/manager/reports'];

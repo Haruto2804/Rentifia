@@ -40,6 +40,8 @@ $remaining = Invoice::amountToCollect($invoice);
                 <a class="secondary-button" href="<?= $escape(Config::url('/invoice?token=' . urlencode((string) $invoice['public_token']))) ?>" target="_blank" rel="noopener">Mở phiếu báo tiền</a>
             </div>
         </div>
+    <?php elseif ($remaining !== null): ?>
+        <p>Hóa đơn đang chờ thông tin tài khoản chuyển khoản từ quản lý.</p>
     <?php endif; ?>
 </section>
 

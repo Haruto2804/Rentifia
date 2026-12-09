@@ -62,6 +62,8 @@ $remaining = Invoice::amountToCollect($invoice);
                 <?php endif; ?>
                 <p><strong>Thông tin chuyển khoản:</strong> <?= $escape($invoice['bank_id']) ?> · STK <?= $escape($invoice['bank_account_no']) ?> · <?= $escape($invoice['bank_account_name'] ?? '') ?> · Nội dung: <?= $escape(InvoiceVietQr::transferMemo($invoice)) ?></p>
             </section>
+        <?php elseif ($remaining !== null): ?>
+            <p>Hóa đơn đang chờ thông tin tài khoản chuyển khoản từ quản lý.</p>
         <?php endif; ?>
     </main>
 </body>

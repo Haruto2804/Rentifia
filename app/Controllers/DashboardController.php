@@ -8,6 +8,7 @@ use App\Middlewares\AuthMiddleware;
 use App\Model\Building;
 use App\Model\Contract;
 use App\Model\Invoice;
+use App\Model\Remittance;
 use App\Model\Report;
 use App\Model\Tenant;
 
@@ -15,6 +16,7 @@ require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../Core/Form.php';
 require_once __DIR__ . '/../Models/Contract.php';
 require_once __DIR__ . '/../Models/Invoice.php';
+require_once __DIR__ . '/../Models/Remittance.php';
 require_once __DIR__ . '/../Models/Report.php';
 require_once __DIR__ . '/../Models/Tenant.php';
 
@@ -49,6 +51,8 @@ final class DashboardController
 
         $report = Report::summary($db, $user, $buildingId);
         $recentInvoices = Invoice::recentVisible($db, $user, $buildingId);
+        $remittanceTotals = Remittance::balances($db, $user, $buildingId)[0] ?? [];
+        $ownerReceipts = strtolower($user->getRole()) === 'admin' ? Remittance::ownerReceipts($db, $user, $buildingId) : null;
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
         $pageView = __DIR__ . '/../Views/dashboard/staff.php';
         require __DIR__ . '/../Views/layouts/workspace.php';

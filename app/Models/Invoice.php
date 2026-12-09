@@ -8,6 +8,7 @@ use Throwable;
 
 require_once __DIR__ . '/Building.php';
 require_once __DIR__ . '/Contract.php';
+require_once __DIR__ . '/ManagerBankAccount.php';
 require_once __DIR__ . '/Service.php';
 require_once __DIR__ . '/UtilityReading.php';
 
@@ -16,6 +17,7 @@ final class Invoice
     public const STATUSES = [
         'UNPAID' => 'Chưa thanh toán',
         'PARTIAL' => 'Thanh toán một phần',
+        'OVERDUE' => 'Quá hạn',
         'PAID' => 'Đã thanh toán',
         'ROLLED_OVER' => 'Đã chuyển nợ kỳ sau',
         'CANCELLED' => 'Đã hủy',
@@ -117,7 +119,9 @@ final class Invoice
 
         $stmt = $db->prepare("SELECT i.*, c.contract_code, c.representative_id, r.room_code, r.building_id,
                 f.name AS floor_name, b.name AS building_name, b.address AS building_address,
-                b.bank_id, b.bank_account_no, b.bank_account_name,
+                COALESCE(receiving.bank_id, i.legacy_bank_id) AS bank_id,
+                COALESCE(receiving.bank_account_no, i.legacy_bank_account_no) AS bank_account_no,
+                COALESCE(receiving.bank_account_name, i.legacy_bank_account_name) AS bank_account_name,
                 t.full_name AS representative_name, {$contactFields}
                 GREATEST(COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0), 0) AS remaining_amount
             FROM invoices i
@@ -126,6 +130,7 @@ final class Invoice
             JOIN floors f ON f.id = r.floor_id
             JOIN buildings b ON b.id = f.building_id
             JOIN tenants t ON t.id = c.representative_id
+            LEFT JOIN manager_bank_accounts receiving ON receiving.id = i.manager_bank_account_id
             WHERE i.id = :id AND ({$scope}) LIMIT 1");
         $stmt->execute($params);
         return $stmt->fetch() ?: null;
@@ -139,7 +144,10 @@ final class Invoice
         }
         $stmt = $db->prepare('SELECT i.*, c.contract_code, r.room_code, f.name AS floor_name,
                 b.name AS building_name, b.address AS building_address,
-                b.bank_id, b.bank_account_no, b.bank_account_name, t.full_name AS representative_name,
+                COALESCE(receiving.bank_id, i.legacy_bank_id) AS bank_id,
+                COALESCE(receiving.bank_account_no, i.legacy_bank_account_no) AS bank_account_no,
+                COALESCE(receiving.bank_account_name, i.legacy_bank_account_name) AS bank_account_name,
+                t.full_name AS representative_name,
                 GREATEST(COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0), 0) AS remaining_amount
             FROM invoices i
             JOIN contracts c ON c.id = i.contract_id
@@ -147,6 +155,7 @@ final class Invoice
             JOIN floors f ON f.id = r.floor_id
             JOIN buildings b ON b.id = f.building_id
             JOIN tenants t ON t.id = c.representative_id
+            LEFT JOIN manager_bank_accounts receiving ON receiving.id = i.manager_bank_account_id
             WHERE i.public_token = :token LIMIT 1');
         $stmt->execute(['token' => $token]);
         return $stmt->fetch() ?: null;
@@ -155,15 +164,16 @@ final class Invoice
     public static function amountToCollect(array $invoice): ?string
     {
         $remaining = (string) ($invoice['remaining_amount'] ?? '0');
-        $collectible = in_array(strtoupper((string) ($invoice['status'] ?? '')), ['UNPAID', 'PARTIAL'], true);
+        $collectible = in_array(strtoupper((string) ($invoice['status'] ?? '')), ['UNPAID', 'PARTIAL', 'OVERDUE'], true);
 
         return $collectible && (float) $remaining > 0 ? $remaining : null;
     }
 
     public static function formatVnd(?string $amount): string
     {
-        $decimals = preg_match('/\.[0-9]*[1-9][0-9]*$/D', $amount ?? '') ? 2 : 0;
-        return number_format((float) $amount, $decimals, ',', '.') . ' ₫';
+        [$whole, $fraction] = array_pad(explode('.', $amount ?: '0', 2), 2, '');
+        $grouped = preg_replace('/\B(?=(?:[0-9]{3})+(?![0-9]))/', '.', $whole);
+        return $grouped . (trim($fraction, '0') === '' ? '' : ',' . str_pad($fraction, 2, '0')) . ' ₫';
     }
 
     public static function details(PDO $db, int $invoiceId): array
@@ -175,9 +185,10 @@ final class Invoice
 
     public static function payments(PDO $db, int $invoiceId): array
     {
-        $stmt = $db->prepare('SELECT p.*, u.username AS confirmer_name
+        $stmt = $db->prepare('SELECT p.*, u.username AS confirmer_name, holder.username AS recipient_manager_name
             FROM payments p
             LEFT JOIN users u ON u.id = p.confirmed_by
+            LEFT JOIN users holder ON holder.id = p.recipient_manager_id
             WHERE p.invoice_id = :id
             ORDER BY p.paid_at DESC, p.id DESC');
         $stmt->execute(['id' => $invoiceId]);
@@ -350,7 +361,8 @@ final class Invoice
     ): array {
         $db->beginTransaction();
         try {
-            if (!Building::visible($db, $user, $buildingId, true)) {
+            $building = Building::visible($db, $user, $buildingId, true)[0] ?? null;
+            if ($building === null) {
                 throw new DomainException('Tòa nhà không còn trong phạm vi quản lý.');
             }
             $contract = Contract::inBuilding($db, $user, $buildingId, '', $contractId, true)[0] ?? null;
@@ -381,13 +393,14 @@ final class Invoice
             }
 
             $status = (float) $calc['total_amount'] <= 0 ? 'PAID' : 'UNPAID';
+            $account = $building['manager_id'] === null ? null : ManagerBankAccount::current($db, (int) $building['manager_id']);
             $insert = $db->prepare('INSERT INTO invoices (
-                    invoice_code, public_token, contract_id, room_id, utility_reading_id,
+                    invoice_code, public_token, contract_id, room_id, utility_reading_id, manager_bank_account_id,
                     billing_month, billing_year, actual_stay_days,
                     room_amount, utility_amount, service_amount, previous_debt, discount_or_deduction,
                     total_amount, paid_amount, status, due_date, issued_by, issued_at
                 ) VALUES (
-                    :invoice_code, :public_token, :contract_id, :room_id, :utility_reading_id,
+                    :invoice_code, :public_token, :contract_id, :room_id, :utility_reading_id, :manager_bank_account_id,
                     :billing_month, :billing_year, :actual_stay_days,
                     :room_amount, :utility_amount, :service_amount, :previous_debt, :discount_or_deduction,
                     :total_amount, 0.00, :status, :due_date, :issued_by, NOW()
@@ -398,6 +411,7 @@ final class Invoice
                 'contract_id' => $contractId,
                 'room_id' => (int) $contract['room_id'],
                 'utility_reading_id' => $calc['utility_reading_id'],
+                'manager_bank_account_id' => $account['id'] ?? null,
                 'billing_month' => $month,
                 'billing_year' => $year,
                 'actual_stay_days' => $calc['actual_stay_days'],

@@ -39,26 +39,18 @@ $listUrl = Config::url('/admin/buildings');
     </select>
 
     <fieldset>
-        <legend>Tài khoản thụ hưởng VietQR</legend>
+        <legend>Tài khoản chủ trọ nhận tiền quản lý nộp</legend>
         <label for="building-bank-id">Mã ngân hàng (BIN / VietQR)</label>
         <input id="building-bank-id" name="bank_id" list="vietqr-banks" maxlength="50" value="<?= $escape($values['bank_id']) ?>" placeholder="Chọn hoặc nhập mã BIN (vd: 970415)">
-        <datalist id="vietqr-banks">
-            <option value="970415">VietinBank (970415)</option>
-            <option value="970436">Vietcombank (970436)</option>
-            <option value="970418">BIDV (970418)</option>
-            <option value="970407">Techcombank (970407)</option>
-            <option value="970422">MBBank (970422)</option>
-            <option value="970416">ACB (970416)</option>
-            <option value="970423">TPBank (970423)</option>
-            <option value="970432">VPBank (970432)</option>
-            <option value="970405">Agribank (970405)</option>
-            <option value="970403">Sacombank (970403)</option>
-        </datalist>
+        <?php require __DIR__ . '/../../layouts/vietqr_banks.php'; ?>
         <label for="building-bank-no">Số tài khoản</label>
         <input id="building-bank-no" name="bank_account_no" maxlength="30" value="<?= $escape($values['bank_account_no']) ?>">
         <label for="building-bank-name">Tên chủ tài khoản</label>
         <input id="building-bank-name" name="bank_account_name" maxlength="100" value="<?= $escape($values['bank_account_name']) ?>">
     </fieldset>
+    <?php if ($managerBankAccount !== null): ?>
+        <p>Tài khoản nhận tiền đã cấu hình cho quản lý · <strong><?= $escape($managerBankAccount['bank_account_no']) ?></strong> · <?= $escape($managerBankAccount['bank_account_name']) ?> · BIN <?= $escape($managerBankAccount['bank_id']) ?>.</p>
+    <?php endif; ?>
     <?php if ($id === null): ?>
         <label class="checkbox-label">
             <input type="checkbox" name="seed_default_services" value="1" checked>
