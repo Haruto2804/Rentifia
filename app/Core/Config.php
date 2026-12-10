@@ -43,6 +43,15 @@ final class Config
         return self::basePath() . '/' . ltrim($path, '/');
     }
 
+    public static function assetUrl(string $path): string
+    {
+        $asset = '/assets/' . ltrim($path, '/');
+        $file = dirname(__DIR__, 2) . '/public' . $asset;
+        $modified = is_file($file) ? filemtime($file) : false;
+
+        return self::url($asset) . ($modified === false ? '' : '?v=' . $modified);
+    }
+
     private static function readEnv(): array
     {
         $path = dirname(__DIR__, 2) . '/.env';

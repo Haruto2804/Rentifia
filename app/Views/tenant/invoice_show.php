@@ -28,10 +28,10 @@ $remaining = Invoice::amountToCollect($invoice);
         </p>
     <?php endif; ?>
     <?php if ($remaining !== null && Invoice::hasReceivingBankAccount($invoice)): ?>
-        <div class="panel" style="margin-top: 1rem; background: #f8fbf8;">
+        <div class="panel payment-panel">
             <h3><?= $escape(Invoice::receivingBankLabel($invoice)) ?></h3>
             <?php if ($paymentQr !== null): ?>
-                <img src="data:image/png;base64,<?= base64_encode($paymentQr) ?>" alt="Mã VietQR chuyển khoản số tiền còn phải thu" width="248" height="248" style="max-width:100%;height:auto;">
+                <img class="payment-qr" src="data:image/png;base64,<?= base64_encode($paymentQr) ?>" alt="Mã VietQR chuyển khoản số tiền còn phải thu" width="248" height="248">
             <?php endif; ?>
             <p>Ngân hàng: <strong><?= $escape($invoice['bank_id']) ?></strong> · Chủ TK: <strong><?= $escape($invoice['bank_account_name'] ?? '') ?></strong></p>
             <p>Số tài khoản: <strong id="t-stk"><?= $escape($invoice['bank_account_no']) ?></strong> · Số tiền: <strong><?= $escape($formatMoney($remaining)) ?></strong></p>

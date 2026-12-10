@@ -63,7 +63,7 @@ $zaloLabel = $zaloMode === 'development' ? 'Gửi tin Zalo thử nghiệm' : 'G�
     </section>
 
     <?php if ($buildingPreview !== null): ?>
-        <section class="panel" style="margin-top: 1rem; background: #f8fbf8;">
+        <section class="panel dashboard-highlight" style="margin-top: 1rem;">
             <h2>Bảng nháp hóa đơn cả tòa nhà (Kỳ <?= $month ?>/<?= $year ?>)</h2>
             <?php if (!$buildingPreview): ?>
                 <p>Không có hợp đồng đang hiệu lực trong tòa nhà.</p>
@@ -148,7 +148,7 @@ $zaloLabel = $zaloMode === 'development' ? 'Gửi tin Zalo thử nghiệm' : 'G�
         <?php endif; ?>
 
         <?php if ($preview !== null): ?>
-            <div class="panel" style="margin-top: 1rem; background: #f8fbf8;">
+            <div class="panel dashboard-highlight" style="margin-top: 1rem;">
                 <h3>Kết quả tính thử (Chưa lưu CSDL)</h3>
                 <p>Tiền phòng: <?= $escape($formatMoney($preview['room_amount'])) ?> · Điện nước: <?= $escape($formatMoney($preview['utility_amount'])) ?> · Dịch vụ: <?= $escape($formatMoney($preview['service_amount'])) ?> · Nợ cũ: <?= $escape($formatMoney($preview['previous_debt'])) ?> · Giảm trừ: <?= $escape($formatMoney($preview['discount_or_deduction'])) ?></p>
                 <p><strong>Tổng phải thu: <?= $escape($formatMoney($preview['total_amount'])) ?></strong></p>

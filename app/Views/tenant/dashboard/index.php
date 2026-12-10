@@ -16,15 +16,22 @@ $totalDue = number_format(array_sum(array_column($openInvoices, 'remaining_amoun
     <?php else: ?>
         <section class="panel dashboard-highlight">
             <div class="dashboard-heading">
-                <h2><?= $escape($profile['full_name']) ?></h2>
+                <div>
+                    <h2>Hóa đơn cần thanh toán</h2>
+                    <p class="dashboard-note"><?= $escape($profile['full_name']) ?></p>
+                </div>
                 <a href="<?= $escape(Config::url('/tenant/profile')) ?>">Hồ sơ của tôi</a>
             </div>
             <?php if ($payable !== null): ?>
+                <p class="dashboard-amount"><?= $escape(Invoice::formatVnd(Invoice::amountToCollect($payable))) ?></p>
                 <p><strong><?= $escape($payable['invoice_code']) ?></strong> · <?= $escape($payable['building_name']) ?> · Phòng <?= $escape($payable['room_code']) ?></p>
-                <p>Còn phải thu <strong><?= $escape(Invoice::formatVnd(Invoice::amountToCollect($payable))) ?></strong><?= $payable['due_date'] ? ' · Hạn ' . $escape($payable['due_date']) : '' ?></p>
+                <?php if ($payable['due_date']): ?>
+                    <p>Hạn thanh toán <?= $escape($payable['due_date']) ?></p>
+                <?php endif; ?>
                 <a class="workspace-button" href="<?= $escape(Config::url('/tenant/invoices/show?id=' . (int) $payable['id'])) ?>">Xem hóa đơn và mã QR</a>
             <?php else: ?>
                 <p><?= $invoices ? 'Số tiền cần thanh toán hiện tại là 0 ₫.' : 'Hóa đơn sẽ xuất hiện sau khi quản lý phát hành.' ?></p>
+                <a href="<?= $escape(Config::url('/tenant/invoices')) ?>">Xem danh sách hóa đơn</a>
             <?php endif; ?>
         </section>
 
