@@ -11,6 +11,11 @@ $currentUsername = $user?->getUsername() ?? '';
 $currentRole = strtolower($user?->getRole() ?? 'guest');
 $dashboardUrl = AuthMiddleware::dashboardUrl($user?->getRole() ?? '') ?? Config::url('/app/Views/auth/login.php');
 
+if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
+    require __DIR__ . '/home/internal.php';
+    return;
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="vi" class="scroll-smooth dark">
