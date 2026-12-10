@@ -11,6 +11,11 @@ require_once __DIR__ . '/ManagerBankAccount.php';
 
 final class Building
 {
+    public static function hasOwnerBankAccount(array $building): bool
+    {
+        return !empty($building['bank_id']) && !empty($building['bank_account_no']) && !empty($building['bank_account_name']);
+    }
+
     public static function visible(PDO $db, User $user, ?int $id = null, bool $lock = false): array
     {
         $role = strtolower($user->getRole());

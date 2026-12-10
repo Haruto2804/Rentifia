@@ -1,6 +1,8 @@
 <?php
 
+use App\Core\Config;
 use App\Core\Form;
+use App\Model\Building;
 use App\Model\Invoice;
 use App\Model\Payment;
 use App\Model\Remittance;
@@ -28,6 +30,37 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
             <button class="secondary-button" type="submit">Xem đối soát</button>
         </form>
     </section>
+
+    <?php if ($isOwner): ?>
+        <section class="panel" id="tai-khoan-chu-tro">
+            <h2>Tài khoản chủ trọ nhận tiền nộp</h2>
+            <?php if (!$ownerBankBuildings): ?>
+                <p>Thêm tòa nhà để cấu hình tài khoản nhận tiền.</p>
+            <?php else: ?>
+                <div class="table-scroll">
+                    <table class="workspace-table">
+                        <thead><tr><th>Tòa nhà</th><th>Tài khoản nhận</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                        <tbody>
+                            <?php foreach ($ownerBankBuildings as $building): $ready = Building::hasOwnerBankAccount($building); ?>
+                                <tr>
+                                    <th scope="row"><?= $escape($building['name'] ?? 'Tòa nhà #' . $building['id']) ?></th>
+                                    <td>
+                                        <?php if ($ready): ?>
+                                            <?= $escape($building['bank_id']) ?> · đuôi <?= $escape(substr($building['bank_account_no'], -4)) ?> · <?= $escape($building['bank_account_name']) ?>
+                                        <?php else: ?>
+                                            —
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><?= $ready ? 'Đã cấu hình' : 'Cần bổ sung' ?></td>
+                                    <td><a href="<?= $escape(Config::url('/admin/buildings/edit?id=' . (int) $building['id'] . '#tai-khoan-chu-tro')) ?>"><?= $ready ? 'Sửa tài khoản' : 'Cấu hình tài khoản' ?></a></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </section>
+    <?php endif; ?>
 
     <dl class="dashboard-stats" aria-label="Tổng hợp tiền quản lý đã thu">
         <div class="panel"><dt>Quản lý đã thu</dt><dd><strong><?= $escape($money($total['total_collected'] ?? null)) ?></strong></dd></div>
@@ -71,8 +104,8 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
     <?php if (!$isOwner && $selected !== null && $selected['available'] > 0): ?>
         <section class="panel" id="bao-chuyen">
             <h2>Báo đã chuyển tiền · <?= $escape($selected['building_name']) ?></h2>
-            <?php if (!$selected['bank_id'] || !$selected['bank_account_no'] || !$selected['bank_account_name']): ?>
-                <p>Chủ trọ cần điền đủ tài khoản nhận tiền trong cấu hình tòa nhà trước khi bạn báo chuyển.</p>
+            <?php if (!Building::hasOwnerBankAccount($selected)): ?>
+                <p>Admin cần bổ sung tài khoản nhận tiền của chủ trọ cho tòa nhà này trước khi bạn báo chuyển.</p>
             <?php else: ?>
                 <dl>
                     <dt>Tài khoản nhận của chủ trọ</dt><dd><?= $escape($selected['bank_id']) ?> · <strong><?= $escape($selected['bank_account_no']) ?></strong> · <?= $escape($selected['bank_account_name']) ?></dd>

@@ -38,8 +38,9 @@ $listUrl = Config::url('/admin/buildings');
         <?php endforeach; ?>
     </select>
 
-    <fieldset>
+    <fieldset id="tai-khoan-chu-tro">
         <legend>Tài khoản chủ trọ nhận tiền quản lý nộp</legend>
+        <p>Quản lý dùng tài khoản này khi nộp tiền của tòa nhà cho chủ trọ.</p>
         <label for="building-bank-id">Mã ngân hàng (BIN / VietQR)</label>
         <input id="building-bank-id" name="bank_id" list="vietqr-banks" maxlength="50" value="<?= $escape($values['bank_id']) ?>" placeholder="Chọn hoặc nhập mã BIN (vd: 970415)">
         <?php require __DIR__ . '/../../layouts/vietqr_banks.php'; ?>

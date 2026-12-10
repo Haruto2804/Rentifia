@@ -1,4 +1,8 @@
-<?php use App\Core\Config; ?>
+<?php
+
+use App\Core\Config;
+use App\Model\Building;
+?>
 
 <p class="workspace-actions">
     <a class="workspace-button" href="<?= $escape(Config::url('/admin/buildings/edit')) ?>">Thêm tòa nhà</a>
@@ -16,12 +20,15 @@
                 <h2><?= $escape($item['name'] ?? 'Tòa nhà') ?></h2>
                 <p><?= $escape($item['address'] ?? 'Chưa có địa chỉ') ?></p>
                 <p>Manager: <?= $escape($item['manager_name'] ?? 'Chưa phân công') ?></p>
-                <?php if (!empty($item['bank_id']) && !empty($item['bank_account_no'])): ?>
-                    <p>Tài khoản nhận tiền nộp của chủ trọ · <?= $escape($item['bank_id']) ?> · <?= $escape($item['bank_account_no']) ?></p>
+                <?php if (Building::hasOwnerBankAccount($item)): ?>
+                    <p>Tài khoản chủ trọ · <?= $escape($item['bank_id']) ?> · đuôi <?= $escape(substr($item['bank_account_no'], -4)) ?></p>
+                <?php else: ?>
+                    <p>Tài khoản chủ trọ cần bổ sung.</p>
                 <?php endif; ?>
                 <p><?= (int) $item['floor_count'] ?> tầng · <?= (int) $item['room_count'] ?> phòng</p>
                 <div class="workspace-actions">
                     <a href="<?= $escape(Config::url('/admin/buildings/edit?id=' . $item['id'])) ?>">Sửa tòa nhà và tầng</a>
+                    <a href="<?= $escape(Config::url('/admin/buildings/edit?id=' . $item['id'] . '#tai-khoan-chu-tro')) ?>">Tài khoản chủ trọ</a>
                     <a href="<?= $escape(Config::url('/manager/rooms?building_id=' . $item['id'])) ?>">Xem phòng</a>
                     <?php if ((int) $item['floor_count'] > 0): ?>
                         <a href="<?= $escape(Config::url('/manager/rooms/edit?building_id=' . $item['id'])) ?>">Thêm phòng</a>

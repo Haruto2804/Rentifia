@@ -36,7 +36,8 @@ final class RemittanceController
         $db = Database::getConnection();
         $url = Config::url('/' . $role . '/remittances');
         $buildingId = Form::id($_GET['building_id'] ?? null);
-        $byBuilding = array_column(Building::visible($db, $user), 'name', 'id');
+        $visibleBuildings = Building::visible($db, $user);
+        $byBuilding = array_column($visibleBuildings, 'name', 'id');
         if (!$isOwner) {
             // Quản lý có thể đối soát phần mình thu trong thời gian từng phụ trách tòa nhà.
             $byBuilding += array_column(Remittance::balances($db, $user), 'building_name', 'building_id');
@@ -86,6 +87,13 @@ final class RemittanceController
 
         $balances = Remittance::balances($db, $user, $buildingId);
         $selected = $buildingId === null ? null : ($balances[0] ?? null);
+        $ownerBankBuildings = [];
+        if ($isOwner) {
+            $ownerBankBuildings = $buildingId === null ? $visibleBuildings : array_filter(
+                $visibleBuildings,
+                static fn (array $building): bool => (int) $building['id'] === $buildingId
+            );
+        }
         $transfers = Remittance::history($db, $user, $buildingId, $page);
         $receipts = Remittance::receipts($db, $user, $buildingId, $page);
         $notice = $_SESSION['remittance_notice'] ?? '';

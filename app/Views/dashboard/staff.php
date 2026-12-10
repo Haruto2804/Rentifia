@@ -4,6 +4,7 @@ use App\Core\Config;
 use App\Model\Invoice;
 
 $totals = $report['totals'];
+$remittanceUrl = Config::url('/' . $role . '/remittances' . ($buildingId === null ? '' : '?building_id=' . $buildingId));
 ?>
 <div class="dashboard-stack">
     <section class="panel dashboard-heading" aria-label="Phạm vi bảng điều khiển">
@@ -31,7 +32,12 @@ $totals = $report['totals'];
     <section class="panel">
         <div class="dashboard-heading">
             <h2>Tiền quản lý nộp chủ trọ</h2>
-            <a href="<?= $escape(Config::url('/' . $role . '/remittances' . ($buildingId === null ? '' : '?building_id=' . $buildingId))) ?>">Mở sổ đối soát</a>
+            <div class="workspace-actions">
+                <?php if ($role === 'admin'): ?>
+                    <a href="<?= $escape($remittanceUrl . '#tai-khoan-chu-tro') ?>">Tài khoản chủ trọ</a>
+                <?php endif; ?>
+                <a href="<?= $escape($remittanceUrl) ?>">Mở sổ đối soát</a>
+            </div>
         </div>
         <dl class="dashboard-stats">
             <div class="panel"><dt>Quản lý đã thu</dt><dd><strong><?= $escape(Invoice::formatVnd($remittanceTotals['total_collected'] ?? null)) ?></strong></dd></div>

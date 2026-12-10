@@ -9,6 +9,8 @@ use PDO;
 use PDOException;
 use Throwable;
 
+require_once __DIR__ . '/Building.php';
+
 final class Remittance
 {
     public const STATUSES = [
@@ -125,7 +127,7 @@ final class Remittance
             if (!$ownerAccount) {
                 throw new DomainException('Bạn chưa có khoản thu được ghi nhận cho tòa nhà này.');
             }
-            if (empty($ownerAccount['bank_id']) || empty($ownerAccount['bank_account_no']) || empty($ownerAccount['bank_account_name'])) {
+            if (!Building::hasOwnerBankAccount($ownerAccount)) {
                 throw new DomainException('Chủ trọ cần điền đủ tài khoản nhận tiền trong cấu hình tòa nhà.');
             }
             if (!hash_equals(self::destinationKey($ownerAccount), $input['destination_key'])) {
