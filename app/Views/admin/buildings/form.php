@@ -39,18 +39,18 @@ $listUrl = Config::url('/admin/buildings');
     </select>
 
     <fieldset id="tai-khoan-chu-tro">
-        <legend>Tài khoản chủ trọ nhận tiền quản lý nộp</legend>
-        <p>Quản lý dùng tài khoản này khi nộp tiền của tòa nhà cho chủ trọ.</p>
+        <legend>Tài khoản nhận tiền của chủ trọ</legend>
+        <p>Hóa đơn mới của tòa dùng tài khoản này để khách chuyển khoản. Đây cũng là tài khoản nhận các khoản quản lý nộp.</p>
         <label for="building-bank-id">Mã ngân hàng (BIN / VietQR)</label>
-        <input id="building-bank-id" name="bank_id" list="vietqr-banks" maxlength="50" value="<?= $escape($values['bank_id']) ?>" placeholder="Chọn hoặc nhập mã BIN (vd: 970415)">
+        <input id="building-bank-id" name="bank_id" list="vietqr-banks" maxlength="6" value="<?= $escape($values['bank_id']) ?>" placeholder="Chọn hoặc nhập mã BIN (vd: 970415)">
         <?php require __DIR__ . '/../../layouts/vietqr_banks.php'; ?>
         <label for="building-bank-no">Số tài khoản</label>
-        <input id="building-bank-no" name="bank_account_no" maxlength="30" value="<?= $escape($values['bank_account_no']) ?>">
+        <input id="building-bank-no" name="bank_account_no" maxlength="19" value="<?= $escape($values['bank_account_no']) ?>">
         <label for="building-bank-name">Tên chủ tài khoản</label>
         <input id="building-bank-name" name="bank_account_name" maxlength="100" value="<?= $escape($values['bank_account_name']) ?>">
     </fieldset>
     <?php if ($managerBankAccount !== null): ?>
-        <p>Tài khoản nhận tiền đã cấu hình cho quản lý · <strong><?= $escape($managerBankAccount['bank_account_no']) ?></strong> · <?= $escape($managerBankAccount['bank_account_name']) ?> · BIN <?= $escape($managerBankAccount['bank_id']) ?>.</p>
+        <p>Tài khoản quản lý dùng cho hóa đơn cũ · <strong><?= $escape($managerBankAccount['bank_account_no']) ?></strong> · <?= $escape($managerBankAccount['bank_account_name']) ?> · BIN <?= $escape($managerBankAccount['bank_id']) ?>.</p>
     <?php endif; ?>
     <?php if ($id === null): ?>
         <label class="checkbox-label">

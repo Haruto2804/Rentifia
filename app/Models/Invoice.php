@@ -8,7 +8,6 @@ use Throwable;
 
 require_once __DIR__ . '/Building.php';
 require_once __DIR__ . '/Contract.php';
-require_once __DIR__ . '/ManagerBankAccount.php';
 require_once __DIR__ . '/Service.php';
 require_once __DIR__ . '/UtilityReading.php';
 
@@ -119,7 +118,9 @@ final class Invoice
 
         $stmt = $db->prepare("SELECT i.*, c.contract_code, c.representative_id, r.room_code, r.building_id,
                 f.name AS floor_name, b.name AS building_name, b.address AS building_address,
-                receiving.bank_id, receiving.bank_account_no, receiving.bank_account_name,
+                CASE WHEN i.uses_owner_bank = 1 THEN i.owner_bank_id ELSE receiving.bank_id END AS bank_id,
+                CASE WHEN i.uses_owner_bank = 1 THEN i.owner_bank_account_no ELSE receiving.bank_account_no END AS bank_account_no,
+                CASE WHEN i.uses_owner_bank = 1 THEN i.owner_bank_account_name ELSE receiving.bank_account_name END AS bank_account_name,
                 t.full_name AS representative_name, {$contactFields}
                 GREATEST(COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0), 0) AS remaining_amount
             FROM invoices i
@@ -142,7 +143,9 @@ final class Invoice
         }
         $stmt = $db->prepare('SELECT i.*, c.contract_code, r.room_code, f.name AS floor_name,
                 b.name AS building_name, b.address AS building_address,
-                receiving.bank_id, receiving.bank_account_no, receiving.bank_account_name,
+                CASE WHEN i.uses_owner_bank = 1 THEN i.owner_bank_id ELSE receiving.bank_id END AS bank_id,
+                CASE WHEN i.uses_owner_bank = 1 THEN i.owner_bank_account_no ELSE receiving.bank_account_no END AS bank_account_no,
+                CASE WHEN i.uses_owner_bank = 1 THEN i.owner_bank_account_name ELSE receiving.bank_account_name END AS bank_account_name,
                 t.full_name AS representative_name,
                 GREATEST(COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0), 0) AS remaining_amount
             FROM invoices i
@@ -157,14 +160,26 @@ final class Invoice
         return $stmt->fetch() ?: null;
     }
 
-    public static function hasManagerBankAccount(array $invoice): bool
+    public static function usesOwnerBankAccount(array $invoice): bool
     {
-        return !empty($invoice['manager_bank_account_id']) && !empty($invoice['bank_id']) && !empty($invoice['bank_account_no']);
+        return (int) ($invoice['uses_owner_bank'] ?? 0) === 1;
+    }
+
+    public static function receivingBankLabel(array $invoice): string
+    {
+        return self::usesOwnerBankAccount($invoice) ? 'Tài khoản nhận tiền của chủ trọ' : 'Tài khoản nhận tiền của quản lý';
+    }
+
+    public static function hasReceivingBankAccount(array $invoice): bool
+    {
+        return (self::usesOwnerBankAccount($invoice) || !empty($invoice['manager_bank_account_id']))
+            && !empty($invoice['bank_id']) && !empty($invoice['bank_account_no']);
     }
 
     public static function hasDifferentPreviousBankAccount(array $invoice): bool
     {
-        return self::hasManagerBankAccount($invoice) && !empty($invoice['legacy_bank_id']) && !empty($invoice['legacy_bank_account_no'])
+        return !self::usesOwnerBankAccount($invoice) && self::hasReceivingBankAccount($invoice)
+            && !empty($invoice['legacy_bank_id']) && !empty($invoice['legacy_bank_account_no'])
             && ($invoice['legacy_bank_id'] !== $invoice['bank_id'] || $invoice['legacy_bank_account_no'] !== $invoice['bank_account_no']);
     }
 
@@ -400,14 +415,16 @@ final class Invoice
             }
 
             $status = (float) $calc['total_amount'] <= 0 ? 'PAID' : 'UNPAID';
-            $account = $building['manager_id'] === null ? null : ManagerBankAccount::current($db, (int) $building['manager_id']);
+            $account = Building::hasOwnerVietQrAccount($building) ? $building : [];
             $insert = $db->prepare('INSERT INTO invoices (
-                    invoice_code, public_token, contract_id, room_id, utility_reading_id, manager_bank_account_id,
+                    invoice_code, public_token, contract_id, room_id, utility_reading_id,
+                    uses_owner_bank, owner_bank_id, owner_bank_account_no, owner_bank_account_name,
                     billing_month, billing_year, actual_stay_days,
                     room_amount, utility_amount, service_amount, previous_debt, discount_or_deduction,
                     total_amount, paid_amount, status, due_date, issued_by, issued_at
                 ) VALUES (
-                    :invoice_code, :public_token, :contract_id, :room_id, :utility_reading_id, :manager_bank_account_id,
+                    :invoice_code, :public_token, :contract_id, :room_id, :utility_reading_id,
+                    1, :owner_bank_id, :owner_bank_account_no, :owner_bank_account_name,
                     :billing_month, :billing_year, :actual_stay_days,
                     :room_amount, :utility_amount, :service_amount, :previous_debt, :discount_or_deduction,
                     :total_amount, 0.00, :status, :due_date, :issued_by, NOW()
@@ -418,7 +435,9 @@ final class Invoice
                 'contract_id' => $contractId,
                 'room_id' => (int) $contract['room_id'],
                 'utility_reading_id' => $calc['utility_reading_id'],
-                'manager_bank_account_id' => $account['id'] ?? null,
+                'owner_bank_id' => $account['bank_id'] ?? null,
+                'owner_bank_account_no' => $account['bank_account_no'] ?? null,
+                'owner_bank_account_name' => $account['bank_account_name'] ?? null,
                 'billing_month' => $month,
                 'billing_year' => $year,
                 'actual_stay_days' => $calc['actual_stay_days'],

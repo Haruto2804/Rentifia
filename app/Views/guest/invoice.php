@@ -54,16 +54,16 @@ $remaining = Invoice::amountToCollect($invoice);
                 </table>
             </div>
         </section>
-        <?php if ($remaining !== null && Invoice::hasManagerBankAccount($invoice)): ?>
+        <?php if ($remaining !== null && Invoice::hasReceivingBankAccount($invoice)): ?>
             <section class="panel" style="margin-top: 1rem;">
                 <h2>Chuyển khoản thanh toán</h2>
                 <?php if ($paymentQr !== null): ?>
                     <img src="data:image/png;base64,<?= base64_encode($paymentQr) ?>" alt="Mã VietQR chuyển khoản số tiền còn phải thu" width="248" height="248" style="max-width:100%;height:auto;">
                 <?php endif; ?>
-                <p><strong>Tài khoản nhận tiền của quản lý:</strong> <?= $escape($invoice['bank_id']) ?> · STK <?= $escape($invoice['bank_account_no']) ?> · <?= $escape($invoice['bank_account_name'] ?? '') ?> · Nội dung: <?= $escape(InvoiceVietQr::transferMemo($invoice)) ?></p>
+                <p><strong><?= $escape(Invoice::receivingBankLabel($invoice)) ?>:</strong> <?= $escape($invoice['bank_id']) ?> · STK <?= $escape($invoice['bank_account_no']) ?> · <?= $escape($invoice['bank_account_name'] ?? '') ?> · Nội dung: <?= $escape(InvoiceVietQr::transferMemo($invoice)) ?></p>
             </section>
         <?php elseif ($remaining !== null): ?>
-            <p>Hóa đơn đang chờ thông tin tài khoản chuyển khoản từ quản lý.</p>
+            <p>Hóa đơn đang chờ thông tin tài khoản chuyển khoản.</p>
         <?php endif; ?>
     </main>
 </body>

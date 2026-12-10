@@ -54,7 +54,8 @@ final class Payment
                 throw new DomainException('Không tìm thấy hóa đơn trong phạm vi quản lý.');
             }
 
-            $stmt = $db->prepare('SELECT i.status, i.manager_bank_account_id, i.legacy_bank_id, i.legacy_bank_account_no,
+            $stmt = $db->prepare('SELECT i.status, i.uses_owner_bank, i.owner_bank_id,
+                    i.manager_bank_account_id, i.legacy_bank_id, i.legacy_bank_account_no,
                     receiving.manager_id AS bank_manager_id, receiving.bank_id, receiving.bank_account_no,
                     GREATEST(0, COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0)) AS remaining,
                     COALESCE(i.paid_amount, 0) + CAST(? AS DECIMAL(18,2)) AS new_paid,
@@ -79,7 +80,14 @@ final class Payment
                 throw new DomainException('Số tiền thu vượt quá dư nợ còn lại (' . Invoice::formatVnd($invoice['remaining']) . ').');
             }
 
-            if ($method === 'BANK_TRANSFER') {
+            $role = strtolower($user->getRole());
+            $ownerTransfer = $method === 'BANK_TRANSFER' && Invoice::usesOwnerBankAccount($invoice);
+            if ($ownerTransfer) {
+                if ($role !== 'admin' || empty($invoice['owner_bank_id']) || $bankDestination !== '') {
+                    throw new DomainException('Admin xác nhận chuyển khoản vào tài khoản chủ trọ đã công bố trên hóa đơn.');
+                }
+                $managerId = null;
+            } elseif ($method === 'BANK_TRANSFER') {
                 $hasPreviousAccount = Invoice::hasDifferentPreviousBankAccount($invoice);
                 $destinations = $hasPreviousAccount ? ['MANAGER', 'PREVIOUS'] : ['', 'MANAGER'];
                 if (!in_array($bankDestination, $destinations, true)) {
@@ -87,9 +95,9 @@ final class Payment
                 }
                 $managerId = $bankDestination === 'PREVIOUS' ? null : $invoice['bank_manager_id'];
             } else {
-                $managerId = strtolower($user->getRole()) === 'manager' ? $user->getId() : null;
+                $managerId = $role === 'manager' ? $user->getId() : null;
             }
-            $recipientRole = $managerId !== null ? 'MANAGER' : ($method === 'CASH' ? 'OWNER' : null);
+            $recipientRole = $managerId !== null ? 'MANAGER' : ($method === 'CASH' || $ownerTransfer ? 'OWNER' : null);
             $receiptCode = 'PT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
             $insert = $db->prepare('INSERT INTO payments (
                     receipt_code, invoice_id, amount_paid, payment_method, transaction_ref, confirmed_by, paid_at, note,

@@ -183,12 +183,12 @@ final class BuildingController
         if ($building['manager_id'] !== '' && $managerId === null) {
             $errors[] = 'Mã Manager không hợp lệ.';
         }
-        if (mb_strlen($building['bank_id'] ?? '', 'UTF-8') > 50) {
-            $errors[] = 'Mã ngân hàng tối đa 50 ký tự.';
+        if ($building['bank_id'] !== '' && !preg_match('/^[0-9]{6}$/D', $building['bank_id'])) {
+            $errors[] = 'Nhập mã BIN ngân hàng gồm 6 chữ số.';
         }
         $accountNo = $building['bank_account_no'] ?? '';
-        if ($accountNo !== '' && !preg_match('/^[A-Za-z0-9]{4,30}$/D', $accountNo)) {
-            $errors[] = 'Số tài khoản thụ hưởng cần từ 4 đến 30 ký tự chữ hoặc số.';
+        if ($accountNo !== '' && !preg_match('/^[A-Za-z0-9]{4,19}$/D', $accountNo)) {
+            $errors[] = 'Nhập số tài khoản từ 4 đến 19 ký tự chữ hoặc số.';
         }
         if (mb_strlen($building['bank_account_name'] ?? '', 'UTF-8') > 100) {
             $errors[] = 'Tên chủ tài khoản tối đa 100 ký tự.';

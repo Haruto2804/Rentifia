@@ -133,17 +133,18 @@ class MailService
 
             $bankHtml = '';
             $bankText = '';
-            $hasBankAccount = Invoice::hasManagerBankAccount($invoice);
+            $hasBankAccount = Invoice::hasReceivingBankAccount($invoice);
+            $bankLabel = Invoice::receivingBankLabel($invoice);
             if ($amount !== null && $hasBankAccount) {
                 $memo = InvoiceVietQr::transferMemo($invoice);
-                $bankHtml = '<p style="margin-top:12px;"><strong>Tài khoản nhận tiền của quản lý:</strong> '
+                $bankHtml = '<p style="margin-top:12px;"><strong>' . htmlspecialchars($bankLabel) . ':</strong> '
                     . htmlspecialchars((string) $invoice['bank_id']) . ' · STK <strong>'
                     . htmlspecialchars((string) $invoice['bank_account_no']) . '</strong> · '
                     . htmlspecialchars((string) ($invoice['bank_account_name'] ?? ''))
                     . ' · Nội dung: <strong>' . htmlspecialchars($memo) . '</strong></p>';
-                $bankText = " Tài khoản nhận tiền của quản lý: {$invoice['bank_id']} · STK {$invoice['bank_account_no']} · Nội dung {$memo}.";
+                $bankText = " {$bankLabel}: {$invoice['bank_id']} · STK {$invoice['bank_account_no']} · Nội dung {$memo}.";
             } elseif ($amount !== null) {
-                $message = 'Hóa đơn đang chờ tài khoản nhận tiền của quản lý. Mở phiếu báo tiền để xem thông tin trước khi chuyển khoản.';
+                $message = 'Hóa đơn đang chờ thông tin chuyển khoản. Mở phiếu báo tiền để xem thông tin trước khi chuyển khoản.';
                 $bankHtml = '<p>' . htmlspecialchars($message) . '</p>';
                 $bankText = ' ' . $message;
             }

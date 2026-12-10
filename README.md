@@ -150,12 +150,12 @@ Luồng OTP lấy thông tin gửi thư từ cấu hình `MAIL_*`. Với SMTP th
 
 ### Gửi hóa đơn qua email và Zalo (FR24–FR27)
 
-Admin hoặc Manager có thể chọn mỗi kênh khi phát hành từng hóa đơn, phát hành cả tòa nhà hoặc mở **Chi tiết & Thu tiền** để gửi một hóa đơn đã phát hành. Rentifia dùng email và số di động trong hồ sơ người đại diện hợp đồng. Khách thuê mở phiếu báo tiền để xem số dư hiện tại và quét mã VietQR chuyển khoản. Khi nhận tiền, quản lý cập nhật **Ghi nhận phiếu thu** trên màn hình chi tiết.
+Admin hoặc Manager có thể chọn mỗi kênh khi phát hành từng hóa đơn, phát hành cả tòa nhà hoặc mở **Chi tiết & Thu tiền** để gửi một hóa đơn đã phát hành. Rentifia dùng email và số di động trong hồ sơ người đại diện hợp đồng. Khách thuê mở phiếu báo tiền để xem số dư hiện tại và quét mã VietQR chuyển khoản. Khi thấy tiền vào tài khoản chủ trọ, Admin đối chiếu sao kê và bấm **Ghi nhận phiếu thu** trên màn hình chi tiết.
 
 #### Email kèm VietQR
 
 1. Dùng PHP 8.1 trở lên và bật `gd` trong PHP của WAMP. Chạy `composer install --no-dev` tại thư mục dự án để cài thư viện tạo ảnh QR.
-2. Trong tài khoản Manager, mở **Tài khoản nhận tiền**, điền mã BIN gồm 6 chữ số, số tài khoản và tên chủ tài khoản. Hóa đơn lấy tài khoản của quản lý đang được phân công. Rentifia tạo mã tại máy chủ theo số tiền VND nguyên còn phải thu. Với mã hóa đơn dài hơn 25 ký tự, nội dung chuyển khoản dùng `INV-<ID hóa đơn>`. Nếu quản lý chưa lưu tài khoản nhận, email và phiếu báo tiền báo trạng thái đang chờ cấu hình.
+2. Trong tài khoản Admin, mở **Tài khoản chủ trọ** trên bảng điều khiển, chọn tòa rồi lưu mã BIN gồm 6 chữ số, số tài khoản và tên chủ tài khoản. Rentifia lưu tài khoản trên hóa đơn mới lúc phát hành hoặc khi Admin bổ sung lần đầu cho hóa đơn còn nợ đang chờ tài khoản. VietQR dùng khoản VND nguyên còn phải thu. Với mã hóa đơn dài hơn 25 ký tự, nội dung chuyển khoản dùng `INV-<ID hóa đơn>`.
 3. Điền cấu hình `MAIL_*` trong `.env` và đặt `APP_URL` thành URL khách thuê truy cập được. Email có ảnh QR nhúng và số tiền tại thời điểm gửi. Phiếu báo tiền luôn đọc số dư hiện tại.
 
 #### Tin Zalo theo số điện thoại
@@ -174,7 +174,9 @@ Zalo tính phí gói OA và phí tin đã xử lý thành công. Đối chiếu 
 
 Với CSDL đã có `010`, nhập [011_manager_bank_accounts.sql](database/migrations/011_manager_bank_accounts.sql), [012_manager_remittances.sql](database/migrations/012_manager_remittances.sql) và [013_sync_open_invoice_manager_accounts.sql](database/migrations/013_sync_open_invoice_manager_accounts.sql) theo thứ tự trong phpMyAdmin. Migration `011` lưu tài khoản chuyển khoản trước đây để đối chiếu chứng từ. Migration `012` để trống bên giữ tiền trên phiếu thu lịch sử. Migration `013` gắn tài khoản của quản lý đang phụ trách cho các hóa đơn còn phải thu chưa có tài khoản quản lý.
 
-1. **Manager → Tài khoản nhận tiền.** Điền tài khoản dùng cho các hóa đơn của tòa nhà được giao. Hóa đơn mới và hóa đơn đang còn nợ mà chưa có tài khoản quản lý sẽ lấy cấu hình này. Hóa đơn đã gắn tài khoản quản lý dùng phiên bản đã lưu trên hóa đơn, kể cả khi tòa nhà đổi quản lý. Email đã gửi là bản lưu lúc gửi. Liên kết phiếu báo tiền hiển thị tài khoản trên hóa đơn hiện tại.
+Nhập tiếp [014_owner_bank_for_new_invoices.sql](database/migrations/014_owner_bank_for_new_invoices.sql) để các hóa đơn phát hành từ bản này dùng tài khoản chủ trọ. Điều khoản bên dưới áp dụng cho khoản tiền Manager đã thu từ hóa đơn cũ hoặc thu tiền mặt.
+
+1. **Manager → Tài khoản nhận tiền.** Cấu hình dùng để bổ sung cho hóa đơn cũ còn phải thu đang thiếu tài khoản quản lý. Hóa đơn đã công bố tài khoản tiếp tục dùng phiên bản đã lưu để đối chiếu với thông báo và QR đã gửi.
 2. **Admin → Đối soát nộp tiền → Tài khoản chủ trọ nhận tiền nộp.** Chọn **Cấu hình tài khoản** hoặc **Sửa tài khoản** của tòa nhà, điền mã ngân hàng, số tài khoản và tên chủ tài khoản rồi bấm **Lưu tòa nhà và tầng**. Manager xem tài khoản này ở màn hình báo chuyển tiền.
 3. **Manager → Chi tiết & Thu tiền.** Đối chiếu tiền khách trả rồi lập phiếu thu. Phiếu chuyển khoản cần mã giao dịch trên sao kê. Với hóa đơn từng công bố tài khoản khác, chọn tài khoản thực nhận theo sao kê. Khoản vào tài khoản quản lý được gắn với quản lý đó. Khoản vào tài khoản từ thông báo cũ nằm ở mục **Chưa đối soát**. Tiền mặt được gắn với người lập phiếu theo vai trò.
 4. **Manager → Đối soát nộp tiền.** Chọn tòa nhà, chuyển tiền vào tài khoản chủ trọ qua ngân hàng rồi lưu số tiền, ngày chuyển và mã giao dịch. Khoản chờ xác nhận được tính vào số đang đối soát. Quản lý từng phụ trách vẫn xem được khoản mình đã thu và báo nộp phần đó.

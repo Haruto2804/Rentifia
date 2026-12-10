@@ -25,9 +25,9 @@ $remaining = Invoice::amountToCollect($invoice);
             <a href="<?= $escape(Config::url('/manager/meters/image?id=' . $invoice['utility_reading_id'] . '&type=water')) ?>">Ảnh công tơ nước</a>
         </p>
     <?php endif; ?>
-    <?php if ($remaining !== null && Invoice::hasManagerBankAccount($invoice)): ?>
+    <?php if ($remaining !== null && Invoice::hasReceivingBankAccount($invoice)): ?>
         <div class="panel" style="margin-top: 1rem; background: #f8fbf8;">
-            <h3>Tài khoản nhận tiền của quản lý</h3>
+            <h3><?= $escape(Invoice::receivingBankLabel($invoice)) ?></h3>
             <?php if ($paymentQr !== null): ?>
                 <img src="data:image/png;base64,<?= base64_encode($paymentQr) ?>" alt="Mã VietQR chuyển khoản số tiền còn phải thu" width="248" height="248" style="max-width:100%;height:auto;">
             <?php endif; ?>
@@ -41,7 +41,7 @@ $remaining = Invoice::amountToCollect($invoice);
             </div>
         </div>
     <?php elseif ($remaining !== null): ?>
-        <p>Hóa đơn đang chờ thông tin tài khoản chuyển khoản từ quản lý.</p>
+        <p>Hóa đơn đang chờ thông tin tài khoản chuyển khoản.</p>
     <?php endif; ?>
 </section>
 

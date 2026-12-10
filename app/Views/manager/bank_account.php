@@ -4,7 +4,7 @@
 <?php if ($error !== ''): ?><p class="feedback feedback-error" role="alert"><?= $escape($error) ?></p><?php endif; ?>
 
 <section class="panel">
-    <p>Tài khoản này được dùng cho hóa đơn mới và hóa đơn còn phải thu đang thiếu tài khoản quản lý tại các tòa nhà bạn được giao.</p>
+    <p>Tài khoản này dùng cho hóa đơn cũ còn phải thu đang thiếu tài khoản quản lý. Các hóa đơn mới dùng tài khoản chủ trọ của tòa nhà.</p>
     <form class="management-form" method="post">
         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
         <label for="manager-bank-id">Mã BIN ngân hàng</label>

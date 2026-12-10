@@ -16,6 +16,13 @@ final class Building
         return !empty($building['bank_id']) && !empty($building['bank_account_no']) && !empty($building['bank_account_name']);
     }
 
+    public static function hasOwnerVietQrAccount(array $building): bool
+    {
+        return self::hasOwnerBankAccount($building)
+            && preg_match('/^[0-9]{6}$/D', $building['bank_id']) === 1
+            && preg_match('/^[A-Za-z0-9]{4,19}$/D', $building['bank_account_no']) === 1;
+    }
+
     public static function visible(PDO $db, User $user, ?int $id = null, bool $lock = false): array
     {
         $role = strtolower($user->getRole());
@@ -146,6 +153,15 @@ final class Building
                         bank_id = :bank_id, bank_account_no = :bank_account_no, bank_account_name = :bank_account_name
                     WHERE id = :id');
                 $update->execute($building + ['id' => $id]);
+
+                if (self::hasOwnerVietQrAccount($building)) {
+                    $assign = $db->prepare("UPDATE invoices i JOIN rooms r ON r.id = i.room_id
+                        SET i.owner_bank_id = ?, i.owner_bank_account_no = ?, i.owner_bank_account_name = ?
+                        WHERE r.building_id = ? AND i.uses_owner_bank = 1 AND i.owner_bank_id IS NULL
+                            AND i.carried_to_invoice_id IS NULL AND i.status IN ('UNPAID', 'PARTIAL', 'OVERDUE')
+                            AND i.total_amount > COALESCE(i.paid_amount, 0)");
+                    $assign->execute([$building['bank_id'], $building['bank_account_no'], $building['bank_account_name'], $id]);
+                }
             }
 
             $knownFloors = array_column(self::floors($db, $id), 'name', 'id');

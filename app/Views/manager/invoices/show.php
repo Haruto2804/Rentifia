@@ -8,6 +8,8 @@ use App\Services\InvoiceVietQr;
 $formatMoney = [Invoice::class, 'formatVnd'];
 $status = strtoupper($invoice['status'] ?? '');
 $remaining = $invoice['remaining_amount'];
+$usesOwnerBank = Invoice::usesOwnerBankAccount($invoice);
+$canRecordTransfer = !$usesOwnerBank || ($role === 'admin' && Invoice::hasReceivingBankAccount($invoice));
 $zaloUnavailable = $zaloSetupError ?? match (true) {
     Invoice::amountToCollect($invoice) === null => 'Zalo chỉ gửi thông báo cho hóa đơn còn phải thu.',
     $zaloPhone === null => 'Thêm số di động hợp lệ vào hồ sơ người đại diện để gửi Zalo.',
@@ -46,13 +48,19 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
         <dt>Đã thu</dt><dd><?= $escape($formatMoney($invoice['paid_amount'])) ?></dd>
         <dt>Còn phải thu</dt><dd><strong><?= $escape($formatMoney($invoice['remaining_amount'])) ?></strong></dd>
         <dt>Trạng thái</dt><dd><?= $escape(Invoice::STATUSES[$status] ?? $status) ?></dd>
-        <?php if (Invoice::amountToCollect($invoice) !== null && Invoice::hasManagerBankAccount($invoice)): ?>
-            <dt>Tài khoản nhận tiền của quản lý</dt><dd><?= $escape($invoice['bank_id']) ?> · <?= $escape($invoice['bank_account_no']) ?> · <?= $escape($invoice['bank_account_name'] ?? '') ?></dd>
+        <?php if (Invoice::amountToCollect($invoice) !== null && Invoice::hasReceivingBankAccount($invoice)): ?>
+            <dt><?= $escape(Invoice::receivingBankLabel($invoice)) ?></dt><dd><?= $escape($invoice['bank_id']) ?> · <?= $escape($invoice['bank_account_no']) ?> · <?= $escape($invoice['bank_account_name'] ?? '') ?></dd>
             <dt>Nội dung chuyển khoản</dt><dd><?= $escape(InvoiceVietQr::transferMemo($invoice)) ?></dd>
         <?php elseif (Invoice::amountToCollect($invoice) !== null): ?>
             <dt>Tài khoản nhận chuyển khoản</dt>
-            <dd><?= $role === 'manager' ? 'Cấu hình tài khoản nhận tiền để phát mã VietQR.' : 'Quản lý phụ trách cần cấu hình tài khoản nhận tiền.' ?>
-                <?php if ($role === 'manager'): ?><a href="<?= $escape(Config::url('/manager/bank-account')) ?>">Mở cấu hình</a><?php endif; ?>
+            <dd>
+                <?php if ($usesOwnerBank): ?>
+                    Admin cần cấu hình tài khoản chủ trọ để phát mã VietQR.
+                    <?php if ($role === 'admin'): ?><a href="<?= $escape(Config::url('/admin/buildings/edit?id=' . (int) $invoice['building_id'] . '#tai-khoan-chu-tro')) ?>">Mở cấu hình</a><?php endif; ?>
+                <?php else: ?>
+                    Quản lý phụ trách cần cấu hình tài khoản nhận tiền của hóa đơn này.
+                    <?php if ($role === 'manager'): ?><a href="<?= $escape(Config::url('/manager/bank-account')) ?>">Mở cấu hình</a><?php endif; ?>
+                <?php endif; ?>
             </dd>
         <?php endif; ?>
     </dl>
@@ -133,10 +141,16 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
             <label>Hình thức thu
                 <select name="payment_method">
                     <option value="CASH">Tiền mặt (CASH)</option>
-                    <option value="BANK_TRANSFER">Chuyển khoản xác nhận thủ công (BANK_TRANSFER)</option>
+                    <?php if ($canRecordTransfer): ?>
+                        <option value="BANK_TRANSFER">Chuyển khoản xác nhận thủ công (BANK_TRANSFER)</option>
+                    <?php endif; ?>
                 </select>
             </label>
-            <label>Mã giao dịch trên sao kê (với chuyển khoản) <input name="transaction_ref" maxlength="100"></label>
+            <?php if ($canRecordTransfer): ?>
+                <label>Mã giao dịch trên sao kê (với chuyển khoản) <input name="transaction_ref" maxlength="100"></label>
+            <?php elseif ($role === 'manager'): ?>
+                <p>Admin xác nhận các khoản chuyển vào tài khoản chủ trọ.</p>
+            <?php endif; ?>
             <?php if (Invoice::hasDifferentPreviousBankAccount($invoice)): ?>
                 <label>Tài khoản thực nhận theo sao kê (với chuyển khoản)
                     <select name="bank_destination">
