@@ -4,30 +4,10 @@ use App\Core\Config;
 use App\Model\Invoice;
 
 $totals = $report['totals'];
-$occupancyRate = max(0, min(100, (float) $totals['occupancy_rate']));
 $remittanceUrl = Config::url('/' . $role . '/remittances' . ($buildingId === null ? '' : '?building_id=' . $buildingId));
-$workQuery = $buildingId === null ? '' : '?building_id=' . $buildingId;
-$priorityLinks = $role === 'admin'
-    ? [['/admin/sepay?status=review', 'Kiểm tra giao dịch SePay'], ['/' . $role . '/remittances' . $workQuery, 'Đối soát tiền quản lý nộp']]
-    : [['/manager/meters' . $workQuery, 'Chốt điện nước'], ['/manager/invoices' . $workQuery, 'Lập hóa đơn']];
 ?>
 <div class="dashboard-stack">
-    <section class="panel" aria-labelledby="staff-actions-title">
-        <h2 id="staff-actions-title">Việc cần làm</h2>
-        <div class="dashboard-task-list">
-            <?php foreach ($priorityLinks as [$path, $label]): ?>
-                <a class="dashboard-task-link" href="<?= $escape(Config::url($path)) ?>">
-                    <?= $escape($label) ?><span aria-hidden="true">→</span>
-                </a>
-            <?php endforeach; ?>
-        </div>
-    </section>
-
-    <section class="panel dashboard-snapshot" aria-labelledby="dashboard-overview-title">
-        <div class="dashboard-heading">
-            <h2 id="dashboard-overview-title">Tổng quan vận hành</h2>
-            <a href="<?= $escape(Config::url('/manager/reports' . $workQuery)) ?>">Báo cáo theo kỳ</a>
-        </div>
+    <section class="panel dashboard-heading" aria-label="Phạm vi bảng điều khiển">
         <form class="filter-form" method="get">
             <label>Tòa nhà
                 <select name="building_id">
@@ -39,29 +19,15 @@ $priorityLinks = $role === 'admin'
             </label>
             <button class="secondary-button" type="submit">Xem số liệu</button>
         </form>
-        <dl class="dashboard-kpis">
-            <div>
-                <dt>Phòng đang thuê</dt>
-                <dd>
-                    <strong><?= (int) $totals['occupied_count'] ?>/<?= (int) $totals['room_count'] ?></strong>
-                    <progress class="occupancy-progress" value="<?= $escape((string) $occupancyRate) ?>" max="100" aria-label="Tỷ lệ lấp đầy"></progress>
-                    <small><?= $escape((string) $occupancyRate) ?>% lấp đầy · <?= (int) $totals['available_count'] ?> phòng trống</small>
-                </dd>
-            </div>
-            <div>
-                <dt>Tiền phát sinh</dt>
-                <dd><strong><?= $escape(Invoice::formatVnd($totals['total_billed'])) ?></strong><small>Hóa đơn mọi kỳ</small></dd>
-            </div>
-            <div>
-                <dt>Đã thu từ khách</dt>
-                <dd><strong><?= $escape(Invoice::formatVnd($totals['total_collected'])) ?></strong><small>Theo phiếu thu</small></dd>
-            </div>
-            <div>
-                <dt>Công nợ còn phải thu</dt>
-                <dd><strong><?= $escape(Invoice::formatVnd($totals['outstanding_debt'])) ?></strong><small><?= (int) $totals['overdue_count'] ?> hóa đơn quá hạn</small></dd>
-            </div>
-        </dl>
+        <a href="<?= $escape(Config::url('/manager/reports' . ($buildingId === null ? '' : '?building_id=' . $buildingId))) ?>">Xem báo cáo theo kỳ</a>
     </section>
+
+    <dl class="dashboard-stats" aria-label="Tổng quan vận hành">
+        <div class="panel dashboard-highlight"><dt>Phòng đang thuê</dt><dd><strong><?= (int) $totals['occupied_count'] ?>/<?= (int) $totals['room_count'] ?></strong><small><?= $escape((string) $totals['occupancy_rate']) ?>% lấp đầy · <?= (int) $totals['available_count'] ?> phòng trống</small></dd></div>
+        <div class="panel"><dt>Tiền phát sinh theo hóa đơn</dt><dd><strong><?= $escape(Invoice::formatVnd($totals['total_billed'])) ?></strong><small>Tất cả các kỳ</small></dd></div>
+        <div class="panel"><dt>Đã thu từ khách</dt><dd><strong><?= $escape(Invoice::formatVnd($totals['total_collected'])) ?></strong><small>Theo phiếu thu đã ghi nhận</small></dd></div>
+        <div class="panel"><dt>Công nợ còn phải thu</dt><dd><strong><?= $escape(Invoice::formatVnd($totals['outstanding_debt'])) ?></strong><small><?= (int) $totals['overdue_count'] ?> hóa đơn quá hạn</small></dd></div>
+    </dl>
 
     <section class="panel">
         <div class="dashboard-heading">

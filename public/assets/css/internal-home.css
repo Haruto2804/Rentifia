@@ -1,107 +1,108 @@
-.entry-page {
-    --entry-width: 72rem;
-    --entry-gutter: clamp(1.2rem, 5vw, 3rem);
+.home-header {
+    padding-inline: max(1rem, calc((100% - 68rem) / 2));
 }
 
-.entry-header {
+.home-account {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    min-height: 4.5rem;
-    padding-inline: max(var(--entry-gutter), calc((100% - var(--entry-width)) / 2));
-    border-bottom: 1px solid var(--line);
-}
-
-.entry-header-link { color: var(--muted); }
-
-.entry-content {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(19rem, .83fr);
-    align-items: center;
-    gap: clamp(3rem, 8vw, 8rem);
-    width: min(calc(100% - 2 * var(--entry-gutter)), var(--entry-width));
-    min-height: calc(100svh - 4.5rem);
-    max-width: none;
-    padding: clamp(3rem, 8vh, 6rem) 0;
-}
-
-.entry-context {
-    display: flex;
-    align-items: center;
-    gap: .65rem;
-    margin: 0 0 1.3rem;
-    color: var(--accent);
-    font-size: .9rem;
-    font-weight: 650;
-}
-
-.entry-context::before {
-    width: 1.4rem;
-    height: 1px;
-    background: currentColor;
-    content: "";
-}
-
-.entry-intro h1 {
-    margin: 0;
-    font-size: clamp(3.3rem, 7.4vw, 6.8rem);
-    font-weight: 750;
-    line-height: 1.04;
-}
-
-.entry-description {
-    max-width: 35ch;
-    margin: 1.4rem 0 2.15rem;
-    color: var(--muted);
-    font-size: clamp(1rem, 1.8vw, 1.12rem);
-}
-
-.entry-roles { margin: 0; }
-
-.entry-roles > div {
-    display: grid;
-    grid-template-columns: 7rem 1fr;
     gap: .5rem 1rem;
-    padding: .65rem 0 .7rem;
-    border-top: 1px solid var(--line);
-    font-size: .9rem;
-}
-
-.entry-roles dd {
-    margin: 0;
-    color: var(--muted);
-}
-
-.entry-panel {
-    min-width: 0;
-    padding: clamp(1.25rem, 3.6vw, 2.45rem);
-    border: 1px solid var(--line);
-    border-radius: .75rem;
-    background: var(--surface);
-}
-
-.entry-panel h2 {
-    margin: 0;
-    font-size: clamp(1.6rem, 3vw, 2.05rem);
+    color: #38554a;
     overflow-wrap: anywhere;
 }
 
-.entry-panel-intro { margin: .5rem 0 1.55rem; color: var(--muted); }
-.entry-panel .auth-form { gap: 1.15rem; }
-.entry-continue { width: 100%; justify-content: space-between; min-height: 3rem; padding-inline: .9rem; }
-.entry-continue span { font-size: 1.15rem; }
-.entry-panel .auth-switch { padding-top: 1rem; border-top: 1px solid var(--line); font-size: .9rem; }
-
-@media (max-width: 48rem) {
-    .entry-header { min-height: 3.8rem; }
-    .entry-content { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 1.4rem 0 2.3rem; gap: 1.65rem; }
-    .entry-panel { grid-row: 1; }
-    .entry-context { margin-bottom: .7rem; }
-    .entry-intro h1 { font-size: clamp(2.2rem, 8vw, 3.3rem); }
-    .entry-intro h1 br { display: none; }
-    .entry-description { margin: .85rem 0 1.05rem; }
+.home-content {
+    max-width: 70rem;
+    padding-top: clamp(1.25rem, 4vw, 3.5rem);
 }
 
-@media (max-width: 25rem) {
-    .entry-roles > div { grid-template-columns: 5.25rem 1fr; gap: .4rem; font-size: .83rem; }
+.home-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    min-height: 22rem;
+    overflow: hidden;
+    border: 1px solid #d9e5db;
+    border-radius: .75rem;
+    background: #fff;
+}
+
+.home-intro {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding: clamp(1.5rem, 4.5vw, 3.5rem);
+}
+
+.home-intro h1 {
+    max-width: 13ch;
+    margin: 0;
+    font-size: clamp(2.25rem, 5vw, 3.75rem);
+    line-height: 1.12;
+    text-wrap: balance;
+}
+
+.home-intro p {
+    max-width: 29ch;
+    margin: .9rem 0 1.5rem;
+    color: #38554a;
+    text-wrap: pretty;
+}
+
+.home-photo {
+    position: relative;
+    background: #eaf4ec;
+}
+
+.home-photo img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 62%;
+}
+
+.home-roles {
+    margin-top: 1.75rem;
+}
+
+.home-roles h2 {
+    margin-bottom: .75rem;
+    text-wrap: balance;
+}
+
+.home-roles dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .75rem;
+    margin: 0;
+}
+
+.home-roles dl > div {
+    padding: 1rem;
+    border: 1px solid #d9e5db;
+    border-radius: .65rem;
+    background: #fff;
+}
+
+.home-roles dd {
+    margin-top: .3rem;
+    color: #38554a;
+    text-wrap: pretty;
+}
+
+@media (max-width: 44rem) {
+    .home-hero, .home-roles dl {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .home-hero {
+        min-height: 0;
+    }
+
+    .home-photo {
+        aspect-ratio: 2 / 1;
+    }
 }
