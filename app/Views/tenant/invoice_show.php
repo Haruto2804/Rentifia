@@ -7,6 +7,7 @@ use App\Services\InvoiceVietQr;
 
 $formatMoney = [Invoice::class, 'formatVnd'];
 $status = strtoupper($invoice['status'] ?? '');
+$sandboxSimulationUrl = InvoiceVietQr::sandboxSimulationUrl($invoice);
 $remaining = Invoice::amountToCollect($invoice);
 ?>
 <p><a href="<?= $escape(Config::url('/tenant/invoices')) ?>">Về danh sách hóa đơn</a></p>
@@ -36,6 +37,9 @@ $remaining = Invoice::amountToCollect($invoice);
             <p>Số tài khoản: <strong id="t-stk"><?= $escape($invoice['bank_account_no']) ?></strong> · Số tiền: <strong><?= $escape($formatMoney($remaining)) ?></strong></p>
             <p>Nội dung chuyển khoản: <strong id="t-memo"><?= $escape(InvoiceVietQr::transferMemo($invoice)) ?></strong></p>
             <div class="workspace-actions">
+                <?php if ($sandboxSimulationUrl !== null): ?>
+                    <a class="workspace-button" href="<?= $escape($sandboxSimulationUrl) ?>" target="_blank" rel="noopener noreferrer">Mô phỏng thanh toán trên SePay</a>
+                <?php endif; ?>
                 <button type="button" class="secondary-button" onclick="navigator.clipboard?.writeText(document.getElementById('t-stk').textContent).then(() => this.textContent = 'Đã copy STK!')">Copy STK</button>
                 <button type="button" class="secondary-button" onclick="navigator.clipboard?.writeText(document.getElementById('t-memo').textContent).then(() => this.textContent = 'Đã copy nội dung!')">Copy nội dung CK</button>
                 <a class="secondary-button" href="<?= $escape(Config::url('/invoice?token=' . urlencode((string) $invoice['public_token']))) ?>" target="_blank" rel="noopener">Mở phiếu báo tiền</a>

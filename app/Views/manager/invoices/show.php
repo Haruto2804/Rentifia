@@ -8,6 +8,7 @@ use App\Services\InvoiceVietQr;
 
 $formatMoney = [Invoice::class, 'formatVnd'];
 $status = strtoupper($invoice['status'] ?? '');
+$sandboxSimulationUrl = InvoiceVietQr::sandboxSimulationUrl($invoice);
 $remaining = $invoice['remaining_amount'];
 $usesOwnerBank = Invoice::usesOwnerBankAccount($invoice);
 $canRecordTransfer = !$usesOwnerBank || ($role === 'admin' && Invoice::hasReceivingBankAccount($invoice));
@@ -21,6 +22,9 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
     <a href="<?= $escape($listUrl) ?>">Về danh sách hóa đơn</a>
     <a href="<?= $escape($publicUrl) ?>" target="_blank" rel="noopener">Link công khai (chỉ đọc)</a>
     <button type="button" class="secondary-button" data-url="<?= $escape($fullPublicUrl) ?>" onclick="navigator.clipboard?.writeText(this.dataset.url).then(() => this.textContent = 'Đã copy link!')">Copy link gửi khách</button>
+    <?php if ($sandboxSimulationUrl !== null): ?>
+        <a class="workspace-button" href="<?= $escape($sandboxSimulationUrl) ?>" target="_blank" rel="noopener noreferrer">Mô phỏng thanh toán trên SePay</a>
+    <?php endif; ?>
     <form method="post" class="workspace-actions">
         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
         <button type="submit" class="secondary-button" name="action" value="notify">Gửi email thông báo</button>

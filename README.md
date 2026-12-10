@@ -177,6 +177,12 @@ Zalo tính phí gói OA và phí tin đã xử lý thành công. Đối chiếu 
 3. Nếu SePay gửi báo có cho tài khoản chính, dùng số tài khoản đó trong cấu hình tòa nhà. Nếu nhận qua **VA có hỗ trợ webhook**, dùng số VA để tạo VietQR cho tòa. Trường hợp SePay gửi số tài khoản chính trong `accountNumber` và số VA trong `subAccount`, khai báo cặp đó theo BIN. Ví dụ với số mẫu, đặt `SEPAY_VA_ACCOUNTS='{"970436":{"999911112222":"888811112222"}}'`. Với Vietcombank, tài liệu SePay liệt kê kết nối cho doanh nghiệp hoặc hộ kinh doanh. Kiểm tra VA có chọn được trong cấu hình webhook trước khi phát hành QR. [Kết nối Vietcombank](https://docs.sepay.vn/ket-noi-vietcombank-doanh-nghiep-ho-kinh-doanh.html)
 4. Thử với dữ liệu mô phỏng trước. Mở **Admin → Giao dịch SePay** và đối chiếu kết quả với **Chi tiết & Thu tiền** của hóa đơn. Khi mã, ngân hàng, tài khoản nhận, số tiền còn nợ và mã tham chiếu khớp, Rentifia thêm phiếu thu một lần và cập nhật công nợ. Dòng chưa khớp có lý do để Admin kiểm tra. Với khoản đã xử lý thủ công, dùng đúng mã tham chiếu ngân hàng để hệ thống nhận diện phiếu thu đã có.
 
+#### Mô phỏng trên WAMP
+
+Chạy bản thử với CSDL mẫu riêng, `APP_ENV=test`, tài khoản nhận SePay Test và khóa HMAC của webhook sandbox. Chuyển webhook về đường dẫn của bản thử, ví dụ `sepay webhook listen --env sandbox --forward http://localhost/Rentifia-SePay-Test/webhooks/sepay`. [Nhận webhook sandbox trên localhost](https://developer.sepay.vn/vi/agents/cli/webhook-listen)
+
+Để hiện nút **Mô phỏng thanh toán trên SePay** trên hóa đơn, khai báo `SEPAY_TEST_BANK_ACCOUNTS` theo BIN và số tài khoản thử. Ví dụ `SEPAY_TEST_BANK_ACCOUNTS='{"970416":{"0000000002":"ba_IDTaiKhoanTest"}}'`. Nút mở biểu mẫu SePay Test với tài khoản nhận, số tiền còn phải thu và nội dung chuyển khoản đã điền sẵn. Bấm **Gửi giao dịch thử** trên SePay để nhận báo có.
+
 ### Đối soát tiền quản lý nộp chủ trọ (FR27, BR19–BR21)
 
 Với CSDL đã có `010`, nhập [011_manager_bank_accounts.sql](database/migrations/011_manager_bank_accounts.sql), [012_manager_remittances.sql](database/migrations/012_manager_remittances.sql) và [013_sync_open_invoice_manager_accounts.sql](database/migrations/013_sync_open_invoice_manager_accounts.sql) theo thứ tự trong phpMyAdmin. Migration `011` lưu tài khoản chuyển khoản trước đây để đối chiếu chứng từ. Migration `012` để trống bên giữ tiền trên phiếu thu lịch sử. Migration `013` gắn tài khoản của quản lý đang phụ trách cho các hóa đơn còn phải thu chưa có tài khoản quản lý.
