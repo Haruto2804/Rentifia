@@ -2,6 +2,7 @@
 
 use App\Core\Config;
 use App\Model\Invoice;
+use App\Model\Payment;
 use App\Services\InvoiceVietQr;
 
 $formatMoney = [Invoice::class, 'formatVnd'];
@@ -77,7 +78,7 @@ $remaining = Invoice::amountToCollect($invoice);
                         <tr>
                             <td><?= $escape($p['receipt_code']) ?></td>
                             <td><?= $escape($formatMoney($p['amount_paid'])) ?></td>
-                            <td><?= $escape($p['payment_method']) ?></td>
+                            <td><?= $escape(Payment::METHODS[$p['payment_method']] ?? $p['payment_method']) ?></td>
                             <td><?= $escape((string) $p['paid_at']) ?></td>
                         </tr>
                     <?php endforeach; ?>

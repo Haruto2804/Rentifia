@@ -15,6 +15,7 @@ use App\Controllers\Manager\RoomController;
 use App\Controllers\Manager\ServiceResidenceController;
 use App\Controllers\Manager\TenantController;
 use App\Controllers\RemittanceController;
+use App\Controllers\SePayController;
 use App\Controllers\Tenant\PortalController;
 use App\Controllers\Tenant\ProfileController;
 
@@ -33,6 +34,7 @@ require_once __DIR__ . '/../app/Controllers/Manager/RoomController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/ServiceResidenceController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/TenantController.php';
 require_once __DIR__ . '/../app/Controllers/RemittanceController.php';
+require_once __DIR__ . '/../app/Controllers/SePayController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/PortalController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/ProfileController.php';
 
@@ -101,6 +103,8 @@ $routes['/app/Views/manager/invoices/show.php'] = $routes['/manager/invoices/sho
 $routes['/manager/payments/record'] = [['POST'], [OperationsController::class, 'recordPayment']];
 $routes['/manager/remittances'] = [['GET', 'HEAD', 'POST'], [RemittanceController::class, 'manager']];
 $routes['/admin/remittances'] = [['GET', 'HEAD', 'POST'], [RemittanceController::class, 'admin']];
+$routes['/admin/sepay'] = [['GET', 'HEAD'], [SePayController::class, 'index']];
+$routes['/webhooks/sepay'] = [['POST'], [SePayController::class, 'webhook']];
 $routes['/manager/feedbacks'] = [['GET', 'HEAD', 'POST'], [OperationsController::class, 'feedbacks']];
 $routes['/manager/reports'] = [['GET', 'HEAD'], [OperationsController::class, 'reports']];
 $routes['/app/Views/manager/reports/index.php'] = $routes['/manager/reports'];

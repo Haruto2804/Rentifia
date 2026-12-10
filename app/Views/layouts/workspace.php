@@ -29,6 +29,9 @@ if (in_array($role, ['admin', 'manager'], true)) {
     $navLinks[] = ['/manager/meters' . $bQuery, 'Điện nước', '/manager/meters'];
     $navLinks[] = ['/manager/invoices' . $bQuery, 'Hóa đơn', '/manager/invoices'];
     $navLinks[] = ['/' . $role . '/remittances', 'Đối soát nộp tiền'];
+    if ($role === 'admin') {
+        $navLinks[] = ['/admin/sepay', 'Giao dịch SePay'];
+    }
     $navLinks[] = ['/manager/residence' . $bQuery, 'Cư trú R2', '/manager/residence'];
     $navLinks[] = ['/manager/feedbacks' . $bQuery, 'Phản ánh', '/manager/feedbacks'];
     $navLinks[] = ['/manager/reports' . ($activeBuildingId ? '?building_id=' . $activeBuildingId : ''), 'Báo cáo', '/manager/reports'];

@@ -150,7 +150,7 @@ Luồng OTP lấy thông tin gửi thư từ cấu hình `MAIL_*`. Với SMTP th
 
 ### Gửi hóa đơn qua email và Zalo (FR24–FR27)
 
-Admin hoặc Manager có thể chọn mỗi kênh khi phát hành từng hóa đơn, phát hành cả tòa nhà hoặc mở **Chi tiết & Thu tiền** để gửi một hóa đơn đã phát hành. Rentifia dùng email và số di động trong hồ sơ người đại diện hợp đồng. Khách thuê mở phiếu báo tiền để xem số dư hiện tại và quét mã VietQR chuyển khoản. Khi thấy tiền vào tài khoản chủ trọ, Admin đối chiếu sao kê và bấm **Ghi nhận phiếu thu** trên màn hình chi tiết.
+Admin hoặc Manager có thể chọn mỗi kênh khi phát hành từng hóa đơn, phát hành cả tòa nhà hoặc mở **Chi tiết & Thu tiền** để gửi một hóa đơn đã phát hành. Rentifia dùng email và số di động trong hồ sơ người đại diện hợp đồng. Khách thuê mở phiếu báo tiền để xem số dư hiện tại và quét mã VietQR chuyển khoản. Admin theo dõi báo có tự động ở **Giao dịch SePay** hoặc ghi phiếu thu thủ công ở **Chi tiết & Thu tiền**.
 
 #### Email kèm VietQR
 
@@ -169,6 +169,13 @@ Admin hoặc Manager có thể chọn mỗi kênh khi phát hành từng hóa đ
 Chi tiết hóa đơn hiển thị mã tin khi Zalo tiếp nhận yêu cầu. Nếu Zalo trả về lỗi từ chối, quản lý có thể sửa nguyên nhân rồi gửi lại. Nếu mất phản hồi sau khi gửi yêu cầu, đối chiếu với Zalo theo mã hiển thị trên hóa đơn. Sau khi Zalo xác nhận chưa tiếp nhận tin, quản trị CSDL có thể mở lại nút gửi bằng cách xóa đúng bản ghi `invoice_zalo_notifications` theo `invoice_id`, `mode`, `tracking_id` và `message_id IS NULL`.
 
 Zalo tính phí gói OA và phí tin đã xử lý thành công. Đối chiếu đơn giá của mẫu thực tế trong tài khoản ZBS trước khi bật gửi chính thức. [Bảng giá gói OA](https://zalo.solutions/oa/pricing) · [Bảng giá tin ZBS](https://zalo.solutions/business-message/pricing)
+
+### Xác nhận chuyển khoản tự động qua SePay (FR27, BR19–BR21)
+
+1. Áp dụng [015_sepay_transactions.sql](database/migrations/015_sepay_transactions.sql) sau migration `014`. Liên kết tài khoản chủ trọ trong SePay. Kiểm tra loại tài khoản và khả năng nhận báo có theo [danh sách ngân hàng SePay](https://developer.sepay.vn/vi/sepay-webhooks/tai-khoan-ngan-hang).
+2. Tạo webhook SePay cho **tiền vào**, kiểu dữ liệu **JSON**, xác thực **HMAC-SHA256**. URL là `<APP_URL>/webhooks/sepay`, với phần đường dẫn ứng dụng đã bỏ hậu tố `/public` nếu có. Dùng địa chỉ HTTPS mà SePay truy cập được. Đặt cùng khóa HMAC vào `SEPAY_WEBHOOK_SECRET` trong `.env`. Chọn gửi cả giao dịch thiếu mã để Rentifia hiển thị chúng trong mục cần kiểm tra. [Tạo webhook](https://developer.sepay.vn/vi/sepay-webhooks/tao-webhook)
+3. Nếu SePay gửi báo có cho tài khoản chính, dùng số tài khoản đó trong cấu hình tòa nhà. Nếu nhận qua **VA có hỗ trợ webhook**, dùng số VA để tạo VietQR cho tòa. Trường hợp SePay gửi số tài khoản chính trong `accountNumber` và số VA trong `subAccount`, khai báo cặp đó theo BIN. Ví dụ với số mẫu, đặt `SEPAY_VA_ACCOUNTS='{"970436":{"999911112222":"888811112222"}}'`. Với Vietcombank, tài liệu SePay liệt kê kết nối cho doanh nghiệp hoặc hộ kinh doanh. Kiểm tra VA có chọn được trong cấu hình webhook trước khi phát hành QR. [Kết nối Vietcombank](https://docs.sepay.vn/ket-noi-vietcombank-doanh-nghiep-ho-kinh-doanh.html)
+4. Thử với dữ liệu mô phỏng trước. Mở **Admin → Giao dịch SePay** và đối chiếu kết quả với **Chi tiết & Thu tiền** của hóa đơn. Khi mã, ngân hàng, tài khoản nhận, số tiền còn nợ và mã tham chiếu khớp, Rentifia thêm phiếu thu một lần và cập nhật công nợ. Dòng chưa khớp có lý do để Admin kiểm tra. Với khoản đã xử lý thủ công, dùng đúng mã tham chiếu ngân hàng để hệ thống nhận diện phiếu thu đã có.
 
 ### Đối soát tiền quản lý nộp chủ trọ (FR27, BR19–BR21)
 

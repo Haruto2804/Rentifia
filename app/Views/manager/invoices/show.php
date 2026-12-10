@@ -3,6 +3,7 @@
 use App\Core\Config;
 use App\Core\Form;
 use App\Model\Invoice;
+use App\Model\Payment;
 use App\Services\InvoiceVietQr;
 
 $formatMoney = [Invoice::class, 'formatVnd'];
@@ -108,7 +109,7 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
                         <tr>
                             <td><?= $escape($p['receipt_code']) ?></td>
                             <td><?= $escape($formatMoney($p['amount_paid'])) ?></td>
-                            <td><?= $escape($p['payment_method']) ?></td>
+                            <td><?= $escape(Payment::METHODS[$p['payment_method']] ?? $p['payment_method']) ?></td>
                             <td><?= $escape($p['transaction_ref'] ?? '—') ?></td>
                             <td><?= $escape((string) $p['paid_at']) ?></td>
                             <td><?= $escape(match ($p['recipient_role']) {
@@ -116,7 +117,7 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
                                 'OWNER' => 'Chủ trọ',
                                 default => 'Chưa đối soát',
                             }) ?></td>
-                            <td><?= $escape($p['confirmer_name'] ?? '—') ?></td>
+                            <td><?= $escape($p['confirmer_name'] ?? ($p['payment_method'] === 'SEPAY' ? 'Tự động qua SePay' : '—')) ?></td>
                             <td><?= $escape($p['note'] ?? '—') ?></td>
                         </tr>
                     <?php endforeach; ?>
