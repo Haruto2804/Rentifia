@@ -1,4 +1,4 @@
-<datalist id="vietqr-banks">
+<?php /* Danh mục mã BIN và tên ngân hàng dùng chung cho các biểu mẫu cấu hình tài khoản nhận. */ ?><datalist id="vietqr-banks">
     <option value="970415">VietinBank (970415)</option>
     <option value="970436">Vietcombank (970436)</option>
     <option value="970418">BIDV (970418)</option>

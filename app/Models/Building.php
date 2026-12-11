@@ -1,5 +1,7 @@
 <?php
 
+// Quản lý tòa nhà, tầng và tài khoản thụ hưởng. Phạm vi xem tòa nhà bám theo phân công.
+
 namespace App\Model;
 
 use DomainException;
@@ -11,11 +13,13 @@ require_once __DIR__ . '/ManagerBankAccount.php';
 
 final class Building
 {
+    // Tài khoản nhận cần đủ ngân hàng, số tài khoản và tên chủ tài khoản.
     public static function hasOwnerBankAccount(array $building): bool
     {
         return !empty($building['bank_id']) && !empty($building['bank_account_no']) && !empty($building['bank_account_name']);
     }
 
+    // Kiểm tra mã BIN và định dạng số tài khoản để hóa đơn có thể tạo VietQR.
     public static function hasOwnerVietQrAccount(array $building): bool
     {
         return self::hasOwnerBankAccount($building)
@@ -23,6 +27,7 @@ final class Building
             && preg_match('/^[A-Za-z0-9]{4,19}$/D', $building['bank_account_no']) === 1;
     }
 
+    // Admin xem được tất cả tòa. Manager chỉ đọc tòa có manager_id trùng tài khoản hiện tại.
     public static function visible(PDO $db, User $user, ?int $id = null, bool $lock = false): array
     {
         $role = strtolower($user->getRole());
@@ -53,6 +58,7 @@ final class Building
         return $statement->fetchAll();
     }
 
+    // Đếm tầng, phòng và trạng thái theo từng tòa từ dữ liệu MySQL.
     public static function inventory(PDO $db, User $user, ?int $id = null): array
     {
         $buildings = self::visible($db, $user, $id);
@@ -76,6 +82,7 @@ final class Building
         return array_map(static fn (array $building): array => $building + ($counts[$building['id']] ?? $empty), $buildings);
     }
 
+    // Chọn tòa nhà đang thao tác từ yêu cầu hoặc phiên, trong danh sách tòa đã kiểm tra quyền.
     public static function resolveContext(PDO $db, User $user, ?int $requestedId, bool $hasParam): array
     {
         $buildings = self::visible($db, $user);
@@ -107,6 +114,7 @@ final class Building
         return ['buildings' => $buildings, 'building_id' => $firstId, 'building' => $first];
     }
 
+    // Đọc danh sách tầng để các biểu mẫu và sơ đồ dùng cùng dữ liệu.
     public static function floors(PDO $db, int $buildingId): array
     {
         $statement = $db->prepare('SELECT id, name FROM floors WHERE building_id = :building ORDER BY id');
@@ -114,12 +122,14 @@ final class Building
         return $statement->fetchAll();
     }
 
+    // Chỉ đưa tài khoản quản lý còn hoạt động vào lựa chọn phân công.
     public static function activeManagers(PDO $db): array
     {
         return $db->query("SELECT id, username FROM users
             WHERE role = 'manager' AND COALESCE(is_active, 1) = 1 ORDER BY username, id")->fetchAll();
     }
 
+    // Lưu tòa và thay đổi tầng trong cùng giao dịch, kể cả cấu hình nhận tiền.
     public static function save(PDO $db, User $admin, ?int $id, array $building, array $floors, array $newFloors, array $removed): int
     {
         $db->beginTransaction();
@@ -184,6 +194,7 @@ final class Building
         }
     }
 
+    // Kiểm tra dữ liệu phòng rồi xóa tòa cùng các tầng khi điều kiện nghiệp vụ cho phép.
     public static function delete(PDO $db, User $admin, int $id): void
     {
         $db->beginTransaction();
@@ -208,6 +219,7 @@ final class Building
         }
     }
 
+    // Việc sửa, thêm và xóa tầng bám theo đúng ID tòa nhà đang được chỉnh.
     private static function saveFloors(PDO $db, int $buildingId, array $floors, array $newFloors, array $removed): void
     {
         $hasRooms = $db->prepare('SELECT id FROM rooms WHERE floor_id = :id LIMIT 1 FOR UPDATE');

@@ -1,5 +1,7 @@
 <?php
 
+// Nhập hồ sơ, thông tin liên hệ và tệp giấy tờ của cư dân trong tòa đang thao tác.
+
 use App\Core\Config;
 use App\Core\Form;
 

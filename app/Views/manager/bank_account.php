@@ -1,4 +1,4 @@
-<?php use App\Core\Form; ?>
+<?php /* Hiển thị và gửi cấu hình tài khoản nhận tiền của quản lý theo đúng tên trường của controller. */ use App\Core\Form; ?>
 
 <?php if ($notice !== ''): ?><p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p><?php endif; ?>
 <?php if ($error !== ''): ?><p class="feedback feedback-error" role="alert"><?= $escape($error) ?></p><?php endif; ?>

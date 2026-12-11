@@ -1,5 +1,7 @@
 <?php
 
+// Tóm tắt dữ liệu cư trú, các hóa đơn phải trả và đường dẫn cá nhân của Tenant.
+
 use App\Core\Config;
 use App\Model\Invoice;
 

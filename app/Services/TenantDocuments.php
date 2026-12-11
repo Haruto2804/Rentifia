@@ -1,5 +1,7 @@
 <?php
 
+// Quản lý tệp giấy tờ cư dân. Quyền truy cập hồ sơ được xác định ở controller.
+
 namespace App\Services;
 
 use finfo;
@@ -11,6 +13,7 @@ final class TenantDocuments
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
     private const MAX_BYTES = 2 * 1024 * 1024;
 
+    // Xác thực loại ảnh, kích thước và khóa lưu để mỗi tệp có đường dẫn do máy chủ đặt.
     public static function upload(?array $file): ?string
     {
         if ($file === null || ($file['error'] ?? null) === UPLOAD_ERR_NO_FILE) {
@@ -39,6 +42,7 @@ final class TenantDocuments
         return $key;
     }
 
+    // Xuất tệp cho trình duyệt sau khi controller đã xác nhận quyền đối với hồ sơ.
     public static function send(?string $key): bool
     {
         $path = self::path($key);
@@ -54,6 +58,7 @@ final class TenantDocuments
         return true;
     }
 
+    // Dọn tệp khi bị thay thế hoặc khi lưu hồ sơ không thành công.
     public static function remove(string $key): void
     {
         $path = self::path($key);
@@ -67,6 +72,7 @@ final class TenantDocuments
         return dirname(__DIR__, 2) . '/storage/tenant_documents';
     }
 
+    // Ánh xạ khóa lưu trữ hợp lệ vào thư mục tài liệu cư dân.
     private static function path(?string $key): ?string
     {
         return $key !== null && preg_match('/^[0-9a-f]{48}\.(?:jpg|png|webp)$/D', $key)

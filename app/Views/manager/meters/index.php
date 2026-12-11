@@ -1,5 +1,7 @@
 <?php
 
+// Mỗi hàng nhập điện nước bám theo ID hợp đồng để POST xác định đúng bản chốt cần lưu.
+
 use App\Core\Config;
 use App\Core\Form;
 use App\Services\MeterImages;

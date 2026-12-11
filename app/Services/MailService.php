@@ -1,5 +1,7 @@
 <?php
 
+// Đóng gói cấu hình SMTP để các controller gửi OTP và thông báo hóa đơn qua một nơi.
+
 namespace App\Services;
 
 use App\Core\Config;
@@ -16,6 +18,7 @@ require_once __DIR__ . '/PHPMailer/SMTP.php';
 
 class MailService
 {
+    // Dựng đối tượng SMTP bằng cấu hình của ứng dụng và dùng chung cách thiết lập bảo mật.
     private static function getMailer(): PHPMailer
     {
         $mail = new PHPMailer(true);

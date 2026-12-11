@@ -1,4 +1,4 @@
-<?php use App\Core\Form; ?>
+<?php /* Hiển thị hồ sơ cá nhân và chỉ mở các trường liên hệ được phép thay đổi. */ use App\Core\Form; ?>
 
 <?php if ($profile === null): ?>
     <p class="panel">Chưa có hồ sơ cư dân khả dụng. Vui lòng liên hệ quản lý để kiểm tra liên kết với tài khoản.</p>

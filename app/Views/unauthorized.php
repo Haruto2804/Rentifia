@@ -1,5 +1,7 @@
 <?php
 
+// Trang thông báo thiếu quyền. AuthMiddleware chuyển yêu cầu đến đây khi vai trò không phù hợp.
+
 use App\Core\Config;
 use App\Middlewares\AuthMiddleware;
 

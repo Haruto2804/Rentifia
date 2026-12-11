@@ -1,5 +1,5 @@
 <p><a href="<?= $escape(\App\Core\Config::url('/admin/tenant-links')) ?>">Liên kết tài khoản cư dân</a></p>
-<?php if ($notice !== ''): ?>
+<?php /* Form cấp tài khoản hiển thị giá trị còn hợp lệ và báo lỗi ở trường cần sửa. */ if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
 <?php endif; ?>
 <?php if ($errors): ?>

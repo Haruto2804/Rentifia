@@ -1,5 +1,7 @@
 <?php
 
+// Mở phiếu báo tiền chỉ đọc bằng token. Người nhận có thể xem hóa đơn và QR từ liên kết đã gửi.
+
 namespace App\Controllers\Guest;
 
 use App\Core\Database;
@@ -14,6 +16,7 @@ require_once __DIR__ . '/../../Services/InvoiceVietQr.php';
 
 final class PublicInvoiceController
 {
+    // Tra token hợp lệ trước khi đọc các dòng tính tiền và dựng mã VietQR.
     public static function show(): void
     {
         header('Cache-Control: private, no-store');

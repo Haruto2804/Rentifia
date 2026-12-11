@@ -1,5 +1,7 @@
 <?php
 
+// Lưu các phiên bản tài khoản nhận của quản lý để các hóa đơn cũ vẫn đối chiếu được.
+
 namespace App\Model;
 
 use DomainException;
@@ -10,6 +12,7 @@ require_once __DIR__ . '/Building.php';
 
 final class ManagerBankAccount
 {
+    // Lấy thông tin tài khoản đang dùng của đúng quản lý.
     public static function current(PDO $db, int $managerId): ?array
     {
         $select = $db->prepare('SELECT id, bank_id, bank_account_no, bank_account_name, created_at
@@ -18,6 +21,7 @@ final class ManagerBankAccount
         return $select->fetch() ?: null;
     }
 
+    // Kiểm tra vai trò trước khi lưu và bổ sung tài khoản cho các hóa đơn còn thiếu thông tin.
     public static function save(PDO $db, User $manager, array $account): void
     {
         if (strtolower($manager->getRole()) !== 'manager') {
@@ -64,6 +68,7 @@ final class ManagerBankAccount
         }
     }
 
+    // Chỉ gắn tài khoản cho các hóa đơn thuộc phạm vi và chưa từng gắn tài khoản quản lý.
     public static function assignMissingDestinations(PDO $db, int $managerId, int $accountId, ?int $buildingId = null): void
     {
         $buildingFilter = $buildingId === null ? '' : ' AND b.id = :building_id';

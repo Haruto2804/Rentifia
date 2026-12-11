@@ -1,5 +1,7 @@
 <?php
 
+// Lưu ảnh công tơ ngoài giao diện công khai. Controller xác minh quyền trước khi yêu cầu gửi ảnh.
+
 namespace App\Services;
 
 use finfo;
@@ -11,6 +13,7 @@ final class MeterImages
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
     private const MAX_BYTES = 2 * 1024 * 1024;
 
+    // Kiểm tra tệp tải lên rồi sinh khóa lưu trữ thay cho tên tệp do trình duyệt gửi.
     public static function upload(?array $file): ?string
     {
         if ($file === null || ($file['error'] ?? null) === UPLOAD_ERR_NO_FILE) {
@@ -39,6 +42,7 @@ final class MeterImages
         return $key;
     }
 
+    // Tra khóa ảnh trong thư mục ứng dụng rồi trả nội dung với đúng loại tệp.
     public static function send(?string $key): bool
     {
         $path = self::path($key);
@@ -54,6 +58,7 @@ final class MeterImages
         return true;
     }
 
+    // Dọn ảnh được thay thế hoặc ảnh của lần ghi dữ liệu thất bại.
     public static function remove(?string $key): void
     {
         $path = self::path($key);
@@ -62,6 +67,7 @@ final class MeterImages
         }
     }
 
+    // Nhận diện khóa ảnh thuộc cách lưu hiện tại để xử lý đúng dữ liệu cũ.
     public static function isLocalKey(?string $value): bool
     {
         return $value !== null && (bool) preg_match('/^[0-9a-f]{48}\.(?:jpg|png|webp)$/D', $value);
@@ -72,6 +78,7 @@ final class MeterImages
         return dirname(__DIR__, 2) . '/storage/meter_images';
     }
 
+    // Chỉ chuyển khóa hợp lệ thành đường dẫn ảnh công tơ.
     private static function path(?string $key): ?string
     {
         return self::isLocalKey($key) ? self::directory() . '/' . $key : null;

@@ -1,5 +1,7 @@
 <?php
 
+// Kết nối danh mục dịch vụ, danh sách cư trú và phương tiện với các model theo tòa nhà.
+
 namespace App\Controllers\Manager;
 
 use App\Core\Config;
@@ -20,14 +22,15 @@ require_once __DIR__ . '/../../Models/Residence.php';
 
 final class ServiceResidenceController
 {
+    // Mở danh mục dịch vụ và kiểm tra biểu mẫu trước khi tạo hoặc sửa đơn giá.
     public static function services(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $ctx = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
-        $buildings = $ctx['buildings'];
-        $buildingId = $ctx['building_id'];
-        $building = $ctx['building'];
+        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildings = $buildingContext['buildings'];
+        $buildingId = $buildingContext['building_id'];
+        $building = $buildingContext['building'];
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
@@ -89,6 +92,7 @@ final class ServiceResidenceController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Tách đăng ký và xóa dịch vụ theo hợp đồng, sau khi xác nhận phạm vi thao tác.
     public static function contractServices(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -122,14 +126,15 @@ final class ServiceResidenceController
         header('Location: ' . Config::url('/manager/contracts/show?building_id=' . $buildingId . '&id=' . $contractId), true, 303);
     }
 
+    // Dùng ngày kiểm tra, tầng và tòa nhà để lấy danh sách cư trú R2.
     public static function residence(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $ctx = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
-        $buildings = $ctx['buildings'];
-        $buildingId = $ctx['building_id'];
-        $building = $ctx['building'];
+        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildings = $buildingContext['buildings'];
+        $buildingId = $buildingContext['building_id'];
+        $building = $buildingContext['building'];
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
@@ -155,6 +160,7 @@ final class ServiceResidenceController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Tạo dữ liệu xuất từ cùng phạm vi và bộ lọc với trang danh sách R2.
     public static function exportR2(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -195,6 +201,7 @@ final class ServiceResidenceController
         fclose($out);
     }
 
+    // Nhận thay đổi phương tiện qua POST và để model so người ở với hợp đồng.
     public static function vehicles(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -242,6 +249,7 @@ final class ServiceResidenceController
         header('Location: ' . $redirect, true, 303);
     }
 
+    // Chuyển hồ sơ sang lưu trữ qua model sau khi kiểm tra yêu cầu từ biểu mẫu.
     public static function archiveTenant(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);

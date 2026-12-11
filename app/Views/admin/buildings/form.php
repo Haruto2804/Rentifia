@@ -1,5 +1,7 @@
 <?php
 
+// Biểu mẫu lấy dữ liệu từ BuildingController. Tên input được giữ giống tên trường dùng khi POST.
+
 use App\Core\Config;
 use App\Core\Form;
 

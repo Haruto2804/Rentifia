@@ -1,13 +1,16 @@
 <?php
 
+// Hiển thị một hóa đơn đã kiểm tra quyền xem, số còn phải thu, VietQR và liên kết thử nếu phù hợp.
+
 use App\Core\Config;
 use App\Model\Invoice;
 use App\Model\Payment;
 use App\Services\InvoiceVietQr;
 
+// View chỉ định dạng số liệu và chuẩn bị liên kết. Model quyết định hóa đơn còn được thu hay không.
 $formatMoney = [Invoice::class, 'formatVnd'];
 $status = strtoupper($invoice['status'] ?? '');
-$sandboxSimulationUrl = InvoiceVietQr::sandboxSimulationUrl($invoice);
+$sandboxSimulationUrl = InvoiceVietQr::sandboxSimulationUrl($invoice); // Rỗng nếu hóa đơn không dùng tài khoản thử.
 $remaining = Invoice::amountToCollect($invoice);
 ?>
 <p><a href="<?= $escape(Config::url('/tenant/invoices')) ?>">Về danh sách hóa đơn</a></p>

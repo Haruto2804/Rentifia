@@ -1,5 +1,7 @@
 <?php
 
+// Điều phối luồng ghi nhận tiền quản lý nộp chủ trọ và duyệt khoản nộp theo vai trò.
+
 namespace App\Controllers;
 
 use App\Core\Config;
@@ -29,6 +31,7 @@ final class RemittanceController
         self::index('admin');
     }
 
+    // Dùng vai trò để xác định thao tác nộp hay duyệt, rồi tải số dư và lịch sử tương ứng.
     private static function index(string $role): void
     {
         $user = AuthMiddleware::requireRole($role);

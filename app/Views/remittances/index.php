@@ -1,5 +1,8 @@
 <?php
 
+// Dùng cho cả Manager báo nộp và Admin đối chiếu. Các khối thao tác dựa trên vai trò controller cung
+// cấp.
+
 use App\Core\Config;
 use App\Core\Form;
 use App\Model\Building;

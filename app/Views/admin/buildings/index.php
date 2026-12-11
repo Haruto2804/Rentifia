@@ -1,5 +1,7 @@
 <?php
 
+// Dựng danh sách tòa nhà với số tầng, phòng và phân công đã đọc từ MySQL.
+
 use App\Core\Config;
 use App\Model\Building;
 ?>

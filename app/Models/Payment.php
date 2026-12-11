@@ -1,5 +1,7 @@
 <?php
 
+// Ghi phiếu thu và cập nhật công nợ trong cùng giao dịch MySQL, qua nhân viên hoặc webhook SePay.
+
 namespace App\Model;
 
 use DomainException;
@@ -28,6 +30,7 @@ final class Payment
         string $note = '',
         string $bankDestination = ''
     ): array {
+        // Phiếu do nhân viên lập chỉ có tiền mặt hoặc chuyển khoản đối chiếu thủ công.
         $method = strtoupper(trim($method));
         if (!isset(self::METHODS[$method]) || $method === 'SEPAY') {
             throw new DomainException('Hình thức thu tiền không hợp lệ.');
@@ -37,8 +40,8 @@ final class Payment
             throw new DomainException('Số tiền thu phải lớn hơn 0.');
         }
 
-        $txRef = trim($transactionRef ?? '');
-        if (($method === 'BANK_TRANSFER' && $txRef === '') || mb_strlen($txRef, 'UTF-8') > 100) {
+        $bankReference = trim($transactionRef ?? '');
+        if (($method === 'BANK_TRANSFER' && $bankReference === '') || mb_strlen($bankReference, 'UTF-8') > 100) {
             throw new DomainException('Phiếu thu chuyển khoản cần mã giao dịch trên sao kê, tối đa 100 ký tự.');
         }
         $note = trim($note);
@@ -55,6 +58,7 @@ final class Payment
                 throw new DomainException('Không tìm thấy hóa đơn trong phạm vi quản lý.');
             }
 
+            // Khóa hóa đơn trước khi tính dư nợ để hai lượt thu không dùng chung số dư cũ.
             $invoice = self::lockInvoice($db, $invoiceId, $buildingId, $amount);
 
             $status = strtoupper($invoice['status'] ?? '');
@@ -83,11 +87,17 @@ final class Payment
             } else {
                 $managerId = $role === 'manager' ? $user->getId() : null;
             }
-            $recipientRole = $managerId !== null ? 'MANAGER' : ($method === 'CASH' || $ownerTransfer ? 'OWNER' : null);
+            // Phiếu thu lưu bên thực nhận để báo cáo phân biệt tiền chủ trọ và tiền quản lý đang giữ.
+            $recipientRole = null;
+            if ($managerId !== null) {
+                $recipientRole = 'MANAGER';
+            } elseif ($method === 'CASH' || $ownerTransfer) {
+                $recipientRole = 'OWNER';
+            }
             $receipt = self::saveReceipt($db, $invoice, [
                 'amount_paid' => $amount,
                 'payment_method' => $method,
-                'transaction_ref' => $txRef === '' ? null : $txRef,
+                'transaction_ref' => $bankReference === '' ? null : $bankReference,
                 'confirmed_by' => $user->getId(),
                 'paid_at' => null,
                 'note' => $note === '' ? null : $note,
@@ -116,12 +126,16 @@ final class Payment
     /** Gọi trong cùng giao dịch lưu báo có SePay. */
     public static function recordSePay(PDO $db, array $match, array $transfer, string $bankId, array $accounts): int
     {
+        // Controller đã xác thực webhook. Model SePay mở giao dịch trước khi gọi hàm này.
         if (!$db->inTransaction()) {
             throw new \LogicException('SePay receipts require a transaction.');
         }
         $amount = (string) $transfer['amount'];
         $invoice = self::lockInvoice($db, (int) $match['id'], (int) $match['building_id'], $amount);
-        if (!Invoice::usesOwnerBankAccount($invoice) || $invoice['owner_bank_id'] !== $bankId
+        // Dùng ngân hàng và số tài khoản đã lưu lúc phát hành hóa đơn.
+        // Ví dụ mã VietinBank 970415 sẽ lệch với báo có Sandbox dùng mã ACB 970416.
+        if (!Invoice::usesOwnerBankAccount($invoice)
+            || $invoice['owner_bank_id'] !== $bankId
             || !in_array($invoice['owner_bank_account_no'], $accounts, true)) {
             throw new DomainException('Tài khoản nhận không khớp với tài khoản chủ trọ trên hóa đơn.');
         }
@@ -129,14 +143,17 @@ final class Payment
             throw new DomainException('Báo có thiếu mã giao dịch ngân hàng.');
         }
 
+        // Đối chiếu mã giao dịch ngân hàng để dùng lại phiếu đã lập cho cùng khoản chuyển.
         $existing = $db->prepare('SELECT id, invoice_id, amount_paid, payment_method, recipient_role
             FROM payments WHERE transaction_ref = ? FOR UPDATE');
         $existing->execute([$transfer['bank_reference']]);
         $payment = $existing->fetch();
         if ($payment) {
-            if ((int) $payment['invoice_id'] === (int) $invoice['id'] && $payment['recipient_role'] === 'OWNER'
+            $isSameReceipt = (int) $payment['invoice_id'] === (int) $invoice['id']
+                && $payment['recipient_role'] === 'OWNER'
                 && in_array($payment['payment_method'], ['BANK_TRANSFER', 'SEPAY'], true)
-                && $payment['amount_paid'] === $amount . '.00') {
+                && $payment['amount_paid'] === $amount . '.00';
+            if ($isSameReceipt) {
                 return (int) $payment['id'];
             }
             throw new DomainException('Mã giao dịch ngân hàng đã dùng cho phiếu thu khác.');
@@ -144,6 +161,7 @@ final class Payment
         if (!in_array($invoice['status'], ['UNPAID', 'PARTIAL', 'OVERDUE'], true)) {
             throw new DomainException('Hóa đơn đã đóng hoặc đã chuyển nợ sang kỳ khác.');
         }
+        // Báo có tự động chỉ tất toán khi số tiền khớp đúng dư nợ hiện tại.
         if ($invoice['new_remaining'] !== '0.00') {
             throw new DomainException('Số tiền nhận khác số còn phải thu ' . Invoice::formatVnd($invoice['remaining']) . '.');
         }
@@ -161,9 +179,10 @@ final class Payment
         ])['payment_id'];
     }
 
+    // Khóa hàng hóa đơn và để MySQL tính dư nợ theo kiểu DECIMAL.
     private static function lockInvoice(PDO $db, int $invoiceId, int $buildingId, string $amount): array
     {
-        $stmt = $db->prepare('SELECT i.id, i.status, i.uses_owner_bank, i.owner_bank_id, i.owner_bank_account_no,
+        $statement = $db->prepare('SELECT i.id, i.status, i.uses_owner_bank, i.owner_bank_id, i.owner_bank_account_no,
                 i.manager_bank_account_id, i.legacy_bank_id, i.legacy_bank_account_no,
                 receiving.manager_id AS bank_manager_id, receiving.bank_id, receiving.bank_account_no,
                 GREATEST(0, COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0)) AS remaining,
@@ -174,14 +193,15 @@ final class Payment
             LEFT JOIN manager_bank_accounts receiving ON receiving.id = i.manager_bank_account_id
             WHERE i.id = ? AND r.building_id = ?
             FOR UPDATE OF i');
-        $stmt->execute([$amount, $amount, $invoiceId, $buildingId]);
-        $invoice = $stmt->fetch();
+        $statement->execute([$amount, $amount, $invoiceId, $buildingId]);
+        $invoice = $statement->fetch();
         if (!$invoice) {
             throw new DomainException('Không tìm thấy hóa đơn trong phạm vi quản lý.');
         }
         return $invoice;
     }
 
+    // Thêm phiếu thu trước rồi cập nhật tổng đã trả và trạng thái của hóa đơn đang khóa.
     private static function saveReceipt(PDO $db, array $invoice, array $receipt): array
     {
         $receiptCode = 'PT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
@@ -193,7 +213,9 @@ final class Payment
                 COALESCE(:paid_at, NOW()), :note, :collection_building_id, :recipient_role, :recipient_manager_id
             )');
         $insert->execute($receipt + ['receipt_code' => $receiptCode, 'invoice_id' => $invoice['id']]);
+        // ID phiếu thu mới sẽ gắn vào báo có SePay nếu đây là thanh toán tự động.
         $paymentId = (int) $db->lastInsertId();
+        // Thu đủ là PAID. Lần thu còn dư nợ giữ trạng thái PARTIAL.
         $newStatus = $invoice['new_remaining'] == 0 ? 'PAID' : 'PARTIAL';
         $update = $db->prepare('UPDATE invoices SET paid_amount = :paid_amount, status = :status WHERE id = :id');
         $update->execute(['paid_amount' => $invoice['new_paid'], 'status' => $newStatus, 'id' => $invoice['id']]);

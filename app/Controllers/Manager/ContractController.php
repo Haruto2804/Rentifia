@@ -1,5 +1,7 @@
 <?php
 
+// Nhận dữ liệu hợp đồng, chọn thao tác từ biểu mẫu và giao cho model xử lý ràng buộc thuê phòng.
+
 namespace App\Controllers\Manager;
 
 use App\Core\Config;
@@ -22,14 +24,15 @@ require_once __DIR__ . '/../../Models/Residence.php';
 
 final class ContractController
 {
+    // Chọn tòa nhà rồi lấy đúng các hợp đồng trong phạm vi của phiên làm việc.
     public static function index(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $ctx = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
-        $buildings = $ctx['buildings'];
-        $buildingId = $ctx['building_id'];
-        $building = $ctx['building'];
+        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildings = $buildingContext['buildings'];
+        $buildingId = $buildingContext['building_id'];
+        $building = $buildingContext['building'];
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
@@ -48,6 +51,7 @@ final class ContractController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Xác minh phòng, người đại diện và dữ liệu bàn giao trước khi gửi yêu cầu lập hợp đồng.
     public static function create(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -177,6 +181,7 @@ final class ContractController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Mở chi tiết hợp đồng và phân biệt kích hoạt, thu cọc, gia hạn, thanh lý hoặc xử lý người ở ghép.
     public static function show(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -298,6 +303,7 @@ final class ContractController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Dùng quyền theo tòa và mã CSRF khi nhận thao tác thay đổi trạng thái vận hành của phòng.
     public static function roomStatus(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -325,6 +331,7 @@ final class ContractController
         }
     }
 
+    // Dùng danh sách hồ sơ trong phạm vi tòa để làm lựa chọn người đại diện hoặc người ở ghép.
     private static function selectableTenants(PDO $db, \App\Model\User $user, int $buildingId): array
     {
         if (strtolower($user->getRole()) === 'admin') {
@@ -333,6 +340,7 @@ final class ContractController
         return Tenant::inBuilding($db, $user, $buildingId);
     }
 
+    // Trả lỗi biểu mẫu theo trường trước khi model kiểm tra lại quy tắc nghiệp vụ với MySQL.
     private static function validateCreate(array $values, ?int $roomId, ?int $repId): array
     {
         $errors = [];
@@ -363,6 +371,7 @@ final class ContractController
         return $errors;
     }
 
+    // Đối chiếu chuỗi ngày sau khi phân tích để loại các ngày bị tự điều chỉnh sang tháng khác.
     private static function isValidDate(string $value): bool
     {
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) {
@@ -372,6 +381,7 @@ final class ContractController
         return checkdate($m, $d, $y);
     }
 
+    // Kiểm tra định dạng tiền trước khi dữ liệu đi vào cột DECIMAL.
     private static function isDecimal(string $value): bool
     {
         return (bool) preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,2})?$/D', $value);

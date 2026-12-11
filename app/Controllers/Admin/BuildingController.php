@@ -1,5 +1,7 @@
 <?php
 
+// Admin cấu hình tòa nhà, tầng, người quản lý và tài khoản chủ trọ nhận tiền cho từng tòa.
+
 namespace App\Controllers\Admin;
 
 use App\Core\Config;
@@ -18,6 +20,7 @@ require_once __DIR__ . '/../../Models/Service.php';
 
 final class BuildingController
 {
+    // Lấy dữ liệu phòng thực tế theo tòa rồi đưa danh sách vào giao diện quản trị.
     public static function index(): void
     {
         $admin = AuthMiddleware::requireRole('admin');
@@ -30,6 +33,7 @@ final class BuildingController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // GET mở biểu mẫu. POST kiểm tra mã chống giả mạo và lưu cả thông tin tòa nhà lẫn thay đổi tầng.
     public static function edit(): void
     {
         $admin = AuthMiddleware::requireRole('admin');
@@ -131,6 +135,7 @@ final class BuildingController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Hiện trang xác nhận trước khi gọi model kiểm tra tòa nhà còn phụ thuộc dữ liệu hay không.
     public static function delete(): void
     {
         $admin = AuthMiddleware::requireRole('admin');
@@ -171,6 +176,7 @@ final class BuildingController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Gom lỗi theo tên trường để người dùng sửa dữ liệu mà vẫn giữ các giá trị vừa nhập.
     private static function validate(array $building, ?int $managerId, array $floors, array $newFloors, array $removed): array
     {
         $errors = [];

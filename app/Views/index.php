@@ -1,5 +1,7 @@
 <?php
 
+// Điểm vào trang chủ. Môi trường local hoặc test dùng trang nội bộ trước khi tới giao diện công khai.
+
 use App\Core\Config;
 use App\Middlewares\AuthMiddleware;
 

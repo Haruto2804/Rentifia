@@ -1,4 +1,6 @@
 <?php
+
+// Hiển thị kết quả đăng ký và đường dẫn để Tenant đăng nhập bằng tài khoản vừa tạo.
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }

@@ -1,5 +1,7 @@
 <?php
 
+// Quản lý xem phản ánh theo tòa và gửi câu trả lời hoặc trạng thái qua biểu mẫu.
+
 use App\Core\Config;
 use App\Core\Form;
 use App\Model\Feedback;

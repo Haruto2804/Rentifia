@@ -1,5 +1,7 @@
 <?php
 
+// Quản lý đơn giá dịch vụ và đăng ký theo hợp đồng. Invoice lấy dữ liệu này để tính tiền.
+
 namespace App\Model;
 
 use DomainException;
@@ -18,6 +20,7 @@ final class Service
         'METER' => 'Theo chỉ số công tơ (Điện/Nước)',
     ];
 
+    // Lấy dịch vụ trong phạm vi tòa và có thể giới hạn ở các dịch vụ đang hoạt động.
     public static function inBuilding(PDO $db, User $user, int $buildingId, bool $activeOnly = false): array
     {
         if (!Building::visible($db, $user, $buildingId)) {
@@ -27,11 +30,12 @@ final class Service
             FROM services
             WHERE building_id = :building' . ($activeOnly ? ' AND COALESCE(is_active, 1) = 1' : '') . '
             ORDER BY id';
-        $stmt = $db->prepare($sql);
-        $stmt->execute(['building' => $buildingId]);
-        return $stmt->fetchAll();
+        $statement = $db->prepare($sql);
+        $statement->execute(['building' => $buildingId]);
+        return $statement->fetchAll();
     }
 
+    // Kiểm tra loại cách tính và quyền tòa nhà trước khi ghi đơn giá.
     public static function save(PDO $db, User $user, int $buildingId, ?int $serviceId, array $data): int
     {
         $calcType = strtoupper($data['calc_type'] ?? '');
@@ -46,9 +50,9 @@ final class Service
             }
 
             if ($serviceId === null) {
-                $stmt = $db->prepare('INSERT INTO services (building_id, name, calc_type, current_price, unit, is_active)
+                $statement = $db->prepare('INSERT INTO services (building_id, name, calc_type, current_price, unit, is_active)
                     VALUES (:building, :name, :calc_type, :current_price, :unit, :is_active)');
-                $stmt->execute([
+                $statement->execute([
                     'building' => $buildingId,
                     'name' => $data['name'],
                     'calc_type' => $calcType,
@@ -63,11 +67,11 @@ final class Service
                 if (!$check->fetchColumn()) {
                     throw new DomainException('Không tìm thấy dịch vụ trong tòa nhà.');
                 }
-                $stmt = $db->prepare('UPDATE services
+                $statement = $db->prepare('UPDATE services
                     SET name = :name, calc_type = :calc_type, current_price = :current_price,
                         unit = :unit, is_active = :is_active
                     WHERE id = :id AND building_id = :building');
-                $stmt->execute([
+                $statement->execute([
                     'name' => $data['name'],
                     'calc_type' => $calcType,
                     'current_price' => $data['current_price'],
@@ -88,18 +92,20 @@ final class Service
         }
     }
 
+    // Trả dịch vụ đã đăng ký kèm số lượng, loại tính và giá để tính hóa đơn.
     public static function forContract(PDO $db, int $contractId): array
     {
-        $stmt = $db->prepare('SELECT cs.id, cs.contract_id, cs.service_id, cs.quantity,
+        $statement = $db->prepare('SELECT cs.id, cs.contract_id, cs.service_id, cs.quantity,
                 s.name, s.calc_type, s.current_price, s.unit
             FROM contract_services cs
             JOIN services s ON s.id = cs.service_id
             WHERE cs.contract_id = :contract_id
             ORDER BY s.id');
-        $stmt->execute(['contract_id' => $contractId]);
-        return $stmt->fetchAll();
+        $statement->execute(['contract_id' => $contractId]);
+        return $statement->fetchAll();
     }
 
+    // Chỉ gắn dịch vụ của cùng tòa vào hợp đồng đã kiểm tra phạm vi.
     public static function registerForContract(PDO $db, User $user, int $buildingId, int $contractId, int $serviceId, int $quantity): void
     {
         if ($quantity < 1 || $quantity > 100) {
@@ -147,6 +153,7 @@ final class Service
         }
     }
 
+    // Bỏ dịch vụ khỏi hợp đồng theo đúng tòa nhà được phép thao tác.
     public static function removeFromContract(PDO $db, User $user, int $buildingId, int $contractId, int $serviceId): void
     {
         $db->beginTransaction();
@@ -158,8 +165,8 @@ final class Service
             if ($contract === null) {
                 throw new DomainException('Không tìm thấy hợp đồng.');
             }
-            $stmt = $db->prepare('DELETE FROM contract_services WHERE contract_id = :contract_id AND service_id = :service_id');
-            $stmt->execute(['contract_id' => $contractId, 'service_id' => $serviceId]);
+            $statement = $db->prepare('DELETE FROM contract_services WHERE contract_id = :contract_id AND service_id = :service_id');
+            $statement->execute(['contract_id' => $contractId, 'service_id' => $serviceId]);
             $db->commit();
         } catch (Throwable $failure) {
             if ($db->inTransaction()) {

@@ -1,5 +1,7 @@
 <?php
 
+// Hiển thị bảng giá dịch vụ của tòa và biểu mẫu nhập loại tính, đơn giá và đơn vị.
+
 use App\Core\Config;
 use App\Core\Form;
 use App\Model\Service;

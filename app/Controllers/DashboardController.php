@@ -1,5 +1,7 @@
 <?php
 
+// Chuẩn bị số liệu và đường dẫn theo vai trò cho bảng điều hành Rentifia.
+
 namespace App\Controllers;
 
 use App\Core\Database;
@@ -22,16 +24,19 @@ require_once __DIR__ . '/../Models/Tenant.php';
 
 final class DashboardController
 {
+    // Gọi bảng điều hành nhân sự với quyền xem dữ liệu của chủ trọ.
     public static function admin(): void
     {
         self::staff('admin', 'Bảng điều khiển chủ trọ');
     }
 
+    // Dùng cùng giao diện với số liệu giới hạn theo tòa nhà được phân công.
     public static function manager(): void
     {
         self::staff(['manager', 'admin'], 'Bảng điều khiển quản lý');
     }
 
+    // Dùng đúng bộ lọc tòa nhà của phiên hiện tại khi tổng hợp phòng, hóa đơn và công nợ.
     private static function staff(string|array $roles, string $title): void
     {
         $user = AuthMiddleware::requireRole($roles);
@@ -58,6 +63,7 @@ final class DashboardController
         require __DIR__ . '/../Views/layouts/workspace.php';
     }
 
+    // Chỉ đưa vào bảng điều hành các dữ liệu liên kết với tài khoản khách thuê đang đăng nhập.
     public static function tenant(): void
     {
         $user = AuthMiddleware::requireRole('tenant');

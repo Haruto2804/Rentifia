@@ -1,4 +1,4 @@
-<?php use App\Core\Form; ?>
+<?php /* Form sửa hoặc tạo phòng. Nút lưu và thêm tiếp gửi cùng dữ liệu với thao tác riêng. */ use App\Core\Form; ?>
 
 <p><a href="<?= $escape($boardUrl) ?>">Về sơ đồ phòng</a></p>
 <p><?= $escape($building['name'] ?? 'Tòa nhà') ?></p>

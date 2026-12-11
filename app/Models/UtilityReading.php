@@ -1,5 +1,7 @@
 <?php
 
+// Quản lý bản chốt điện nước theo kỳ, lịch sử sửa và các dòng hóa đơn bị ảnh hưởng.
+
 namespace App\Model;
 
 use DomainException;
@@ -12,25 +14,26 @@ require_once __DIR__ . '/Contract.php';
 
 final class UtilityReading
 {
+    // Lấy số cũ từ bản chốt gần nhất hoặc chỉ số bàn giao của hợp đồng.
     public static function previousIndices(PDO $db, int $contractId, int $year, int $month): array
     {
-        $stmt = $db->prepare('SELECT electric_new, water_new
+        $statement = $db->prepare('SELECT electric_new, water_new
             FROM utility_readings
             WHERE contract_id = :contract_id
               AND (billing_year < :year_a OR (billing_year = :year_b AND billing_month < :month))
             ORDER BY billing_year DESC, billing_month DESC, id DESC
             LIMIT 1');
-        $stmt->execute([
+        $statement->execute([
             'contract_id' => $contractId,
             'year_a' => $year,
             'year_b' => $year,
             'month' => $month,
         ]);
-        $prev = $stmt->fetch();
-        if ($prev) {
+        $previousIndices = $statement->fetch();
+        if ($previousIndices) {
             return [
-                'electric_old' => (int) $prev['electric_new'],
-                'water_old' => (int) $prev['water_new'],
+                'electric_old' => (int) $previousIndices['electric_new'],
+                'water_old' => (int) $previousIndices['water_new'],
             ];
         }
 
@@ -43,6 +46,7 @@ final class UtilityReading
         ];
     }
 
+    // Lọc bản chốt theo tòa nhà, kỳ và quyền trước khi đọc chi tiết.
     public static function inBuilding(PDO $db, User $user, int $buildingId, ?int $year = null, ?int $month = null, ?int $id = null, bool $lock = false): array
     {
         if (!Building::visible($db, $user, $buildingId)) {
@@ -79,20 +83,21 @@ final class UtilityReading
             ORDER BY ur.billing_year DESC, ur.billing_month DESC, r.room_code, ur.id DESC'
             . ($lock ? ' FOR UPDATE OF ur' : '');
 
-        $stmt = $db->prepare($sql);
-        $stmt->execute($params);
-        return $stmt->fetchAll();
+        $statement = $db->prepare($sql);
+        $statement->execute($params);
+        return $statement->fetchAll();
     }
 
+    // Dùng quyền người quản lý hoặc quan hệ thuê để xác định ai được xem bản chốt.
     public static function findVisibleForViewer(PDO $db, User $user, int $readingId): ?array
     {
-        $stmt = $db->prepare('SELECT ur.*, r.building_id, c.representative_id
+        $statement = $db->prepare('SELECT ur.*, r.building_id, c.representative_id
             FROM utility_readings ur
             JOIN rooms r ON r.id = ur.room_id
             JOIN contracts c ON c.id = ur.contract_id
             WHERE ur.id = :id LIMIT 1');
-        $stmt->execute(['id' => $readingId]);
-        $row = $stmt->fetch();
+        $statement->execute(['id' => $readingId]);
+        $row = $statement->fetch();
         if (!$row) {
             return null;
         }
@@ -119,6 +124,7 @@ final class UtilityReading
         return null;
     }
 
+    // Kiểm tra chỉ số tăng, hợp đồng và kỳ rồi lưu bản chốt cùng khóa ảnh.
     public static function record(
         PDO $db,
         User $user,
@@ -144,15 +150,17 @@ final class UtilityReading
                 throw new DomainException('Chỉ chốt điện nước cho hợp đồng đang hiệu lực.');
             }
 
-            $prev = self::previousIndices($db, $contractId, $year, $month);
-            if ($electricNew < $prev['electric_old']) {
-                throw new DomainException('Chỉ số điện mới (' . $electricNew . ') không được nhỏ hơn chỉ số cũ (' . $prev['electric_old'] . ').');
+            // Chỉ số cũ do hệ thống tra từ dữ liệu đã chốt, thay vì tin số cũ từ biểu mẫu.
+            $previousIndices = self::previousIndices($db, $contractId, $year, $month);
+            if ($electricNew < $previousIndices['electric_old']) {
+                throw new DomainException('Chỉ số điện mới (' . $electricNew . ') không được nhỏ hơn chỉ số cũ (' . $previousIndices['electric_old'] . ').');
             }
-            if ($waterNew < $prev['water_old']) {
-                throw new DomainException('Chỉ số nước mới (' . $waterNew . ') không được nhỏ hơn chỉ số cũ (' . $prev['water_old'] . ').');
+            if ($waterNew < $previousIndices['water_old']) {
+                throw new DomainException('Chỉ số nước mới (' . $waterNew . ') không được nhỏ hơn chỉ số cũ (' . $previousIndices['water_old'] . ').');
             }
 
-            $stmt = $db->prepare('INSERT INTO utility_readings (
+            // Lưu cả chỉ số cũ, số mới, khóa ảnh và người ghi để truy vết khi lập hóa đơn.
+            $statement = $db->prepare('INSERT INTO utility_readings (
                     room_id, contract_id, billing_month, billing_year,
                     electric_old, electric_new, electric_image_url,
                     water_old, water_new, water_image_url,
@@ -163,15 +171,15 @@ final class UtilityReading
                     :water_old, :water_new, :water_img,
                     :recorded_by, NOW()
                 )');
-            $stmt->execute([
+            $statement->execute([
                 'room_id' => (int) $contract['room_id'],
                 'contract_id' => $contractId,
                 'month' => $month,
                 'year' => $year,
-                'electric_old' => $prev['electric_old'],
+                'electric_old' => $previousIndices['electric_old'],
                 'electric_new' => $electricNew,
                 'electric_img' => $images['electric'] ?? null,
-                'water_old' => $prev['water_old'],
+                'water_old' => $previousIndices['water_old'],
                 'water_new' => $waterNew,
                 'water_img' => $images['water'] ?? null,
                 'recorded_by' => $user->getId(),
@@ -195,6 +203,7 @@ final class UtilityReading
         }
     }
 
+    // Khóa bản chốt và hóa đơn liên quan để quyết định điều kiện hiệu chỉnh.
     public static function adjust(
         PDO $db,
         User $user,
@@ -227,17 +236,18 @@ final class UtilityReading
                 throw new DomainException('Chỉ số nước mới không được nhỏ hơn chỉ số cũ (' . (int) $reading['water_old'] . ').');
             }
 
-            $nextStmt = $db->prepare('SELECT id FROM utility_readings
+            // Bản chốt kỳ sau có thể đã dùng chỉ số kỳ này làm số cũ.
+            $findLaterReading = $db->prepare('SELECT id FROM utility_readings
                 WHERE contract_id = :cid
                   AND (billing_year > :y1 OR (billing_year = :y2 AND billing_month > :m))
                 LIMIT 1 FOR UPDATE');
-            $nextStmt->execute([
+            $findLaterReading->execute([
                 'cid' => $reading['contract_id'],
                 'y1' => $reading['billing_year'],
                 'y2' => $reading['billing_year'],
                 'm' => $reading['billing_month'],
             ]);
-            if ($nextStmt->fetchColumn() !== false) {
+            if ($findLaterReading->fetchColumn() !== false) {
                 throw new DomainException('Đã có bản chốt ở kỳ sau, không thể hiệu chỉnh số đo kỳ trước.');
             }
 
@@ -277,6 +287,7 @@ final class UtilityReading
                 'id' => $readingId,
             ]);
 
+            // Hóa đơn chưa thu được tính lại tiền điện nước với chỉ số vừa hiệu chỉnh.
             if ($invoice) {
                 self::syncUnpaidInvoiceUtility($db, $invoice, (int) $reading['electric_old'], $electricNew, (int) $reading['water_old'], $waterNew);
             }
@@ -297,11 +308,12 @@ final class UtilityReading
         }
     }
 
-    private static function syncUnpaidInvoiceUtility(PDO $db, array $invoice, int $eOld, int $eNew, int $wOld, int $wNew): void
+    // Cập nhật các dòng tiền điện nước và tổng hóa đơn chưa thu khi chỉ số được sửa.
+    private static function syncUnpaidInvoiceUtility(PDO $db, array $invoice, int $oldElectricIndex, int $newElectricIndex, int $oldWaterIndex, int $newWaterIndex): void
     {
         $invoiceId = (int) $invoice['id'];
-        $eQty = $eNew - $eOld;
-        $wQty = $wNew - $wOld;
+        $eQty = $newElectricIndex - $oldElectricIndex;
+        $wQty = $newWaterIndex - $oldWaterIndex;
 
         $details = $db->prepare('SELECT id, item_name, unit_price_snapshot FROM invoice_details WHERE invoice_id = :id FOR UPDATE');
         $details->execute(['id' => $invoiceId]);
@@ -311,11 +323,11 @@ final class UtilityReading
             $name = mb_strtolower((string) $row['item_name'], 'UTF-8');
             if (str_contains($name, 'điện')) {
                 $sub = round($eQty * (float) $row['unit_price_snapshot'], 2);
-                $updDetail->execute(['old' => $eOld, 'new' => $eNew, 'qty' => $eQty, 'sub' => number_format($sub, 2, '.', ''), 'id' => $row['id']]);
+                $updDetail->execute(['old' => $oldElectricIndex, 'new' => $newElectricIndex, 'qty' => $eQty, 'sub' => number_format($sub, 2, '.', ''), 'id' => $row['id']]);
                 $utilityAmount += $sub;
             } elseif (str_contains($name, 'nước')) {
                 $sub = round($wQty * (float) $row['unit_price_snapshot'], 2);
-                $updDetail->execute(['old' => $wOld, 'new' => $wNew, 'qty' => $wQty, 'sub' => number_format($sub, 2, '.', ''), 'id' => $row['id']]);
+                $updDetail->execute(['old' => $oldWaterIndex, 'new' => $newWaterIndex, 'qty' => $wQty, 'sub' => number_format($sub, 2, '.', ''), 'id' => $row['id']]);
                 $utilityAmount += $sub;
             }
         }

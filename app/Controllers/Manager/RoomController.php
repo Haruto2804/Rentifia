@@ -1,5 +1,7 @@
 <?php
 
+// Dựng sơ đồ phòng theo tầng và xử lý tạo, sửa hoặc xóa phòng theo quyền tương ứng.
+
 namespace App\Controllers\Manager;
 
 use App\Core\Config;
@@ -17,14 +19,15 @@ require_once __DIR__ . '/../../Models/Room.php';
 
 final class RoomController
 {
+    // Kết hợp tòa nhà đang chọn với bộ lọc tầng và trạng thái để dựng sơ đồ.
     public static function index(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $ctx = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
-        $buildings = $ctx['buildings'];
-        $buildingId = $ctx['building_id'];
-        $building = $ctx['building'];
+        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildings = $buildingContext['buildings'];
+        $buildingId = $buildingContext['building_id'];
+        $building = $buildingContext['building'];
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
@@ -73,6 +76,7 @@ final class RoomController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Giữ giá trị biểu mẫu khi có lỗi và gửi dữ liệu đã kiểm tra sang model Room.
     public static function edit(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -163,6 +167,7 @@ final class RoomController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Xác nhận phòng và quyền Admin trước khi gọi quy tắc xóa phòng trong model.
     public static function delete(): void
     {
         $admin = AuthMiddleware::requireRole('admin');
@@ -205,6 +210,7 @@ final class RoomController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Báo lỗi tầng, mã phòng, sức chứa và đơn giá ngay ở các trường nhập liệu.
     private static function validate(array $values, array $floors, ?int $floorId, ?int $capacity): array
     {
         $errors = [];
@@ -223,6 +229,7 @@ final class RoomController
         return $errors;
     }
 
+    // Tăng phần số cuối khi nút lưu và thêm tiếp cần gợi ý mã phòng kế tiếp.
     private static function suggestNextRoomCode(string $code): string
     {
         if (preg_match('/^(.*?)(\d+)$/', $code, $m)) {

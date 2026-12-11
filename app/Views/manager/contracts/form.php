@@ -1,5 +1,7 @@
 <?php
 
+// Nhận lựa chọn phòng và hồ sơ cư dân từ controller rồi nhập thông tin hợp đồng và bàn giao.
+
 use App\Core\Config;
 use App\Core\Form;
 

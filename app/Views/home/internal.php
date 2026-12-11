@@ -1,5 +1,7 @@
 <?php
 
+// Cổng vào WAMP và đường dẫn tới tác vụ dành cho tài khoản đang đăng nhập.
+
 use App\Core\Config;
 
 $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

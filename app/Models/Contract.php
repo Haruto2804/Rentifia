@@ -1,5 +1,7 @@
 <?php
 
+// Lưu hợp đồng và thành viên, giữ trạng thái phòng khớp với hợp đồng trong cùng giao dịch.
+
 namespace App\Model;
 
 use DomainException;
@@ -20,6 +22,7 @@ final class Contract
         'CANCELLED' => 'Đã hủy',
     ];
 
+    // Kiểm tra quyền tòa nhà trước khi ghép thông tin hợp đồng với phòng và người đại diện.
     public static function inBuilding(PDO $db, User $user, int $buildingId, string $status = '', ?int $id = null, bool $lock = false): array
     {
         if (!Building::visible($db, $user, $buildingId)) {
@@ -46,14 +49,15 @@ final class Contract
             WHERE ' . implode(' AND ', $conditions) . '
             ORDER BY c.id DESC' . ($lock ? ' FOR UPDATE OF c' : '');
 
-        $stmt = $db->prepare($sql);
-        $stmt->execute($params);
-        return $stmt->fetchAll();
+        $statement = $db->prepare($sql);
+        $statement->execute($params);
+        return $statement->fetchAll();
     }
 
+    // Khách thuê xem các hợp đồng mình đại diện hoặc còn tham gia với vai trò thành viên.
     public static function forAccount(PDO $db, int $userId): array
     {
-        $stmt = $db->prepare("SELECT DISTINCT c.*, r.room_code, b.name AS building_name, f.name AS floor_name,
+        $statement = $db->prepare("SELECT DISTINCT c.*, r.room_code, b.name AS building_name, f.name AS floor_name,
                 rep.full_name AS representative_name
             FROM tenants self_t
             JOIN contracts c ON c.representative_id = self_t.id
@@ -67,13 +71,14 @@ final class Contract
             JOIN tenants rep ON rep.id = c.representative_id
             WHERE self_t.user_id = :user_id
             ORDER BY c.id DESC");
-        $stmt->execute(['user_id' => $userId]);
-        return $stmt->fetchAll();
+        $statement->execute(['user_id' => $userId]);
+        return $statement->fetchAll();
     }
 
+    // Tra lịch sử người ở ghép từ contract_members để biết ngày vào và ngày rời.
     public static function members(PDO $db, int $contractId): array
     {
-        $stmt = $db->prepare('SELECT cm.id, cm.contract_id, cm.tenant_id, cm.is_active, cm.joined_at, cm.left_at,
+        $statement = $db->prepare('SELECT cm.id, cm.contract_id, cm.tenant_id, cm.is_active, cm.joined_at, cm.left_at,
                 t.full_name, t.cccd, t.phone, t.email,
                 (t.id = c.representative_id) AS is_representative
             FROM contract_members cm
@@ -81,30 +86,33 @@ final class Contract
             JOIN tenants t ON t.id = cm.tenant_id
             WHERE cm.contract_id = :contract_id
             ORDER BY is_representative DESC, cm.is_active DESC, t.full_name, t.id');
-        $stmt->execute(['contract_id' => $contractId]);
-        return $stmt->fetchAll();
+        $statement->execute(['contract_id' => $contractId]);
+        return $statement->fetchAll();
     }
 
+    // Đọc phiếu cọc riêng với phiếu thu hóa đơn.
     public static function deposits(PDO $db, int $contractId): array
     {
-        $stmt = $db->prepare('SELECT d.*, u.username AS confirmer_name
+        $statement = $db->prepare('SELECT d.*, u.username AS confirmer_name
             FROM contract_deposits d
             LEFT JOIN users u ON u.id = d.confirmed_by
             WHERE d.contract_id = :contract_id
             ORDER BY d.paid_at DESC, d.id DESC');
-        $stmt->execute(['contract_id' => $contractId]);
-        return $stmt->fetchAll();
+        $statement->execute(['contract_id' => $contractId]);
+        return $statement->fetchAll();
     }
 
+    // Lấy ID người ở hiện tại để kiểm tra sức chứa và tính dịch vụ theo đầu người.
     public static function activeOccupantIds(PDO $db, int $contractId): array
     {
-        $stmt = $db->prepare("SELECT c.representative_id AS tenant_id FROM contracts c WHERE c.id = ?
+        $statement = $db->prepare("SELECT c.representative_id AS tenant_id FROM contracts c WHERE c.id = ?
             UNION
             SELECT cm.tenant_id FROM contract_members cm WHERE cm.contract_id = ? AND COALESCE(cm.is_active, 1) = 1");
-        $stmt->execute([$contractId, $contractId]);
-        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        $statement->execute([$contractId, $contractId]);
+        return array_map('intval', $statement->fetchAll(PDO::FETCH_COLUMN));
     }
 
+    // Khóa phòng, kiểm tra chồng lấn, ghi hợp đồng và cập nhật trạng thái phòng.
     public static function create(PDO $db, User $user, int $buildingId, array $data, ?array $depositReceipt = null): int
     {
         $db->beginTransaction();
@@ -179,6 +187,7 @@ final class Contract
         }
     }
 
+    // Chỉ ghi cọc sau khi đã khóa hợp đồng trong phạm vi tòa nhà được phép.
     public static function recordDeposit(PDO $db, User $user, int $buildingId, int $contractId, array $receipt): void
     {
         $db->beginTransaction();
@@ -200,6 +209,7 @@ final class Contract
         }
     }
 
+    // Chuyển hợp đồng sang hiệu lực và đồng bộ phòng khi các điều kiện đã thỏa.
     public static function activate(PDO $db, User $user, int $buildingId, int $contractId): void
     {
         $db->beginTransaction();
@@ -218,8 +228,8 @@ final class Contract
             Room::inBuilding($db, $buildingId, null, '', $roomId, true);
             self::assertNoOverlap($db, $roomId, $contract['start_date'], $contract['end_date'], $contractId);
 
-            $stmt = $db->prepare("UPDATE contracts SET status = 'ACTIVE' WHERE id = :id");
-            $stmt->execute(['id' => $contractId]);
+            $statement = $db->prepare("UPDATE contracts SET status = 'ACTIVE' WHERE id = :id");
+            $statement->execute(['id' => $contractId]);
             self::syncRoomStatus($db, $roomId);
             $db->commit();
         } catch (Throwable $failure) {
@@ -230,6 +240,7 @@ final class Contract
         }
     }
 
+    // Khóa hợp đồng để hai yêu cầu thêm người không dùng cùng số chỗ trống.
     public static function addMember(PDO $db, User $user, int $buildingId, int $contractId, int $tenantId): void
     {
         $db->beginTransaction();
@@ -255,10 +266,10 @@ final class Contract
                 throw new DomainException('Phòng đã đủ sức chứa tối đa (' . (int) $room['max_occupants'] . ' người).');
             }
 
-            $stmt = $db->prepare('INSERT INTO contract_members (contract_id, tenant_id, joined_at, is_active)
+            $statement = $db->prepare('INSERT INTO contract_members (contract_id, tenant_id, joined_at, is_active)
                 VALUES (:contract_id, :tenant_id, CURRENT_DATE, 1)
                 ON DUPLICATE KEY UPDATE is_active = 1, joined_at = COALESCE(joined_at, CURRENT_DATE), left_at = NULL');
-            $stmt->execute(['contract_id' => $contractId, 'tenant_id' => $tenantId]);
+            $statement->execute(['contract_id' => $contractId, 'tenant_id' => $tenantId]);
             $db->commit();
         } catch (Throwable $failure) {
             if ($db->inTransaction()) {
@@ -268,6 +279,7 @@ final class Contract
         }
     }
 
+    // Cập nhật thành viên đã rời để vẫn giữ lịch sử cư trú.
     public static function removeMember(PDO $db, User $user, int $buildingId, int $contractId, int $tenantId): void
     {
         $db->beginTransaction();
@@ -283,10 +295,10 @@ final class Contract
                 throw new DomainException('Không thể xóa người đại diện khỏi hợp đồng.');
             }
 
-            $stmt = $db->prepare('UPDATE contract_members SET is_active = 0, left_at = CURRENT_DATE
+            $statement = $db->prepare('UPDATE contract_members SET is_active = 0, left_at = CURRENT_DATE
                 WHERE contract_id = :contract_id AND tenant_id = :tenant_id AND COALESCE(is_active, 1) = 1');
-            $stmt->execute(['contract_id' => $contractId, 'tenant_id' => $tenantId]);
-            if ($stmt->rowCount() === 0) {
+            $statement->execute(['contract_id' => $contractId, 'tenant_id' => $tenantId]);
+            if ($statement->rowCount() === 0) {
                 throw new DomainException('Thành viên không còn hoạt động trong hợp đồng.');
             }
             $db->commit();
@@ -298,6 +310,7 @@ final class Contract
         }
     }
 
+    // Kiểm tra ngày và trùng lịch phòng trước khi gia hạn hợp đồng.
     public static function renew(PDO $db, User $user, int $buildingId, int $contractId, string $newEndDate, ?string $newRentPrice = null): void
     {
         $db->beginTransaction();
@@ -320,10 +333,10 @@ final class Contract
             Room::inBuilding($db, $buildingId, null, '', $roomId, true);
             self::assertNoOverlap($db, $roomId, $contract['start_date'], $newEndDate, $contractId);
 
-            $stmt = $db->prepare('UPDATE contracts
+            $statement = $db->prepare('UPDATE contracts
                 SET end_date = :end_date, agreed_rent_price = COALESCE(:rent_price, agreed_rent_price)
                 WHERE id = :id');
-            $stmt->execute([
+            $statement->execute([
                 'end_date' => $newEndDate,
                 'rent_price' => $newRentPrice,
                 'id' => $contractId,
@@ -337,6 +350,7 @@ final class Contract
         }
     }
 
+    // Lưu kết quả thanh lý, hoàn hoặc khấu trừ cọc và đồng bộ trạng thái phòng.
     public static function terminate(
         PDO $db,
         User $user,
@@ -393,6 +407,7 @@ final class Contract
         }
     }
 
+    // Kiểm tra các trạng thái vận hành được đổi khi phòng có ràng buộc hợp đồng.
     public static function setRoomOperationalStatus(PDO $db, User $user, int $buildingId, int $roomId, string $targetStatus): void
     {
         $target = strtoupper($targetStatus);
@@ -416,8 +431,8 @@ final class Contract
                 throw new DomainException('Phòng đang có hợp đồng hiệu lực hoặc đặt cọc, không thể đổi trạng thái thủ công.');
             }
 
-            $stmt = $db->prepare('UPDATE rooms SET status = :status WHERE id = :id');
-            $stmt->execute(['status' => $target, 'id' => $roomId]);
+            $statement = $db->prepare('UPDATE rooms SET status = :status WHERE id = :id');
+            $statement->execute(['status' => $target, 'id' => $roomId]);
             $db->commit();
         } catch (Throwable $failure) {
             if ($db->inTransaction()) {
@@ -427,23 +442,25 @@ final class Contract
         }
     }
 
+    // Suy ra trạng thái phòng từ hợp đồng còn hiệu lực hoặc đang đặt cọc.
     private static function syncRoomStatus(PDO $db, int $roomId): void
     {
-        $stmt = $db->prepare("SELECT status FROM contracts WHERE room_id = :room_id AND status IN ('ACTIVE', 'DRAFT') FOR UPDATE");
-        $stmt->execute(['room_id' => $roomId]);
-        $statuses = array_map('strtoupper', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        $statement = $db->prepare("SELECT status FROM contracts WHERE room_id = :room_id AND status IN ('ACTIVE', 'DRAFT') FOR UPDATE");
+        $statement->execute(['room_id' => $roomId]);
+        $statuses = array_map('strtoupper', $statement->fetchAll(PDO::FETCH_COLUMN));
 
-        $next = 'AVAILABLE';
+        $nextRoomStatus = 'AVAILABLE';
         if (in_array('ACTIVE', $statuses, true)) {
-            $next = 'OCCUPIED';
+            $nextRoomStatus = 'OCCUPIED';
         } elseif (in_array('DRAFT', $statuses, true)) {
-            $next = 'RESERVED';
+            $nextRoomStatus = 'RESERVED';
         }
 
         $update = $db->prepare("UPDATE rooms SET status = :next WHERE id = :id AND (UPPER(status) <> 'MAINTENANCE' OR :next_check <> 'AVAILABLE')");
-        $update->execute(['next' => $next, 'id' => $roomId, 'next_check' => $next]);
+        $update->execute(['next' => $nextRoomStatus, 'id' => $roomId, 'next_check' => $nextRoomStatus]);
     }
 
+    // Từ chối các khoảng thuê giao nhau với hợp đồng của cùng phòng.
     private static function assertNoOverlap(PDO $db, int $roomId, ?string $startDate, ?string $endDate, ?int $excludeContractId): void
     {
         $sql = "SELECT id FROM contracts
@@ -453,8 +470,8 @@ final class Contract
               AND (:end_a IS NULL OR start_date IS NULL OR start_date <= :end_b)
               AND (end_date IS NULL OR :start_a IS NULL OR end_date >= :start_b)
             LIMIT 1 FOR UPDATE";
-        $stmt = $db->prepare($sql);
-        $stmt->execute([
+        $statement = $db->prepare($sql);
+        $statement->execute([
             'room_id' => $roomId,
             'exclude_id' => $excludeContractId ?? 0,
             'end_a' => $endDate,
@@ -462,17 +479,18 @@ final class Contract
             'start_a' => $startDate,
             'start_b' => $startDate,
         ]);
-        if ($stmt->fetchColumn() !== false) {
+        if ($statement->fetchColumn() !== false) {
             throw new DomainException('Khoảng thời gian hợp đồng bị chồng lấn với hợp đồng khác của phòng này.');
         }
     }
 
+    // Dùng phạm vi tài khoản để xác minh hồ sơ được chọn cho hợp đồng.
     private static function assertTenantAllowed(PDO $db, User $user, int $buildingId, int $tenantId): void
     {
         if (strtolower($user->getRole()) === 'admin') {
-            $stmt = $db->prepare('SELECT id FROM tenants WHERE id = :id FOR UPDATE');
-            $stmt->execute(['id' => $tenantId]);
-            if (!$stmt->fetchColumn()) {
+            $statement = $db->prepare('SELECT id FROM tenants WHERE id = :id FOR UPDATE');
+            $statement->execute(['id' => $tenantId]);
+            if (!$statement->fetchColumn()) {
                 throw new DomainException('Không tìm thấy hồ sơ cư dân.');
             }
             return;
@@ -482,18 +500,19 @@ final class Contract
         }
     }
 
+    // Ghi số tiền, phương thức, ghi chú và người xác nhận tiền cọc.
     private static function insertDepositReceipt(PDO $db, int $contractId, int $confirmerId, array $receipt): void
     {
         $code = trim((string) ($receipt['receipt_code'] ?? ''));
         if ($code === '') {
             $code = 'COC-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
         }
-        $stmt = $db->prepare('INSERT INTO contract_deposits (
+        $statement = $db->prepare('INSERT INTO contract_deposits (
                 contract_id, receipt_code, amount, payment_method, transaction_ref, confirmed_by, paid_at, note
             ) VALUES (
                 :contract_id, :receipt_code, :amount, :payment_method, :transaction_ref, :confirmed_by, NOW(), :note
             )');
-        $stmt->execute([
+        $statement->execute([
             'contract_id' => $contractId,
             'receipt_code' => $code,
             'amount' => $receipt['amount'],

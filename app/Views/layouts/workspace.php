@@ -1,15 +1,24 @@
 <?php
 
+// Bố cục chung cho các màn hình theo vai trò. Controller chọn tệp nội dung bằng biến pageView.
+
 use App\Core\Config;
 
+// Escape dữ liệu trước khi chèn vào HTML để chữ người dùng nhập được hiển thị như văn bản.
 $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 $role = strtolower((string) ($_SESSION['role'] ?? ''));
 $currentPath = (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
-$activeBuildingId = isset($buildingId) && is_int($buildingId)
-    ? $buildingId
-    : (isset($_SESSION['active_building_id']) ? (int) $_SESSION['active_building_id'] : null);
+
+// Ưu tiên tòa nhà controller đang hiển thị. Nếu thiếu, dùng lựa chọn đã nhớ trong phiên.
+$activeBuildingId = null;
+if (isset($buildingId) && is_int($buildingId)) {
+    $activeBuildingId = $buildingId;
+} elseif (isset($_SESSION['active_building_id'])) {
+    $activeBuildingId = (int) $_SESSION['active_building_id'];
+}
 $bQuery = $activeBuildingId ? ('?building_id=' . $activeBuildingId) : '';
 
+// Menu giúp tìm màn hình theo vai trò. Quyền truy cập thực sự vẫn do controller kiểm tra.
 $navLinks = [];
 if (in_array($role, ['admin', 'manager'], true)) {
     if ($role === 'admin') {

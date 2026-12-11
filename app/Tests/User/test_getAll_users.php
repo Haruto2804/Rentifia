@@ -1,5 +1,7 @@
 <?php
 
+// Kịch bản hiển thị danh sách tài khoản trả về từ UserController.
+
 // 1. Nạp Database, Model và Controller
 require_once __DIR__ . '/../../Core/Database.php';
 require_once __DIR__ . '/../../Models/User.php';

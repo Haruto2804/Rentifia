@@ -1,5 +1,7 @@
 <?php
 
+// Hiển thị khoản phải thu, QR, lịch sử phiếu và biểu mẫu thu tiền hoặc gửi thông báo.
+
 use App\Core\Config;
 use App\Core\Form;
 use App\Model\Invoice;

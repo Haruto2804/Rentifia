@@ -1,4 +1,6 @@
 <?php
+
+// Đối tượng User mang các thuộc tính tải từ bảng users. Các hàm set trả lại đối tượng để gán nối tiếp.
 namespace App\Model;
 use App\Core\Database;
 use DateTime;

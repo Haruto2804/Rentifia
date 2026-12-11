@@ -1,4 +1,4 @@
-<?php use App\Core\Config; ?>
+<?php /* Liệt kê tòa được phân công và các đường đi tới phòng, hợp đồng, cư dân, điện nước và hóa đơn. */ use App\Core\Config; ?>
 
 <?php if (!$buildings): ?>
     <p class="panel"><?= $buildingId === null

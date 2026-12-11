@@ -1,5 +1,7 @@
 <?php
 
+// Quản lý tiếp nhận hồ sơ cư dân và xem ảnh giấy tờ qua controller có kiểm tra phạm vi.
+
 namespace App\Controllers\Manager;
 
 use App\Core\Config;
@@ -22,14 +24,15 @@ require_once __DIR__ . '/../../Services/TenantDocuments.php';
 
 final class TenantController
 {
+    // Chọn tòa nhà và đọc danh sách hồ sơ mà tài khoản hiện tại có quyền xem.
     public static function index(): void
     {
         $manager = AuthMiddleware::requireRole('manager');
         $db = Database::getConnection();
-        $ctx = Building::resolveContext($db, $manager, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
-        $buildings = $ctx['buildings'];
-        $buildingId = $ctx['building_id'];
-        $building = $ctx['building'];
+        $buildingContext = Building::resolveContext($db, $manager, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildings = $buildingContext['buildings'];
+        $buildingId = $buildingContext['building_id'];
+        $building = $buildingContext['building'];
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
@@ -53,6 +56,7 @@ final class TenantController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Kiểm tra dữ liệu liên hệ và xử lý tệp tải lên trước khi lưu thông tin hồ sơ.
     public static function edit(): void
     {
         $manager = AuthMiddleware::requireRole('manager');
@@ -93,6 +97,7 @@ final class TenantController
             $phone = Tenant::normalizePhone($values['phone']);
             $errors = self::validate($values, $phone);
             if (!$errors) {
+                // Lưu ảnh mới trước. Model trả khóa ảnh nào cần dọn sau khi cập nhật thành công.
                 $documents = [];
                 $stored = false;
                 try {
@@ -103,6 +108,7 @@ final class TenantController
                         }
                     }
 
+                    // Chuyển dữ liệu đã kiểm tra sang model để lưu đúng hồ sơ trong tòa hiện tại.
                     $result = Tenant::saveForManager($db, $manager, $buildingId, $id, [
                         'full_name' => $values['full_name'],
                         'cccd' => $values['cccd'],
@@ -146,6 +152,7 @@ final class TenantController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Dùng ID hồ sơ và loại ảnh để chọn đúng tệp sau khi đã kiểm tra quyền.
     public static function document(): void
     {
         $manager = AuthMiddleware::requireRole('manager');
@@ -162,6 +169,7 @@ final class TenantController
         echo 'Không tìm thấy ảnh giấy tờ trong phạm vi của bạn.';
     }
 
+    // Kiểm tra họ tên, CCCD và liên hệ để trả lỗi thân thiện ngay trong biểu mẫu.
     private static function validate(array $values, string $phone): array
     {
         $errors = Tenant::contactErrors($phone, $values['email']);

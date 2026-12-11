@@ -1,5 +1,7 @@
 <?php
 
+// Kịch bản thử đổi mật khẩu và xem kết quả ghi nhận từ UserController.
+
 // 1. Nạp Database, Model và Controller (Lùi 2 cấp từ app/Tests/User về app/)
 require_once __DIR__ . '/../../Core/Database.php';
 require_once __DIR__ . '/../../Models/User.php';

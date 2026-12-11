@@ -1,4 +1,4 @@
-<?php use App\Core\Form; ?>
+<?php /* Chọn một hồ sơ cư dân và một tài khoản Tenant để gửi yêu cầu liên kết. */ use App\Core\Form; ?>
 
 <?php if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>

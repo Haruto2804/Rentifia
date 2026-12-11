@@ -1,5 +1,7 @@
 <?php
 
+// Hiện trạng thái phiên đăng ký và biểu mẫu xác thực hoặc gửi lại OTP.
+
 use App\Controllers\Auth\AuthController;
 require_once(__DIR__ . "/../../Controllers/Auth/AuthController.php");
 

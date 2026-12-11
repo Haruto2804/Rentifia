@@ -1,5 +1,7 @@
 <?php
 
+// Đọc cấu hình, định dạng người nhận và gửi thông báo hóa đơn qua kênh Zalo đã chọn.
+
 namespace App\Services;
 
 use App\Core\Config;
@@ -16,11 +18,13 @@ require_once __DIR__ . '/../Models/Tenant.php';
 
 final class ZaloInvoiceService
 {
+    // Đọc chế độ gửi đang cấu hình để màn hình biết kênh dùng API hay chuyển thủ công.
     public static function mode(): string
     {
         return strtolower(trim(Config::get('ZALO_SEND_MODE', 'off')));
     }
 
+    // Báo thiếu cấu hình trước khi quản lý yêu cầu gửi thông báo.
     public static function setupError(): ?string
     {
         if (!in_array(self::mode(), ['development', 'production'], true)) {
@@ -45,12 +49,14 @@ final class ZaloInvoiceService
         return self::validHeaderValue(Config::get('ZALO_OA_ACCESS_TOKEN')) ? null : 'Thiếu mã truy cập Zalo OA.';
     }
 
+    // Chuẩn hóa số điện thoại lấy từ hồ sơ đại diện để gửi qua Zalo.
     public static function phone(array $invoice): ?string
     {
         $number = Tenant::normalizePhone((string) ($invoice['representative_phone'] ?? ''));
         return preg_match('/^(?:0|84)([35789][0-9]{8})$/D', $number, $parts) ? '84' . $parts[1] : null;
     }
 
+    // Đọc lịch sử gửi theo ID hóa đơn để hiển thị trạng thái.
     public static function notification(PDO $db, int $invoiceId): ?array
     {
         $query = $db->prepare('SELECT tracking_id, message_id FROM invoice_zalo_notifications WHERE invoice_id = ? AND mode = ?');
@@ -58,6 +64,7 @@ final class ZaloInvoiceService
         return $query->fetch() ?: null;
     }
 
+    // Kiểm tra dữ liệu, gọi dịch vụ Zalo và lưu lại kết quả gửi để theo dõi.
     public static function send(PDO $db, array $invoice): void
     {
         $setupError = self::setupError();
@@ -141,6 +148,7 @@ final class ZaloInvoiceService
         $update->execute([$messageId, $invoiceId, $mode]);
     }
 
+    // Lấy hoặc làm mới token dùng khi gọi API Zalo theo cấu hình đã lưu.
     private static function accessToken(PDO $db): string
     {
         $initialRefresh = Config::get('ZALO_OA_REFRESH_TOKEN');
@@ -184,11 +192,13 @@ final class ZaloInvoiceService
         }
     }
 
+    // Kiểm tra giá trị trước khi đưa vào header HTTP.
     private static function validHeaderValue(mixed $value): bool
     {
         return is_string($value) && (bool) preg_match('/^[\x21-\x7E]+$/D', $value);
     }
 
+    // Gửi nội dung HTTP đến dịch vụ và trả thông tin phản hồi cho bước lưu trạng thái.
     private static function post(string $url, string $body, array $headers): array
     {
         $request = curl_init($url);

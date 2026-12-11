@@ -1,5 +1,8 @@
 <?php
 
+// Lập, xem và gửi hóa đơn theo tòa nhà. Tính tiền nằm ở model Invoice, còn email và Zalo dùng service
+// riêng.
+
 namespace App\Controllers\Manager;
 
 use App\Core\Config;
@@ -26,14 +29,16 @@ require_once __DIR__ . '/../../Services/ZaloInvoiceService.php';
 
 final class InvoiceController
 {
+    // Xử lý lọc kỳ, xem trước hoặc phát hành theo thao tác biểu mẫu rồi dựng danh sách hóa đơn.
     public static function index(): void
     {
+        // Đọc tòa nhà trong phạm vi được giao trước khi dùng ID từ đường dẫn.
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $ctx = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
-        $buildings = $ctx['buildings'];
-        $buildingId = $ctx['building_id'];
-        $building = $ctx['building'];
+        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildings = $buildingContext['buildings'];
+        $buildingId = $buildingContext['building_id'];
+        $building = $buildingContext['building'];
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
@@ -54,35 +59,39 @@ final class InvoiceController
         $errors = [];
 
         if ($building !== null && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            // Kiểm tra mã gắn với phiên để yêu cầu phát hành phải đến từ biểu mẫu này.
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực.';
                 return;
             }
             $action = Form::text($_POST, 'action');
-            $pMonth = Form::id($_POST['billing_month'] ?? $month) ?? $month;
-            $pYear = Form::id($_POST['billing_year'] ?? $year) ?? $year;
-            $channels = array_keys(array_filter([
-                'email' => !empty($_POST['send_email']),
-                'zalo' => Form::text($_POST, 'send_zalo') === '1',
-            ]));
+            $submittedMonth = Form::id($_POST['billing_month'] ?? $month) ?? $month;
+            $submittedYear = Form::id($_POST['billing_year'] ?? $year) ?? $year;
+            $channels = [];
+            if (!empty($_POST['send_email'])) {
+                $channels[] = 'email';
+            }
+            if (Form::text($_POST, 'send_zalo') === '1') {
+                $channels[] = 'zalo';
+            }
 
             try {
                 if ($action === 'preview_building') {
-                    $buildingPreview = Invoice::previewBuilding($db, $user, $buildingId, $pYear, $pMonth);
-                    $month = $pMonth;
-                    $year = $pYear;
+                    $buildingPreview = Invoice::previewBuilding($db, $user, $buildingId, $submittedYear, $submittedMonth);
+                    $month = $submittedMonth;
+                    $year = $submittedYear;
                 } elseif ($action === 'issue_building') {
-                    $res = Invoice::issueForBuilding($db, $user, $buildingId, $pYear, $pMonth);
-                    $_SESSION['invoice_notice'] = "Phát hành xong {$res['issued']} hóa đơn mới. Đã có {$res['existing']} hóa đơn của kỳ này.";
-                    self::notifyBuilding($db, $user, $res['issued_ids'], $channels);
-                    header('Location: ' . Config::url("/manager/invoices?building_id={$buildingId}&month={$pMonth}&year={$pYear}"), true, 303);
+                    $batchResult = Invoice::issueForBuilding($db, $user, $buildingId, $submittedYear, $submittedMonth);
+                    $_SESSION['invoice_notice'] = "Phát hành xong {$batchResult['issued']} hóa đơn mới. Đã có {$batchResult['existing']} hóa đơn của kỳ này.";
+                    self::notifyBuilding($db, $user, $batchResult['issued_ids'], $channels);
+                    header('Location: ' . Config::url("/manager/invoices?building_id={$buildingId}&month={$submittedMonth}&year={$submittedYear}"), true, 303);
                     return;
                 } else {
                     $contractId = Form::id($_POST['contract_id'] ?? null);
                     $discount = Form::text($_POST, 'discount_or_deduction') ?: '0';
-                    $stayDaysRaw = Form::text($_POST, 'actual_stay_days');
-                    $stayDays = $stayDaysRaw === '' ? null : Form::id($stayDaysRaw);
+                    $submittedStayDays = Form::text($_POST, 'actual_stay_days');
+                    $stayDays = $submittedStayDays === '' ? null : Form::id($submittedStayDays);
                     if ($contractId === null) {
                         throw new DomainException('Chọn hợp đồng cần tính/phát hành.');
                     }
@@ -91,20 +100,32 @@ final class InvoiceController
                     }
 
                     if ($action === 'preview') {
-                        $preview = Invoice::calculate($db, $user, $buildingId, $contractId, $pYear, $pMonth, $discount, $stayDays);
+                        // Tính nháp để hiển thị trước. Lần phát hành sẽ tính lại từ dữ liệu hiện tại.
+                        $preview = Invoice::calculate($db, $user, $buildingId, $contractId, $submittedYear, $submittedMonth, $discount, $stayDays);
                     } elseif ($action === 'issue_one') {
                         $dueDate = Form::text($_POST, 'due_date');
-                        $res = Invoice::issue($db, $user, $buildingId, $contractId, $pYear, $pMonth, $discount, $stayDays, $dueDate === '' ? null : $dueDate);
-                        $_SESSION['invoice_notice'] = $res['already_issued']
+                        $issueResult = Invoice::issue(
+                            $db,
+                            $user,
+                            $buildingId,
+                            $contractId,
+                            $submittedYear,
+                            $submittedMonth,
+                            $discount,
+                            $stayDays,
+                            $dueDate === '' ? null : $dueDate
+                        );
+                        $_SESSION['invoice_notice'] = $issueResult['already_issued']
                             ? 'Hóa đơn kỳ này đã được phát hành trước đó (đối chiếu về hóa đơn hiện có).'
                             : 'Đã phát hành hóa đơn mới thành công.';
-                        if ($channels && !$res['already_issued']) {
-                            $issued = Invoice::findVisible($db, $user, (int) $res['invoice']['id']);
+                        // Chỉ gửi thông báo tự động khi vừa tạo hóa đơn mới.
+                        if ($channels && !$issueResult['already_issued']) {
+                            $issued = Invoice::findVisible($db, $user, (int) $issueResult['invoice']['id']);
                             if ($issued !== null) {
                                 self::notifyOne($db, $issued, $channels);
                             }
                         }
-                        header('Location: ' . Config::url('/manager/invoices/show?id=' . $res['invoice']['id']), true, 303);
+                        header('Location: ' . Config::url('/manager/invoices/show?id=' . $issueResult['invoice']['id']), true, 303);
                         return;
                     } else {
                         throw new DomainException('Thao tác không hợp lệ.');
@@ -116,6 +137,7 @@ final class InvoiceController
             }
         }
 
+        // Nạp hợp đồng và hóa đơn để view hiển thị theo bộ lọc đang chọn.
         $contracts = $buildingId === null ? [] : Contract::inBuilding($db, $user, $buildingId, 'ACTIVE');
         $invoices = $buildingId === null ? [] : Invoice::inBuilding(
             $db,
@@ -139,6 +161,7 @@ final class InvoiceController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Kiểm tra phạm vi hóa đơn trước khi lấy chi tiết tiền, phiếu thu và lựa chọn gửi thông báo.
     public static function show(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -189,6 +212,7 @@ final class InvoiceController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Gửi các kênh đã chọn cho một hóa đơn và phản hồi kết quả để quản lý biết kênh nào đã xử lý.
     private static function notifyOne(PDO $db, array $invoice, array $channels): void
     {
         $notices = [$_SESSION['invoice_notice'] ?? ''];
@@ -212,6 +236,7 @@ final class InvoiceController
         $_SESSION['invoice_error'] = implode(' ', $errors);
     }
 
+    // Đối chiếu từng ID hóa đơn theo quyền trước khi gửi thông báo hàng loạt.
     private static function notifyBuilding(PDO $db, User $user, array $ids, array $channels): void
     {
         if (!$ids || !$channels) {
@@ -279,6 +304,7 @@ final class InvoiceController
         return $qr === null && Invoice::amountToCollect($invoice) !== null;
     }
 
+    // Dựng địa chỉ đầy đủ để người nhận mở đúng phiếu báo tiền từ email hoặc Zalo.
     private static function absolutePublicUrl(string $token): string
     {
         $appUrl = Config::get('APP_URL', 'http://localhost/Rentifia');

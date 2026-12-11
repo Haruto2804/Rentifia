@@ -1,5 +1,7 @@
 <?php
 
+// Kịch bản đọc tài khoản theo ID để đối chiếu dữ liệu từ UserController.
+
 // 1. Nạp Database, Model và Controller
 require_once __DIR__ . '/../../Core/Database.php';
 require_once __DIR__ . '/../../Models/User.php';

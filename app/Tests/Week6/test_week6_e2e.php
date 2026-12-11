@@ -1,5 +1,7 @@
 <?php
 
+// Kiểm thử luồng tòa nhà, cư trú, điện nước, hóa đơn và thu tiền trên cơ sở dữ liệu mẫu.
+
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit;
@@ -34,6 +36,8 @@ use App\Model\Tenant;
 use App\Model\UtilityReading;
 
 $db = Database::getConnection();
+// Ngày vào ở ghép do MySQL ghi. Cố định đồng hồ chỉ cho kết nối kiểm thử theo ngày dùng để tra R2.
+$db->exec("SET timestamp = UNIX_TIMESTAMP('2026-12-06 12:00:00')");
 $uc = new UserController();
 $admin = $uc->findByUsername('demo_admin');
 $mgrA = $uc->findByUsername('demo_manager_a');
@@ -42,7 +46,7 @@ $tenA = $uc->findByUsername('demo_tenant_link');
 $tenB = $uc->findByUsername('demo_tenant_b');
 assert($admin && $mgrA && $mgrB && $tenA && $tenB, 'Missing demo accounts');
 
-// 1. Admin creates building with VietQR bank info and floor
+// 1. Admin tạo tòa, tầng và cấu hình tài khoản VietQR.
 $buildingId = Building::save($db, $admin, null, [
     'name' => 'Tòa nhà E2E Tuần 6',
     'address' => '123 Nguyễn Văn Cừ, Q5',
@@ -54,7 +58,7 @@ $buildingId = Building::save($db, $admin, null, [
 $floors = Building::floors($db, $buildingId);
 assert(count($floors) === 2);
 
-// 2. Manager A creates room + resident, Admin links demo_tenant_link
+// 2. Manager A tạo phòng và cư dân. Admin gắn tài khoản thử vào hồ sơ.
 Room::save($db, $mgrA, $buildingId, null, [
     'floor_id' => (int) $floors[0]['id'],
     'room_code' => 'W6-101',
@@ -88,7 +92,7 @@ $guestMate = Tenant::saveForManager($db, $mgrA, $buildingId, null, [
     'hometown' => 'Long An',
 ], []);
 
-// 3. Manager A creates & activates contract on W6-101
+// 3. Manager A lập hợp đồng hiệu lực cho W6-101 rồi kiểm tra phòng chuyển sang đang thuê.
 $contractId = Contract::create($db, $mgrA, $buildingId, [
     'room_id' => $roomId,
     'representative_id' => $tenantAId,
@@ -103,11 +107,11 @@ $contractId = Contract::create($db, $mgrA, $buildingId, [
 ], ['amount' => '3000000.00', 'payment_method' => 'CASH', 'note' => 'Thu cọc E2E']);
 assert(Room::inBuilding($db, $buildingId, null, '', $roomId)[0]['status'] === 'OCCUPIED');
 
-// Manager B blocked from building A
+// Manager B không được xem tòa nhà và hợp đồng thuộc Manager A.
 assert(Building::visible($db, $mgrB, $buildingId) === []);
 assert(Contract::inBuilding($db, $mgrB, $buildingId) === []);
 
-// Add roommate (2/2 ok), third blocked
+// Người ở ghép thứ hai vừa đủ sức chứa. Người thứ ba phải bị từ chối.
 Contract::addMember($db, $mgrA, $buildingId, $contractId, $guestMate['id']);
 $capBlocked = false;
 try {
@@ -117,7 +121,7 @@ try {
 }
 assert($capBlocked);
 
-// 4. Services + Vehicle + R2
+// 4. Khai báo dịch vụ, phương tiện rồi kiểm tra danh sách cư trú theo ngày.
 $eSvc = Service::save($db, $mgrA, $buildingId, null, ['name' => 'Điện sinh hoạt', 'calc_type' => 'METER', 'current_price' => '3000.00', 'unit' => 'kWh', 'is_active' => 1]);
 $wSvc = Service::save($db, $mgrA, $buildingId, null, ['name' => 'Nước máy', 'calc_type' => 'METER', 'current_price' => '15000.00', 'unit' => 'm3', 'is_active' => 1]);
 $netSvc = Service::save($db, $mgrA, $buildingId, null, ['name' => 'Internet', 'calc_type' => 'FIXED_ROOM', 'current_price' => '80000.00', 'unit' => 'Phòng/Tháng', 'is_active' => 1]);
@@ -126,7 +130,7 @@ Residence::addVehicle($db, $mgrA, $buildingId, $contractId, $tenantAId, ['vehicl
 $r2 = Residence::r2List($db, $mgrA, $buildingId, null, '2026-12-06');
 assert(count($r2) === 2, 'Expected 2 residents in R2');
 
-// 5. Prior invoice 10/2026 with 100,000 debt, then reading 11/2026 (20 kWh + 4 m3 = 120,000)
+// 5. Tháng 10 phát sinh nợ 100.000 đồng. Tháng 11 dùng 20 kWh điện và 4 m3 nước.
 $inv10 = Invoice::issue($db, $mgrA, $buildingId, $contractId, 2026, 10, '2980000.00');
 assert($inv10['invoice']['total_amount'] === '100000.00');
 
@@ -139,14 +143,14 @@ $inv11 = Invoice::issue($db, $mgrA, $buildingId, $contractId, 2026, 11, '50000.0
 $inv11Id = (int) $inv11['invoice']['id'];
 assert($inv11['invoice']['total_amount'] === '3250000.00');
 
-// Re-issue idempotency
+// Gửi lại yêu cầu phát hành cùng kỳ phải nhận về đúng ID hóa đơn đã tạo.
 $inv11Again = Invoice::issue($db, $mgrA, $buildingId, $contractId, 2026, 11, '50000.00');
 assert($inv11Again['already_issued'] === true && (int) $inv11Again['invoice']['id'] === $inv11Id);
 
 // Adjust reading before payment still works when unpaid, then after partial payment MUST be blocked
 UtilityReading::adjust($db, $mgrA, $buildingId, $rid11, 120, 14, 'Xác nhận trước thu tiền');
 
-// 6. Partial payment 1,000,000 -> remaining 2,250,000 -> status PARTIAL
+// 6. Thu 1.000.000 đồng. Hóa đơn phải còn nợ 2.250.000 đồng và ở trạng thái PARTIAL.
 $pay1 = Payment::recordInternal($db, $mgrA, $inv11Id, '1000000.00', 'CASH', null, 'Thu đợt 1');
 assert($pay1['status'] === 'PARTIAL' && $pay1['remaining'] === '2250000.00');
 
@@ -177,7 +181,7 @@ try {
 }
 assert($doubleCollectBlocked);
 
-// 7. Tenant A views invoice & submits feedback; Tenant B blocked
+// 7. Tenant A xem hóa đơn và gửi phản ánh của mình. Tenant B phải bị chặn.
 assert(Invoice::findVisible($db, $tenA, $inv11Id) !== null);
 assert(Invoice::findVisible($db, $tenB, $inv11Id) === null);
 $fbId = Feedback::createForTenant($db, $tenA, $roomId, $inv11Id, 'BILLING', 'Đã đóng 1 triệu tiền mặt đợt 1');
@@ -190,7 +194,7 @@ try {
 assert($tenBBlocked);
 Feedback::reply($db, $mgrA, $buildingId, $fbId, 'RESOLVED', 'Đã xác nhận phiếu thu đợt 1.');
 
-// 8. Report summary reconciles billed, collected, debt, and occupancy
+// 8. Báo cáo phải khớp số phòng, tiền đã thu và dư nợ từ hóa đơn và phiếu thu.
 $report = Report::summary($db, $mgrA, $buildingId);
 assert(count($report['buildings']) === 1);
 $row = $report['buildings'][0];

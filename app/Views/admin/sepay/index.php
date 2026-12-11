@@ -1,5 +1,7 @@
 <?php
 
+// Admin xem báo có và lý do chưa khớp. View dùng thông tin phân trang có sẵn từ controller.
+
 use App\Core\Config;
 use App\Model\Invoice;
 

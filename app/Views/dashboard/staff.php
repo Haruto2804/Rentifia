@@ -1,5 +1,7 @@
 <?php
 
+// Admin và Manager dùng chung giao diện. Số liệu và phạm vi tòa nhà do controller cung cấp.
+
 use App\Core\Config;
 use App\Model\Invoice;
 

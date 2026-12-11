@@ -1,5 +1,7 @@
 <?php
 
+// Chạy các ca CRUD và đổi mật khẩu của UserController. Mỗi ca đưa kết quả vào bảng kiểm thử.
+
 require_once __DIR__ . '/../../Core/Database.php';
 require_once __DIR__ . '/../../Models/User.php';
 require_once __DIR__ . '/../../Controllers/Admin/UserController.php';

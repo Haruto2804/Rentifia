@@ -1,5 +1,7 @@
 <?php
 
+// Trình bày kết quả từ Report theo kỳ, tòa nhà, doanh thu, đã thu và dư nợ.
+
 use App\Core\Config;
 
 $reportsUrl = Config::url('/manager/reports');

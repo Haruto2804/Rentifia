@@ -1,5 +1,7 @@
 <?php
 
+// Thu thông tin đăng ký Tenant và chuyển sang xác thực email sau khi controller chấp nhận dữ liệu.
+
 use App\Controllers\Auth\AuthController;
 require_once(__DIR__ . "/../../Controllers/Auth/AuthController.php");
 

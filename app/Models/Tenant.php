@@ -1,5 +1,7 @@
 <?php
 
+// Quản lý thông tin cư dân và quan hệ giữa hồ sơ với tài khoản người thuê.
+
 namespace App\Model;
 
 use DomainException;
@@ -10,6 +12,7 @@ require_once __DIR__ . '/Building.php';
 
 final class Tenant
 {
+    // Lấy hồ sơ gắn với tòa qua tiếp nhận hoặc hợp đồng, theo phạm vi quản lý.
     public static function inBuilding(PDO $db, User $manager, int $buildingId, ?int $tenantId = null, bool $includeArchived = false): array
     {
         $isAdmin = strtolower($manager->getRole()) === 'admin';
@@ -58,6 +61,7 @@ final class Tenant
         return $statement->fetchAll();
     }
 
+    // Dùng user_id để tra hồ sơ của chính người thuê đang đăng nhập.
     public static function forAccount(PDO $db, int $userId, bool $lock = false): ?array
     {
         $statement = $db->prepare('SELECT id, full_name, email, phone FROM tenants WHERE user_id = :user LIMIT 2'
@@ -67,6 +71,7 @@ final class Tenant
         return count($profiles) === 1 ? $profiles[0] : null;
     }
 
+    // Đưa số điện thoại về dạng thống nhất trước khi kiểm tra trùng hoặc gửi thông báo.
     public static function normalizePhone(string $value): string
     {
         $phone = preg_replace('/[\s().-]+/u', '', $value) ?? $value;
@@ -78,6 +83,7 @@ final class Tenant
         return $phone;
     }
 
+    // Trả lỗi theo từng trường để dùng lại cùng quy tắc cho cả quản lý lẫn khách thuê.
     public static function contactErrors(string $phone, string $email): array
     {
         $errors = [];
@@ -90,6 +96,7 @@ final class Tenant
         return $errors;
     }
 
+    // Lưu hồ sơ theo quyền tòa nhà và trả khóa ảnh cũ để controller có thể dọn tệp thay thế.
     public static function saveForManager(PDO $db, User $manager, int $buildingId, ?int $id, array $profile, array $documents): array
     {
         $db->beginTransaction();
@@ -141,6 +148,7 @@ final class Tenant
         }
     }
 
+    // Chỉ thay đổi trường liên hệ được phép, dựa vào tài khoản đang đăng nhập.
     public static function saveContact(PDO $db, int $userId, array $contact): void
     {
         $db->beginTransaction();
@@ -160,6 +168,7 @@ final class Tenant
         }
     }
 
+    // Khóa hồ sơ và tài khoản trước khi tạo liên kết một tài khoản với một người thuê.
     public static function linkAccount(PDO $db, int $tenantId, int $userId): void
     {
         $db->beginTransaction();
@@ -191,6 +200,7 @@ final class Tenant
         }
     }
 
+    // Kiểm tra cư trú hiện tại trước khi lưu trữ hồ sơ và xử lý tài khoản liên kết.
     public static function archive(PDO $db, User $user, int $buildingId, int $tenantId): void
     {
         $db->beginTransaction();
@@ -236,6 +246,7 @@ final class Tenant
         }
     }
 
+    // Tìm số điện thoại trùng, bỏ qua chính hồ sơ đang sửa.
     private static function checkPhoneAvailable(PDO $db, ?string $phone, ?int $id): void
     {
         if ($phone === null) {

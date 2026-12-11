@@ -1,4 +1,4 @@
-<?php use App\Core\Config;
+<?php /* Liệt kê hồ sơ theo tòa và cung cấp điều hướng sửa, thêm hoặc lưu trữ theo quyền. */ use App\Core\Config;
 use App\Core\Form;
 
 require_once __DIR__ . '/../../../Core/Form.php'; ?>

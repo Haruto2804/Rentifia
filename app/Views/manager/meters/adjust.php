@@ -1,5 +1,7 @@
 <?php
 
+// Hiển thị chỉ số đã chốt và gửi chỉ số, lý do hiệu chỉnh cùng ảnh nếu có.
+
 use App\Core\Config;
 use App\Core\Form;
 use App\Services\MeterImages;

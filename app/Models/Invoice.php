@@ -1,5 +1,8 @@
 <?php
 
+// Tính và phát hành hóa đơn theo hợp đồng và kỳ. Mỗi hóa đơn lưu các dòng chi tiết và tài khoản nhận
+// đã công bố.
+
 namespace App\Model;
 
 use DomainException;
@@ -22,6 +25,7 @@ final class Invoice
         'CANCELLED' => 'Đã hủy',
     ];
 
+    // Lọc theo tòa nhà và kỳ sau khi kiểm tra quyền của chủ trọ hoặc quản lý.
     public static function inBuilding(PDO $db, User $user, int $buildingId, ?int $year = null, ?int $month = null, string $status = ''): array
     {
         if (!Building::visible($db, $user, $buildingId)) {
@@ -43,7 +47,7 @@ final class Invoice
             $params['status'] = strtoupper($status);
         }
 
-        $stmt = $db->prepare('SELECT i.*, c.contract_code, r.room_code, f.name AS floor_name, t.full_name AS representative_name
+        $statement = $db->prepare('SELECT i.*, c.contract_code, r.room_code, f.name AS floor_name, t.full_name AS representative_name
             FROM invoices i
             JOIN contracts c ON c.id = i.contract_id
             JOIN rooms r ON r.id = i.room_id
@@ -51,13 +55,14 @@ final class Invoice
             JOIN tenants t ON t.id = c.representative_id
             WHERE ' . implode(' AND ', $conditions) . '
             ORDER BY i.billing_year DESC, i.billing_month DESC, r.room_code, i.id DESC');
-        $stmt->execute($params);
-        return $stmt->fetchAll();
+        $statement->execute($params);
+        return $statement->fetchAll();
     }
 
+    // Dùng quan hệ cư trú để khách thuê chỉ xem hóa đơn thuộc phạm vi của mình.
     public static function forAccount(PDO $db, int $userId): array
     {
-        $stmt = $db->prepare("SELECT DISTINCT i.*, c.contract_code, r.room_code, f.name AS floor_name, b.name AS building_name,
+        $statement = $db->prepare("SELECT DISTINCT i.*, c.contract_code, r.room_code, f.name AS floor_name, b.name AS building_name,
                 GREATEST(COALESCE(i.total_amount, 0) - COALESCE(i.paid_amount, 0), 0) AS remaining_amount
             FROM tenants self_t
             JOIN contracts c ON c.representative_id = self_t.id
@@ -71,10 +76,11 @@ final class Invoice
             JOIN buildings b ON b.id = f.building_id
             WHERE self_t.user_id = :user_id
             ORDER BY i.billing_year DESC, i.billing_month DESC, i.id DESC");
-        $stmt->execute(['user_id' => $userId]);
-        return $stmt->fetchAll();
+        $statement->execute(['user_id' => $userId]);
+        return $statement->fetchAll();
     }
 
+    // Lấy hóa đơn gần đây trong phạm vi tòa nhà hiện tại cho bảng điều hành.
     public static function recentVisible(PDO $db, User $user, ?int $buildingId = null): array
     {
         $buildings = Building::visible($db, $user, $buildingId);
@@ -83,16 +89,17 @@ final class Invoice
         }
         $ids = array_column($buildings, 'id');
         $placeholders = implode(', ', array_fill(0, count($ids), '?'));
-        $stmt = $db->prepare("SELECT i.id, i.invoice_code, i.billing_month, i.billing_year, i.total_amount, i.paid_amount, i.status,
+        $statement = $db->prepare("SELECT i.id, i.invoice_code, i.billing_month, i.billing_year, i.total_amount, i.paid_amount, i.status,
                 r.room_code, b.name AS building_name
             FROM invoices i JOIN rooms r ON r.id = i.room_id
             JOIN buildings b ON b.id = r.building_id
             WHERE r.building_id IN ($placeholders)
             ORDER BY i.issued_at DESC, i.id DESC LIMIT 8");
-        $stmt->execute($ids);
-        return $stmt->fetchAll();
+        $statement->execute($ids);
+        return $statement->fetchAll();
     }
 
+    // Kiểm tra quyền trên một ID hóa đơn rồi mới cung cấp chi tiết tài khoản nhận.
     public static function findVisible(PDO $db, User $user, int $invoiceId): ?array
     {
         $role = strtolower($user->getRole());
@@ -116,7 +123,7 @@ final class Invoice
         }
         $contactFields = $role === 'tenant' ? '' : 't.email AS representative_email, t.phone AS representative_phone,';
 
-        $stmt = $db->prepare("SELECT i.*, c.contract_code, c.representative_id, r.room_code, r.building_id,
+        $statement = $db->prepare("SELECT i.*, c.contract_code, c.representative_id, r.room_code, r.building_id,
                 f.name AS floor_name, b.name AS building_name, b.address AS building_address,
                 CASE WHEN i.uses_owner_bank = 1 THEN i.owner_bank_id ELSE receiving.bank_id END AS bank_id,
                 CASE WHEN i.uses_owner_bank = 1 THEN i.owner_bank_account_no ELSE receiving.bank_account_no END AS bank_account_no,
@@ -131,17 +138,18 @@ final class Invoice
             JOIN tenants t ON t.id = c.representative_id
             LEFT JOIN manager_bank_accounts receiving ON receiving.id = i.manager_bank_account_id
             WHERE i.id = :id AND ({$scope}) LIMIT 1");
-        $stmt->execute($params);
-        return $stmt->fetch() ?: null;
+        $statement->execute($params);
+        return $statement->fetch() ?: null;
     }
 
+    // Dùng token ngẫu nhiên của phiếu báo tiền thay cho ID để mở phiếu chỉ đọc.
     public static function findByPublicToken(PDO $db, string $token): ?array
     {
         $token = trim($token);
         if ($token === '') {
             return null;
         }
-        $stmt = $db->prepare('SELECT i.*, c.contract_code, r.room_code, f.name AS floor_name,
+        $statement = $db->prepare('SELECT i.*, c.contract_code, r.room_code, f.name AS floor_name,
                 b.name AS building_name, b.address AS building_address,
                 CASE WHEN i.uses_owner_bank = 1 THEN i.owner_bank_id ELSE receiving.bank_id END AS bank_id,
                 CASE WHEN i.uses_owner_bank = 1 THEN i.owner_bank_account_no ELSE receiving.bank_account_no END AS bank_account_no,
@@ -156,26 +164,30 @@ final class Invoice
             JOIN tenants t ON t.id = c.representative_id
             LEFT JOIN manager_bank_accounts receiving ON receiving.id = i.manager_bank_account_id
             WHERE i.public_token = :token LIMIT 1');
-        $stmt->execute(['token' => $token]);
-        return $stmt->fetch() ?: null;
+        $statement->execute(['token' => $token]);
+        return $statement->fetch() ?: null;
     }
 
+    // Phân biệt hóa đơn nhận qua chủ trọ với dữ liệu lịch sử nhận qua quản lý.
     public static function usesOwnerBankAccount(array $invoice): bool
     {
         return (int) ($invoice['uses_owner_bank'] ?? 0) === 1;
     }
 
+    // Chọn nhãn người nhận theo loại tài khoản đã gắn vào hóa đơn.
     public static function receivingBankLabel(array $invoice): string
     {
         return self::usesOwnerBankAccount($invoice) ? 'Tài khoản nhận tiền của chủ trọ' : 'Tài khoản nhận tiền của quản lý';
     }
 
+    // Chỉ hiện hướng dẫn chuyển khoản khi hóa đơn có đủ thông tin người nhận.
     public static function hasReceivingBankAccount(array $invoice): bool
     {
         return (self::usesOwnerBankAccount($invoice) || !empty($invoice['manager_bank_account_id']))
             && !empty($invoice['bank_id']) && !empty($invoice['bank_account_no']);
     }
 
+    // So tài khoản chuyển khoản cũ với tài khoản đang gắn để hỗ trợ đối chiếu chứng từ lịch sử.
     public static function hasDifferentPreviousBankAccount(array $invoice): bool
     {
         return !self::usesOwnerBankAccount($invoice) && self::hasReceivingBankAccount($invoice)
@@ -183,14 +195,17 @@ final class Invoice
             && ($invoice['legacy_bank_id'] !== $invoice['bank_id'] || $invoice['legacy_bank_account_no'] !== $invoice['bank_account_no']);
     }
 
+    // Tính tiền cần chuyển theo số tiền đã thu và trạng thái hiện tại của hóa đơn.
     public static function amountToCollect(array $invoice): ?string
     {
         $remaining = (string) ($invoice['remaining_amount'] ?? '0');
+        // Hóa đơn đã chuyển nợ sang kỳ sau không hiển thị QR cho khoản nợ cũ.
         $collectible = in_array(strtoupper((string) ($invoice['status'] ?? '')), ['UNPAID', 'PARTIAL', 'OVERDUE'], true);
 
         return $collectible && (float) $remaining > 0 ? $remaining : null;
     }
 
+    // Định dạng tiền khi hiển thị. Không dùng chuỗi hiển thị để lưu vào MySQL.
     public static function formatVnd(?string $amount): string
     {
         [$whole, $fraction] = array_pad(explode('.', $amount ?: '0', 2), 2, '');
@@ -198,23 +213,25 @@ final class Invoice
         return $grouped . (trim($fraction, '0') === '' ? '' : ',' . str_pad($fraction, 2, '0')) . ' ₫';
     }
 
+    // Đọc các khoản tiền và đơn giá đã lưu lúc phát hành.
     public static function details(PDO $db, int $invoiceId): array
     {
-        $stmt = $db->prepare('SELECT * FROM invoice_details WHERE invoice_id = :id ORDER BY id');
-        $stmt->execute(['id' => $invoiceId]);
-        return $stmt->fetchAll();
+        $statement = $db->prepare('SELECT * FROM invoice_details WHERE invoice_id = :id ORDER BY id');
+        $statement->execute(['id' => $invoiceId]);
+        return $statement->fetchAll();
     }
 
+    // Lấy phiếu thu của hóa đơn để người xem đối chiếu từng lần đóng.
     public static function payments(PDO $db, int $invoiceId): array
     {
-        $stmt = $db->prepare('SELECT p.*, u.username AS confirmer_name, holder.username AS recipient_manager_name
+        $statement = $db->prepare('SELECT p.*, u.username AS confirmer_name, holder.username AS recipient_manager_name
             FROM payments p
             LEFT JOIN users u ON u.id = p.confirmed_by
             LEFT JOIN users holder ON holder.id = p.recipient_manager_id
             WHERE p.invoice_id = :id
             ORDER BY p.paid_at DESC, p.id DESC');
-        $stmt->execute(['id' => $invoiceId]);
-        return $stmt->fetchAll();
+        $statement->execute(['id' => $invoiceId]);
+        return $statement->fetchAll();
     }
 
     /**
@@ -245,10 +262,13 @@ final class Invoice
             throw new DomainException("Số ngày ở thực tế cần từ 1 đến {$daysInMonth}.");
         }
 
+        // Lấy giá thuê đã thỏa thuận trong hợp đồng. Nếu ở không đủ tháng, tính theo số ngày.
         $agreedRent = (float) $contract['agreed_rent_price'];
-        $roomAmount = $stayDays === $daysInMonth
-            ? round($agreedRent, 2)
-            : round($agreedRent * $stayDays / $daysInMonth, 0);
+        if ($stayDays === $daysInMonth) {
+            $roomAmount = round($agreedRent, 2);
+        } else {
+            $roomAmount = round($agreedRent * $stayDays / $daysInMonth, 0);
+        }
 
         $details = [[
             'item_name' => sprintf('Tiền thuê phòng %s (T%02d/%d%s)', $contract['room_code'], $month, $year, $stayDays < $daysInMonth ? " - {$stayDays}/{$daysInMonth} ngày" : ''),
@@ -260,67 +280,68 @@ final class Invoice
         ]];
 
         // Điện nước từ bản chốt trong kỳ
-        $readingStmt = $db->prepare('SELECT * FROM utility_readings
+        $findMeterReading = $db->prepare('SELECT * FROM utility_readings
             WHERE contract_id = :cid AND billing_year = :y AND billing_month = :m LIMIT 1');
-        $readingStmt->execute(['cid' => $contractId, 'y' => $year, 'm' => $month]);
-        $reading = $readingStmt->fetch();
+        $findMeterReading->execute(['cid' => $contractId, 'y' => $year, 'm' => $month]);
+        $reading = $findMeterReading->fetch();
 
+        // Giá điện, nước lấy từ bảng giá hiện hành. Mỗi dòng lưu riêng lượng dùng và đơn giá.
         $services = Service::inBuilding($db, $user, $buildingId, true);
         $meterPrices = self::resolveMeterPrices($services);
         $utilityAmount = 0.0;
         if ($reading) {
-            $eOld = (int) $reading['electric_old'];
-            $eNew = (int) $reading['electric_new'];
-            $eQty = max(0, $eNew - $eOld);
-            if ($eQty > 0 && $meterPrices['electric'] === null) {
+            $oldElectricIndex = (int) $reading['electric_old'];
+            $newElectricIndex = (int) $reading['electric_new'];
+            $electricUsage = max(0, $newElectricIndex - $oldElectricIndex);
+            if ($electricUsage > 0 && $meterPrices['electric'] === null) {
                 throw new DomainException('Chưa cấu hình dịch vụ đơn giá Điện (kWh) cho tòa nhà.');
             }
-            $ePrice = $meterPrices['electric'] ?? 0.0;
-            $eSub = round($eQty * $ePrice, 2);
-            $utilityAmount += $eSub;
+            $electricUnitPrice = $meterPrices['electric'] ?? 0.0;
+            $electricSubtotal = round($electricUsage * $electricUnitPrice, 2);
+            $utilityAmount += $electricSubtotal;
             $details[] = [
                 'item_name' => 'Tiền điện',
-                'old_index' => number_format($eOld, 2, '.', ''),
-                'new_index' => number_format($eNew, 2, '.', ''),
-                'quantity' => number_format($eQty, 2, '.', ''),
-                'unit_price_snapshot' => number_format($ePrice, 2, '.', ''),
-                'subtotal' => number_format($eSub, 2, '.', ''),
+                'old_index' => number_format($oldElectricIndex, 2, '.', ''),
+                'new_index' => number_format($newElectricIndex, 2, '.', ''),
+                'quantity' => number_format($electricUsage, 2, '.', ''),
+                'unit_price_snapshot' => number_format($electricUnitPrice, 2, '.', ''),
+                'subtotal' => number_format($electricSubtotal, 2, '.', ''),
             ];
 
-            $wOld = (int) $reading['water_old'];
-            $wNew = (int) $reading['water_new'];
-            $wQty = max(0, $wNew - $wOld);
-            if ($wQty > 0 && $meterPrices['water'] === null) {
+            $oldWaterIndex = (int) $reading['water_old'];
+            $newWaterIndex = (int) $reading['water_new'];
+            $waterUsage = max(0, $newWaterIndex - $oldWaterIndex);
+            if ($waterUsage > 0 && $meterPrices['water'] === null) {
                 throw new DomainException('Chưa cấu hình dịch vụ đơn giá Nước (m3) cho tòa nhà.');
             }
-            $wPrice = $meterPrices['water'] ?? 0.0;
-            $wSub = round($wQty * $wPrice, 2);
-            $utilityAmount += $wSub;
+            $waterUnitPrice = $meterPrices['water'] ?? 0.0;
+            $waterSubtotal = round($waterUsage * $waterUnitPrice, 2);
+            $utilityAmount += $waterSubtotal;
             $details[] = [
                 'item_name' => 'Tiền nước',
-                'old_index' => number_format($wOld, 2, '.', ''),
-                'new_index' => number_format($wNew, 2, '.', ''),
-                'quantity' => number_format($wQty, 2, '.', ''),
-                'unit_price_snapshot' => number_format($wPrice, 2, '.', ''),
-                'subtotal' => number_format($wSub, 2, '.', ''),
+                'old_index' => number_format($oldWaterIndex, 2, '.', ''),
+                'new_index' => number_format($newWaterIndex, 2, '.', ''),
+                'quantity' => number_format($waterUsage, 2, '.', ''),
+                'unit_price_snapshot' => number_format($waterUnitPrice, 2, '.', ''),
+                'subtotal' => number_format($waterSubtotal, 2, '.', ''),
             ];
         }
 
-        // Dịch vụ đăng ký theo hợp đồng
+        // Số lượng dịch vụ cố định lấy từ đăng ký. Dịch vụ theo người nhân thêm số cư dân.
         $contractServices = Service::forContract($db, $contractId);
         $occupants = count(Contract::activeOccupantIds($db, $contractId));
         $serviceAmount = 0.0;
-        foreach ($contractServices as $cs) {
-            $calcType = strtoupper($cs['calc_type'] ?? 'FIXED_ROOM');
-            $qty = (int) ($cs['quantity'] ?? 1);
-            if ($calcType === 'PER_PERSON') {
+        foreach ($contractServices as $registeredService) {
+            $calculationType = strtoupper($registeredService['calc_type'] ?? 'FIXED_ROOM');
+            $qty = (int) ($registeredService['quantity'] ?? 1);
+            if ($calculationType === 'PER_PERSON') {
                 $qty *= max(1, $occupants);
             }
-            $price = (float) $cs['current_price'];
+            $price = (float) $registeredService['current_price'];
             $sub = round($qty * $price, 2);
             $serviceAmount += $sub;
             $details[] = [
-                'item_name' => $cs['name'],
+                'item_name' => $registeredService['name'],
                 'old_index' => null,
                 'new_index' => null,
                 'quantity' => number_format($qty, 2, '.', ''),
@@ -330,7 +351,7 @@ final class Invoice
         }
 
         // Nợ chuyển kỳ từ các hóa đơn chưa tất toán và chưa chuyển nợ
-        $debtSql = "SELECT id, total_amount, COALESCE(paid_amount, 0) AS paid_amount
+        $previousDebtSql = "SELECT id, total_amount, COALESCE(paid_amount, 0) AS paid_amount
             FROM invoices
             WHERE contract_id = :cid
               AND carried_to_invoice_id IS NULL
@@ -338,11 +359,11 @@ final class Invoice
               AND (billing_year < :y1 OR (billing_year = :y2 AND billing_month < :m))
               AND (total_amount - COALESCE(paid_amount, 0)) > 0"
             . ($lockPriorDebt ? ' FOR UPDATE' : '');
-        $debtStmt = $db->prepare($debtSql);
-        $debtStmt->execute(['cid' => $contractId, 'y1' => $year, 'y2' => $year, 'm' => $month]);
+        $findPreviousDebt = $db->prepare($previousDebtSql);
+        $findPreviousDebt->execute(['cid' => $contractId, 'y1' => $year, 'y2' => $year, 'm' => $month]);
         $previousDebt = 0.0;
         $rolloverIds = [];
-        foreach ($debtStmt->fetchAll() as $prior) {
+        foreach ($findPreviousDebt->fetchAll() as $prior) {
             $rem = round((float) $prior['total_amount'] - (float) $prior['paid_amount'], 2);
             if ($rem > 0) {
                 $previousDebt += $rem;
@@ -370,6 +391,7 @@ final class Invoice
         ];
     }
 
+    // Khóa hợp đồng, giữ một hóa đơn cho mỗi kỳ rồi lưu chi tiết và nợ chuyển cùng lúc.
     public static function issue(
         PDO $db,
         User $user,
@@ -393,17 +415,18 @@ final class Invoice
             }
 
             // Kiểm tra đã phát hành kỳ này chưa (idempotent theo hợp đồng + kỳ)
-            $existingStmt = $db->prepare('SELECT * FROM invoices
+            $findExistingInvoice = $db->prepare('SELECT * FROM invoices
                 WHERE contract_id = :cid AND billing_year = :y AND billing_month = :m
                 LIMIT 1 FOR UPDATE');
-            $existingStmt->execute(['cid' => $contractId, 'y' => $year, 'm' => $month]);
-            $existing = $existingStmt->fetch();
+            $findExistingInvoice->execute(['cid' => $contractId, 'y' => $year, 'm' => $month]);
+            $existing = $findExistingInvoice->fetch();
             if ($existing) {
                 $db->commit();
                 return ['invoice' => $existing, 'already_issued' => true];
             }
 
-            $calc = self::calculate($db, $user, $buildingId, $contractId, $year, $month, $discount, $actualStayDays, true);
+            // Tính lại khi phát hành, đồng thời khóa các hóa đơn cũ đang được chuyển nợ.
+            $calculation = self::calculate($db, $user, $buildingId, $contractId, $year, $month, $discount, $actualStayDays, true);
             $roomSlug = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $contract['room_code'])) ?: 'R' . $contract['room_id'];
             $invoiceCode = sprintf('INV-%04d%02d-%s-%d', $year, $month, $roomSlug, $contractId);
             $token = bin2hex(random_bytes(24));
@@ -414,8 +437,9 @@ final class Invoice
                 $dueDate = sprintf('%04d-%02d-05', $nextY, $nextM);
             }
 
-            $status = (float) $calc['total_amount'] <= 0 ? 'PAID' : 'UNPAID';
-            $account = Building::hasOwnerVietQrAccount($building) ? $building : [];
+            $status = (float) $calculation['total_amount'] <= 0 ? 'PAID' : 'UNPAID';
+            // Lưu tài khoản chủ trọ tại thời điểm phát hành để QR, thông báo và đối soát cùng trỏ một nơi.
+            $ownerBank = Building::hasOwnerVietQrAccount($building) ? $building : [];
             $insert = $db->prepare('INSERT INTO invoices (
                     invoice_code, public_token, contract_id, room_id, utility_reading_id,
                     uses_owner_bank, owner_bank_id, owner_bank_account_no, owner_bank_account_name,
@@ -434,43 +458,45 @@ final class Invoice
                 'public_token' => $token,
                 'contract_id' => $contractId,
                 'room_id' => (int) $contract['room_id'],
-                'utility_reading_id' => $calc['utility_reading_id'],
-                'owner_bank_id' => $account['bank_id'] ?? null,
-                'owner_bank_account_no' => $account['bank_account_no'] ?? null,
-                'owner_bank_account_name' => $account['bank_account_name'] ?? null,
+                'utility_reading_id' => $calculation['utility_reading_id'],
+                'owner_bank_id' => $ownerBank['bank_id'] ?? null,
+                'owner_bank_account_no' => $ownerBank['bank_account_no'] ?? null,
+                'owner_bank_account_name' => $ownerBank['bank_account_name'] ?? null,
                 'billing_month' => $month,
                 'billing_year' => $year,
-                'actual_stay_days' => $calc['actual_stay_days'],
-                'room_amount' => $calc['room_amount'],
-                'utility_amount' => $calc['utility_amount'],
-                'service_amount' => $calc['service_amount'],
-                'previous_debt' => $calc['previous_debt'],
-                'discount_or_deduction' => $calc['discount_or_deduction'],
-                'total_amount' => $calc['total_amount'],
+                'actual_stay_days' => $calculation['actual_stay_days'],
+                'room_amount' => $calculation['room_amount'],
+                'utility_amount' => $calculation['utility_amount'],
+                'service_amount' => $calculation['service_amount'],
+                'previous_debt' => $calculation['previous_debt'],
+                'discount_or_deduction' => $calculation['discount_or_deduction'],
+                'total_amount' => $calculation['total_amount'],
                 'status' => $status,
                 'due_date' => $dueDate,
                 'issued_by' => $user->getId(),
             ]);
             $invoiceId = (int) $db->lastInsertId();
 
-            $detStmt = $db->prepare('INSERT INTO invoice_details (
+            // Tạo một câu lệnh dành cho chi tiết, sau đó truyền lần lượt từng khoản đã tính vào.
+            $insertDetail = $db->prepare('INSERT INTO invoice_details (
                     invoice_id, item_name, old_index, new_index, quantity, unit_price_snapshot, subtotal
                 ) VALUES (
                     :invoice_id, :item_name, :old_index, :new_index, :quantity, :unit_price_snapshot, :subtotal
                 )');
-            foreach ($calc['details'] as $line) {
-                $detStmt->execute(['invoice_id' => $invoiceId] + $line);
+            foreach ($calculation['details'] as $line) {
+                $insertDetail->execute(['invoice_id' => $invoiceId] + $line);
             }
 
-            if ($calc['rollover_invoice_ids']) {
-                $placeholders = implode(', ', array_fill(0, count($calc['rollover_invoice_ids']), '?'));
-                $rollStmt = $db->prepare("UPDATE invoices SET carried_to_invoice_id = ?, status = 'ROLLED_OVER' WHERE id IN ($placeholders)");
-                $rollStmt->execute(array_merge([$invoiceId], $calc['rollover_invoice_ids']));
+            // Đánh dấu hóa đơn cũ đã dồn nợ vào hóa đơn này để tránh thu hai lần.
+            if ($calculation['rollover_invoice_ids']) {
+                $placeholders = implode(', ', array_fill(0, count($calculation['rollover_invoice_ids']), '?'));
+                $markPreviousDebt = $db->prepare("UPDATE invoices SET carried_to_invoice_id = ?, status = 'ROLLED_OVER' WHERE id IN ($placeholders)");
+                $markPreviousDebt->execute(array_merge([$invoiceId], $calculation['rollover_invoice_ids']));
             }
 
-            $createdStmt = $db->prepare('SELECT * FROM invoices WHERE id = :id LIMIT 1');
-            $createdStmt->execute(['id' => $invoiceId]);
-            $created = $createdStmt->fetch();
+            $findNewInvoice = $db->prepare('SELECT * FROM invoices WHERE id = :id LIMIT 1');
+            $findNewInvoice->execute(['id' => $invoiceId]);
+            $created = $findNewInvoice->fetch();
 
             $db->commit();
             return ['invoice' => $created, 'already_issued' => false];
@@ -482,6 +508,7 @@ final class Invoice
         }
     }
 
+    // Phát hành theo từng hợp đồng trong tòa để các lỗi nghiệp vụ hiện theo từng mục.
     public static function issueForBuilding(PDO $db, User $user, int $buildingId, int $year, int $month): array
     {
         $contracts = Contract::inBuilding($db, $user, $buildingId, 'ACTIVE');
@@ -500,15 +527,16 @@ final class Invoice
         return ['issued' => $issuedCount, 'existing' => $skippedCount, 'issued_ids' => $issuedIds];
     }
 
+    // Tính nháp các hóa đơn của kỳ được chọn để kiểm tra trước khi phát hành.
     public static function previewBuilding(PDO $db, User $user, int $buildingId, int $year, int $month): array
     {
         $contracts = Contract::inBuilding($db, $user, $buildingId, 'ACTIVE');
-        $existingStmt = $db->prepare('SELECT contract_id, id, invoice_code, total_amount, status
+        $findExistingInvoice = $db->prepare('SELECT contract_id, id, invoice_code, total_amount, status
             FROM invoices WHERE room_id IN (SELECT id FROM rooms WHERE building_id = :b)
               AND billing_year = :y AND billing_month = :m');
-        $existingStmt->execute(['b' => $buildingId, 'y' => $year, 'm' => $month]);
+        $findExistingInvoice->execute(['b' => $buildingId, 'y' => $year, 'm' => $month]);
         $existingByContract = [];
-        foreach ($existingStmt->fetchAll() as $inv) {
+        foreach ($findExistingInvoice->fetchAll() as $inv) {
             $existingByContract[(int) $inv['contract_id']] = $inv;
         }
 
@@ -526,12 +554,12 @@ final class Invoice
                 continue;
             }
             try {
-                $calc = self::calculate($db, $user, $buildingId, $cid, $year, $month);
+                $calculation = self::calculate($db, $user, $buildingId, $cid, $year, $month);
                 $items[] = [
                     'contract' => $c,
-                    'status' => $calc['utility_reading_id'] === null ? 'MISSING_METER' : 'READY',
+                    'status' => $calculation['utility_reading_id'] === null ? 'MISSING_METER' : 'READY',
                     'existing' => null,
-                    'calc' => $calc,
+                    'calc' => $calculation,
                     'error' => null,
                 ];
             } catch (DomainException $e) {
@@ -547,6 +575,7 @@ final class Invoice
         return $items;
     }
 
+    // Tìm giá điện và nước từ bảng dịch vụ đang hoạt động của tòa nhà.
     private static function resolveMeterPrices(array $services): array
     {
         $electric = null;

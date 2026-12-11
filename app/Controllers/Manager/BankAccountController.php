@@ -1,5 +1,7 @@
 <?php
 
+// Quản lý lưu tài khoản của mình để đối chiếu các hóa đơn sử dụng luồng thu cũ.
+
 namespace App\Controllers\Manager;
 
 use App\Core\Config;
@@ -15,6 +17,7 @@ require_once __DIR__ . '/../../Models/ManagerBankAccount.php';
 
 final class BankAccountController
 {
+    // Kiểm tra vai trò và mã chống giả mạo trước khi lưu. GET hiển thị dữ liệu hiện có.
     public static function show(): void
     {
         $manager = AuthMiddleware::requireRole('manager');

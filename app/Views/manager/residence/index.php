@@ -1,5 +1,7 @@
 <?php
 
+// Hiển thị cư trú R2 và phương tiện theo bộ lọc. Tệp xuất dùng cùng tham số đang chọn.
+
 use App\Core\Config;
 use App\Core\Form;
 use App\Model\Residence;

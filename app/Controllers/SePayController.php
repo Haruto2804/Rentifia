@@ -1,5 +1,7 @@
 <?php
 
+// Xác thực webhook ở cửa vào HTTP. Model SePayTransaction chịu trách nhiệm đối chiếu với hóa đơn.
+
 namespace App\Controllers;
 
 use App\Core\Config;
@@ -22,25 +24,38 @@ final class SePayController
 
     public static function webhook(): void
     {
+        // Thiếu khóa HMAC thì điểm nhận webhook chưa sẵn sàng.
         $secret = Config::get('SEPAY_WEBHOOK_SECRET');
         if (trim($secret) === '') {
             self::reply(503);
             return;
         }
-        $body = file_get_contents('php://input', false, null, 0, self::MAX_BODY + 1);
-        if ($body === false || strlen($body) > self::MAX_BODY) {
+        // Giữ nguyên nội dung HTTP để xác minh chữ ký. Đọc thêm một byte để phát hiện quá giới hạn.
+        $requestBody = file_get_contents('php://input', false, null, 0, self::MAX_BODY + 1);
+        if ($requestBody === false || strlen($requestBody) > self::MAX_BODY) {
             self::reply(413);
             return;
         }
 
         $timestamp = $_SERVER['HTTP_X_SEPAY_TIMESTAMP'] ?? '';
-        $signature = $_SERVER['HTTP_X_SEPAY_SIGNATURE'] ?? '';
-        if (!preg_match('/^[0-9]{10}$/D', $timestamp) || abs(time() - (int) $timestamp) > 300
-            || !hash_equals('sha256=' . hash_hmac('sha256', $timestamp . '.' . $body, $secret), $signature)) {
+        $receivedSignature = $_SERVER['HTTP_X_SEPAY_SIGNATURE'] ?? '';
+
+        // SePay gửi thời gian Unix tính theo giây. Chấp nhận độ lệch tối đa 5 phút.
+        if (!preg_match('/^[0-9]{10}$/D', $timestamp) || abs(time() - (int) $timestamp) > 300) {
             self::reply(401);
             return;
         }
-        $payload = json_decode($body, true);
+
+        // Tính chữ ký từ thời gian, dấu chấm và đúng nội dung giao dịch đã nhận.
+        $signedMessage = $timestamp . '.' . $requestBody;
+        $expectedSignature = 'sha256=' . hash_hmac('sha256', $signedMessage, $secret);
+        if (!hash_equals($expectedSignature, $receivedSignature)) {
+            self::reply(401);
+            return;
+        }
+
+        // Chỉ giải mã và kiểm tra dữ liệu giao dịch sau khi chữ ký đã khớp.
+        $payload = json_decode($requestBody, true);
         if (!is_array($payload) || !is_int($payload['id'] ?? null) || $payload['id'] < 0
             || !in_array($payload['transferType'] ?? null, ['in', 'out'], true)) {
             self::reply(422);
@@ -53,7 +68,10 @@ final class SePayController
             return;
         }
         try {
-            SePayTransaction::receive(Database::getConnection(), self::transfer($payload));
+            // Model tự tìm hóa đơn hoặc lưu lý do cần kiểm tra cho Admin.
+            $db = Database::getConnection();
+            $transfer = self::transfer($payload);
+            SePayTransaction::receive($db, $transfer);
             self::reply(200);
         } catch (InvalidArgumentException) {
             self::reply(422);
@@ -63,6 +81,7 @@ final class SePayController
         }
     }
 
+    // Admin xem các báo có mới nhất. Model đọc dư một hàng để xác định có trang tiếp theo.
     public static function index(): void
     {
         AuthMiddleware::requireRole('admin');
@@ -82,6 +101,7 @@ final class SePayController
 
     private static function transfer(array $payload): array
     {
+        // Kiểm tra tiền VND nguyên, thời điểm theo giờ Việt Nam và tài khoản trên báo có.
         $amount = $payload['transferAmount'] ?? null;
         $date = self::field($payload, 'transactionDate', 19);
         if (!preg_match('/^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/D', $date)) {
@@ -96,6 +116,7 @@ final class SePayController
             throw new InvalidArgumentException('Invalid SePay transfer.');
         }
 
+        // Đổi tên các trường do SePay gửi sang tên cột mà model sẽ lưu trong MySQL.
         return [
             'sepay_id' => $payload['id'],
             'gateway' => $gateway,
@@ -108,6 +129,7 @@ final class SePayController
         ];
     }
 
+    // Nhận trường chuỗi trong JSON và kiểm tra độ dài. Trường tùy chọn bị thiếu dùng chuỗi rỗng.
     private static function field(array $payload, string $key, int $limit, bool $optional = false): string
     {
         $value = $payload[$key] ?? ($optional ? '' : null);
@@ -117,6 +139,7 @@ final class SePayController
         return trim($value);
     }
 
+    // Trả mã HTTP cùng nội dung JSON để SePay phân biệt xử lý thành công với lỗi.
     private static function reply(int $status): void
     {
         http_response_code($status);

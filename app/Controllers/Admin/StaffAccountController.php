@@ -1,5 +1,7 @@
 <?php
 
+// Admin cấp tài khoản làm việc cho chủ trọ và quản lý tòa nhà.
+
 namespace App\Controllers\Admin;
 
 use App\Core\Config;
@@ -10,6 +12,7 @@ require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 
 final class StaffAccountController
 {
+    // Đọc biểu mẫu, kiểm tra quyền, dữ liệu trùng và băm mật khẩu trước khi tạo tài khoản.
     public static function index(): void
     {
         $admin = AuthMiddleware::requireRole('admin');
@@ -73,12 +76,14 @@ final class StaffAccountController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Chỉ nhận chuỗi từ POST để một trường bị gửi thành mảng không lọt vào kiểm tra đăng ký.
     private static function field(string $key): string
     {
         $value = $_POST[$key] ?? '';
         return is_string($value) ? $value : '';
     }
 
+    // Áp cùng quy tắc tên đăng nhập, email, vai trò và mật khẩu khi cấp tài khoản.
     private static function validate(array $values, string $password): array
     {
         $errors = [];
@@ -98,6 +103,7 @@ final class StaffAccountController
         return $errors;
     }
 
+    // Kiểm tra cả tên đăng nhập lẫn email vì chúng là hai trường định danh duy nhất.
     private static function alreadyExists(UserController $accounts, array $values): bool
     {
         return $accounts->findByUsername($values['username']) !== null

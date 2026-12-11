@@ -1,5 +1,7 @@
 <?php
 
+// Tạo tài khoản và dữ liệu mẫu khi được gọi từ CLI với cờ --demo trong môi trường local hoặc test.
+
 use App\Core\Config;
 use App\Core\Database;
 

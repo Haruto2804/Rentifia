@@ -1,5 +1,7 @@
 <?php
 
+// Liệt kê hóa đơn của tài khoản đang đăng nhập và dẫn vào từng trang chi tiết.
+
 use App\Core\Config;
 use App\Model\Invoice;
 

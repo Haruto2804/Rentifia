@@ -1,5 +1,7 @@
 <?php
 
+// Vẽ lưới phòng theo tầng từ dữ liệu controller, dùng trạng thái để lọc và gắn nhãn.
+
 use App\Core\Config;
 use App\Core\Form;
 use App\Model\Room;

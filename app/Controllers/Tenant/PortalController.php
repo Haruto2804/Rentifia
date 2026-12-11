@@ -1,5 +1,7 @@
 <?php
 
+// Hiển thị hợp đồng, hóa đơn và phản ánh của chính tài khoản khách thuê đang đăng nhập.
+
 namespace App\Controllers\Tenant;
 
 use App\Core\Config;
@@ -21,6 +23,7 @@ require_once __DIR__ . '/../../Models/Feedback.php';
 
 final class PortalController
 {
+    // Dùng ID tài khoản hiện tại để tra hợp đồng người thuê có quyền thấy.
     public static function contracts(): void
     {
         $user = AuthMiddleware::requireRole('tenant');
@@ -32,6 +35,7 @@ final class PortalController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Lấy danh sách hóa đơn qua quan hệ từ tài khoản đến hồ sơ và hợp đồng.
     public static function invoices(): void
     {
         $user = AuthMiddleware::requireRole('tenant');
@@ -43,6 +47,7 @@ final class PortalController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Xác nhận quyền đối với ID hóa đơn rồi mới lấy chi tiết, ảnh và mã thanh toán.
     public static function invoiceShow(): void
     {
         $user = AuthMiddleware::requireRole('tenant');
@@ -63,6 +68,7 @@ final class PortalController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Tách gửi phản ánh từ POST khỏi xem lịch sử của người thuê trên GET.
     public static function feedbacks(): void
     {
         $user = AuthMiddleware::requireRole('tenant');

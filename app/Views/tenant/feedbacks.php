@@ -1,5 +1,7 @@
 <?php
 
+// Hiển thị lịch sử phản ánh và biểu mẫu gửi về phòng, hóa đơn mà người thuê được chọn.
+
 use App\Core\Form;
 use App\Model\Feedback;
 

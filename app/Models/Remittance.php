@@ -1,5 +1,7 @@
 <?php
 
+// Theo dõi khoản đã thu, đã nộp và còn phải chuyển giữa quản lý và chủ trọ.
+
 namespace App\Model;
 
 use DateTimeImmutable;
@@ -20,6 +22,7 @@ final class Remittance
     ];
     public const PAGE_SIZE = 30;
 
+    // Tổng hợp số dư theo quyền và tòa nhà từ phiếu thu cùng các khoản nộp.
     public static function balances(PDO $db, User $user, ?int $buildingId = null): array
     {
         $managerId = self::managerScope($user);
@@ -51,6 +54,7 @@ final class Remittance
         return $query->fetchAll();
     }
 
+    // Đọc lịch sử báo nộp theo trang và đúng phạm vi được phép xem.
     public static function history(PDO $db, User $user, ?int $buildingId, int $page): array
     {
         [$scope, $params] = self::scope('m.building_id', 'm.manager_id', $buildingId, self::managerScope($user));
@@ -62,6 +66,7 @@ final class Remittance
         return $query->fetchAll();
     }
 
+    // Đọc các phiếu thu liên quan đến khoản tiền quản lý đang giữ.
     public static function receipts(PDO $db, User $user, ?int $buildingId, int $page): array
     {
         [$scope, $params] = self::scope('b.id', 'p.recipient_manager_id', $buildingId, self::managerScope($user));
@@ -75,6 +80,7 @@ final class Remittance
         return $query->fetchAll();
     }
 
+    // Cho chủ trọ đối chiếu các khoản đã ghi nhận trực tiếp vào bên nhận chủ trọ.
     public static function ownerReceipts(PDO $db, User $owner, ?int $buildingId = null): array
     {
         if (self::managerScope($owner) !== null) {
@@ -89,11 +95,13 @@ final class Remittance
         return $query->fetch();
     }
 
+    // Định danh tài khoản nhận dựa trên thông tin gửi trong biểu mẫu nộp tiền.
     public static function destinationKey(array $destination): string
     {
         return hash('sha256', implode("\n", [$destination['bank_id'], $destination['bank_account_no'], $destination['bank_account_name']]));
     }
 
+    // Khóa dữ liệu liên quan trước khi kiểm tra tiền còn phải nộp và tạo báo nộp.
     public static function submit(PDO $db, User $manager, int $buildingId, array $input): void
     {
         $managerId = self::managerScope($manager);
@@ -156,6 +164,7 @@ final class Remittance
         }
     }
 
+    // Kiểm tra vai trò chủ trọ và trạng thái chờ trước khi duyệt hoặc từ chối.
     public static function review(PDO $db, User $owner, int $remittanceId, string $decision, string $note): void
     {
         if (self::managerScope($owner) !== null || !in_array($decision, ['CONFIRMED', 'REJECTED'], true)) {
@@ -172,6 +181,7 @@ final class Remittance
         }
     }
 
+    // Manager chỉ thấy dữ liệu của mình. Admin có thể đọc theo tòa hoặc toàn bộ.
     private static function managerScope(User $user): ?int
     {
         return match (strtolower($user->getRole())) {
@@ -181,6 +191,7 @@ final class Remittance
         };
     }
 
+    // Dựng điều kiện SQL cho bộ lọc tòa nhà và quản lý đã xác định.
     private static function scope(string $buildingColumn, string $managerColumn, ?int $buildingId, ?int $managerId): array
     {
         $sql = '';
@@ -196,6 +207,7 @@ final class Remittance
         return [$sql, $params];
     }
 
+    // Tính giới hạn và độ dời từ số trang để danh sách tải theo từng phần.
     private static function pageLimit(int $page): string
     {
         $limit = self::PAGE_SIZE + 1;

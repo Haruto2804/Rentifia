@@ -1,4 +1,7 @@
 <?php
+
+// Theo dõi luồng đăng nhập, đăng ký bằng OTP và đăng xuất. Session nối các bước giữa nhiều yêu cầu
+// HTTP.
 namespace App\Controllers\Auth;
 
 use App\Controllers\Admin\UserController;
@@ -19,11 +22,13 @@ class AuthController
 
         $this->userController = new UserController();
     }
+    // Dùng lại view đăng nhập cho liên kết cũ và form gửi thông tin đăng nhập.
     public function showLoginForm()
     {
         $basePath = Config::basePath();
         require_once __DIR__ . '/../../Views/auth/login.php';
     }
+    // Tìm tài khoản rồi kiểm tra trạng thái, mật khẩu đã băm và trang đích theo vai trò.
     public function login()
     {
 
@@ -373,6 +378,7 @@ class AuthController
         return true;
     }
 
+    // Kết thúc phiên để trình duyệt không còn dùng lại quyền của tài khoản vừa đăng xuất.
     public static function logout(): void
     {
         if (session_status() === PHP_SESSION_NONE) {

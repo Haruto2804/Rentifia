@@ -1,5 +1,7 @@
 <?php
 
+// Đọc và lưu phòng theo tòa nhà, tầng, trạng thái và sức chứa.
+
 namespace App\Model;
 
 use DomainException;
@@ -18,6 +20,7 @@ final class Room
         'MAINTENANCE' => 'Bảo trì',
     ];
 
+    // Các nơi gọi xác định quyền tòa nhà trước. Hàm này chỉ trả phòng trong tòa được truyền vào.
     public static function inBuilding(PDO $db, int $buildingId, ?int $floorId = null, string $status = '', ?int $id = null, bool $lock = false): array
     {
         $conditions = ['f.building_id = :building'];
@@ -41,6 +44,7 @@ final class Room
         return $statement->fetchAll();
     }
 
+    // Kiểm tra quyền và tầng thuộc tòa, rồi lưu mã phòng, đơn giá và sức chứa.
     public static function save(PDO $db, User $user, int $buildingId, ?int $roomId, array $values): void
     {
         $db->beginTransaction();
@@ -80,6 +84,7 @@ final class Room
         }
     }
 
+    // Chỉ xóa phòng theo quyền Admin khi phòng và dữ liệu liên kết đáp ứng quy tắc xóa.
     public static function delete(PDO $db, User $admin, int $buildingId, int $id): void
     {
         $db->beginTransaction();
@@ -109,6 +114,7 @@ final class Room
         }
     }
 
+    // Đếm người đang ở để kiểm tra sức chứa khi sửa thông tin phòng.
     private static function activeOccupants(PDO $db, int $roomId): int
     {
         $active = "c.room_id = ? AND c.status = 'ACTIVE' AND (c.start_date IS NULL OR c.start_date <= CURRENT_DATE)

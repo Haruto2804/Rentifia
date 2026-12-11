@@ -1,5 +1,7 @@
 <?php
 
+// Phiếu chỉ đọc từ token công khai. View hiển thị số tiền và ảnh VietQR do controller chuẩn bị.
+
 use App\Core\Config;
 use App\Model\Invoice;
 use App\Services\InvoiceVietQr;

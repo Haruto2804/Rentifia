@@ -1,5 +1,7 @@
 <?php
 
+// Lưu phản ánh của khách thuê và phản hồi xử lý từ nhân sự của tòa nhà.
+
 namespace App\Model;
 
 use DomainException;
@@ -24,6 +26,7 @@ final class Feedback
         'REJECTED' => 'Từ chối',
     ];
 
+    // Ghép phản ánh với phòng và dùng đúng điều kiện về tòa nhà, trạng thái.
     public static function inBuilding(PDO $db, User $user, int $buildingId, string $status = ''): array
     {
         if (!Building::visible($db, $user, $buildingId)) {
@@ -35,7 +38,7 @@ final class Feedback
             $conditions[] = 'UPPER(fb.status) = :status';
             $params['status'] = strtoupper($status);
         }
-        $stmt = $db->prepare('SELECT fb.*, r.room_code, t.full_name AS tenant_name, i.invoice_code, u.username AS handler_name
+        $statement = $db->prepare('SELECT fb.*, r.room_code, t.full_name AS tenant_name, i.invoice_code, u.username AS handler_name
             FROM feedbacks fb
             JOIN rooms r ON r.id = fb.room_id
             JOIN tenants t ON t.id = fb.tenant_id
@@ -43,13 +46,14 @@ final class Feedback
             LEFT JOIN users u ON u.id = fb.handled_by
             WHERE ' . implode(' AND ', $conditions) . '
             ORDER BY fb.id DESC');
-        $stmt->execute($params);
-        return $stmt->fetchAll();
+        $statement->execute($params);
+        return $statement->fetchAll();
     }
 
+    // Chỉ lấy phản ánh được tạo từ hồ sơ gắn với tài khoản hiện tại.
     public static function forAccount(PDO $db, int $userId): array
     {
-        $stmt = $db->prepare('SELECT fb.*, r.room_code, b.name AS building_name, i.invoice_code
+        $statement = $db->prepare('SELECT fb.*, r.room_code, b.name AS building_name, i.invoice_code
             FROM feedbacks fb
             JOIN tenants t ON t.id = fb.tenant_id
             JOIN rooms r ON r.id = fb.room_id
@@ -58,10 +62,11 @@ final class Feedback
             LEFT JOIN invoices i ON i.id = fb.invoice_id
             WHERE t.user_id = :user_id
             ORDER BY fb.id DESC');
-        $stmt->execute(['user_id' => $userId]);
-        return $stmt->fetchAll();
+        $statement->execute(['user_id' => $userId]);
+        return $statement->fetchAll();
     }
 
+    // Kiểm tra quan hệ cư trú và hóa đơn liên quan trước khi ghi phản ánh.
     public static function createForTenant(PDO $db, User $tenantUser, int $roomId, ?int $invoiceId, string $type, string $content): int
     {
         $type = strtoupper(trim($type));
@@ -99,9 +104,9 @@ final class Feedback
             }
         }
 
-        $stmt = $db->prepare("INSERT INTO feedbacks (tenant_id, room_id, invoice_id, type, content, status)
+        $statement = $db->prepare("INSERT INTO feedbacks (tenant_id, room_id, invoice_id, type, content, status)
             VALUES (:tenant_id, :room_id, :invoice_id, :type, :content, 'PENDING')");
-        $stmt->execute([
+        $statement->execute([
             'tenant_id' => $tenantId,
             'room_id' => $roomId,
             'invoice_id' => $invoiceId,
@@ -111,6 +116,7 @@ final class Feedback
         return (int) $db->lastInsertId();
     }
 
+    // Kiểm tra quyền tòa nhà và phản ánh tồn tại trước khi lưu nội dung trả lời.
     public static function reply(PDO $db, User $user, int $buildingId, int $feedbackId, string $status, string $reply): void
     {
         $status = strtoupper(trim($status));
@@ -123,18 +129,18 @@ final class Feedback
             if (!Building::visible($db, $user, $buildingId, true)) {
                 throw new DomainException('Tòa nhà không còn trong phạm vi quản lý.');
             }
-            $stmt = $db->prepare('UPDATE feedbacks fb
+            $statement = $db->prepare('UPDATE feedbacks fb
                 JOIN rooms r ON r.id = fb.room_id
                 SET fb.status = :status, fb.manager_reply = :reply, fb.handled_by = :handler
                 WHERE fb.id = :id AND r.building_id = :building');
-            $stmt->execute([
+            $statement->execute([
                 'status' => $status,
                 'reply' => trim($reply) === '' ? null : trim($reply),
                 'handler' => $user->getId(),
                 'id' => $feedbackId,
                 'building' => $buildingId,
             ]);
-            if ($stmt->rowCount() === 0) {
+            if ($statement->rowCount() === 0) {
                 throw new DomainException('Không tìm thấy phản ánh trong tòa nhà.');
             }
             $db->commit();

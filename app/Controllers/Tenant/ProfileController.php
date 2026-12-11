@@ -1,5 +1,7 @@
 <?php
 
+// Mở hồ sơ liên kết với tài khoản hiện tại và cho phép cập nhật thông tin liên hệ.
+
 namespace App\Controllers\Tenant;
 
 use App\Core\Config;
@@ -16,6 +18,7 @@ require_once __DIR__ . '/../../Models/Tenant.php';
 
 final class ProfileController
 {
+    // Tìm hồ sơ theo ID tài khoản thay vì nhận ID hồ sơ từ biểu mẫu.
     public static function show(): void
     {
         $user = AuthMiddleware::requireRole('tenant');

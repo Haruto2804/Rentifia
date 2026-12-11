@@ -1,5 +1,7 @@
 <?php
 
+// Liệt kê các tòa nhà tài khoản quản lý hiện tại được phép thao tác.
+
 namespace App\Controllers\Manager;
 
 use App\Core\Config;

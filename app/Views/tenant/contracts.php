@@ -1,5 +1,7 @@
 <?php
 
+// Hiển thị hợp đồng của khách thuê đã được lọc theo tài khoản ở controller.
+
 use App\Model\Contract;
 
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';

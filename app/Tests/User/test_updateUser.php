@@ -1,5 +1,7 @@
 <?php
 
+// Kịch bản sửa thuộc tính của một tài khoản bằng UserController trên dữ liệu thử.
+
 // 1. Nạp Database, Model và Controller (Lùi 2 cấp từ app/Tests/User về app/)
 require_once __DIR__ . '/../../Core/Database.php';
 require_once __DIR__ . '/../../Models/User.php';

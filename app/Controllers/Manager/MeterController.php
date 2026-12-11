@@ -1,5 +1,7 @@
 <?php
 
+// Quản lý nhập và hiệu chỉnh chỉ số điện nước. Model kiểm tra hợp đồng, kỳ và điều kiện được sửa.
+
 namespace App\Controllers\Manager;
 
 use App\Core\Config;
@@ -20,14 +22,15 @@ require_once __DIR__ . '/../../Services/MeterImages.php';
 
 final class MeterController
 {
+    // Lấy chỉ số kỳ trước để điền bảng nhập. POST xử lý các dòng đã chọn của cùng tòa nhà.
     public static function index(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $ctx = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
-        $buildings = $ctx['buildings'];
-        $buildingId = $ctx['building_id'];
-        $building = $ctx['building'];
+        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildings = $buildingContext['buildings'];
+        $buildingId = $buildingContext['building_id'];
+        $building = $buildingContext['building'];
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
@@ -85,6 +88,7 @@ final class MeterController
                                     $images[$kind] = $key;
                                 }
                             }
+                            // Model tra chỉ số cũ và kiểm tra hợp đồng trước khi ghi dòng trong bảng chốt.
                             UtilityReading::record($db, $user, $buildingId, $cid, $pYear, $pMonth, (int) $eRaw, (int) $wRaw, $images);
                             $stored = true;
                             $savedCount++;
@@ -126,6 +130,7 @@ final class MeterController
                                 $images[$kind] = $key;
                             }
                         }
+                        // Luồng chốt một phòng dùng cùng điều kiện nghiệp vụ với chốt hàng loạt.
                         UtilityReading::record($db, $user, $buildingId, $contractId, $pYear, $pMonth, (int) $eNew, (int) $wNew, $images);
                         $stored = true;
                         $_SESSION['meter_notice'] = "Đã chốt chỉ số điện/nước kỳ {$pMonth}/{$pYear}.";
@@ -183,6 +188,7 @@ final class MeterController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Ghép chỉ số sửa, lý do và ảnh mới với bản chốt mà người dùng được phép mở.
     public static function adjust(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -263,6 +269,7 @@ final class MeterController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Kiểm tra quyền xem bản chốt trước khi trả ảnh công tơ cho trình duyệt.
     public static function image(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin', 'tenant']);
@@ -278,6 +285,7 @@ final class MeterController
         echo 'Không tìm thấy ảnh công tơ trong phạm vi của bạn.';
     }
 
+    // Đổi dữ liệu nhiều tệp của PHP thành một phần tử upload theo dòng nhập.
     private static function extractBatchFile(?array $bucket, string $key): ?array
     {
         if ($bucket === null || !isset($bucket['name'][$key])) {

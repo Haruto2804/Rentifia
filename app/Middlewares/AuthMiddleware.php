@@ -1,5 +1,7 @@
 <?php
 
+// Đọc lại tài khoản từ session và kiểm tra vai trò trước khi controller thực hiện nghiệp vụ.
+
 namespace App\Middlewares;
 
 use App\Controllers\Admin\UserController;
@@ -19,10 +21,12 @@ class AuthMiddleware
             return null;
         }
 
-        $id = filter_var($_SESSION['user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        $user = $id === false ? null : (new UserController())->findById($id);
+        // Session lưu ID. Đọc lại tài khoản để lấy vai trò và trạng thái khóa mới nhất.
+        $userId = filter_var($_SESSION['user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $user = $userId === false ? null : (new UserController())->findById($userId);
 
         if ($user === null || !$user->getIsActive() || self::dashboardUrl($user->getRole()) === null) {
+            // Hủy phiên cũ nếu tài khoản đã bị xóa, bị khóa hoặc có vai trò ngoài hệ thống.
             $_SESSION = [];
             session_regenerate_id(true);
             $_SESSION['flash_error'] = 'Phiên đăng nhập không còn hiệu lực. Vui lòng đăng nhập lại.';
@@ -38,6 +42,7 @@ class AuthMiddleware
 
     public static function requireRole(string|array $allowedRoles): User
     {
+        // Controller gọi hàm này trước khi đọc dữ liệu hoặc nhận thay đổi từ biểu mẫu.
         $user = self::currentUser();
         if ($user === null) {
             $_SESSION['flash_error'] ??= 'Vui lòng đăng nhập để truy cập trang này!';
@@ -45,8 +50,9 @@ class AuthMiddleware
             exit;
         }
 
-        $roles = array_map('strtolower', (array) $allowedRoles);
-        if (!in_array(strtolower($user->getRole()), $roles, true)) {
+        $normalizedRoles = array_map('strtolower', (array) $allowedRoles);
+        $userRole = strtolower($user->getRole());
+        if (!in_array($userRole, $normalizedRoles, true)) {
             header('Location: ' . Config::url('/app/Views/unauthorized.php'));
             exit;
         }
@@ -54,6 +60,7 @@ class AuthMiddleware
         return $user;
     }
 
+    // Ánh xạ từng vai trò hợp lệ tới bảng điều hành tương ứng.
     public static function dashboardUrl(string $role): ?string
     {
         $path = match (strtolower($role)) {
@@ -66,6 +73,7 @@ class AuthMiddleware
         return $path === null ? null : Config::url($path);
     }
 
+    // Tài khoản đã đăng nhập được điều hướng về bảng điều hành khi mở lại trang khách.
     public static function requireGuest(): void
     {
         $user = self::currentUser();

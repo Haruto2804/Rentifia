@@ -1,5 +1,7 @@
 <?php
 
+// Hiển thị bản tính nháp và hóa đơn đã phát hành theo tòa và kỳ trước khi quản lý thao tác.
+
 use App\Core\Config;
 use App\Core\Form;
 use App\Model\Invoice;

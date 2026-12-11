@@ -1,5 +1,7 @@
 <?php
 
+// Tổng hợp số phòng, doanh thu hóa đơn, tiền thực thu và công nợ theo bộ lọc.
+
 namespace App\Model;
 
 use PDO;
@@ -8,6 +10,7 @@ require_once __DIR__ . '/Building.php';
 
 final class Report
 {
+    // Xác định các tòa người dùng được phép xem trước khi cộng số liệu theo kỳ.
     public static function summary(PDO $db, User $user, ?int $buildingId = null, ?int $year = null, ?int $month = null): array
     {
         $buildings = Building::inventory($db, $user, $buildingId);

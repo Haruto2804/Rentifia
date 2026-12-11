@@ -1,5 +1,7 @@
 <?php
 
+// Admin ghép hồ sơ cư dân với tài khoản Tenant để lần đăng nhập sau mở đúng dữ liệu người thuê.
+
 namespace App\Controllers\Admin;
 
 use App\Core\Config;
@@ -16,6 +18,7 @@ require_once __DIR__ . '/../../Models/Tenant.php';
 
 final class TenantLinkController
 {
+    // Tách thao tác gắn tài khoản từ POST khỏi việc dựng danh sách để chọn trên GET.
     public static function index(): void
     {
         AuthMiddleware::requireRole('admin');

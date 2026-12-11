@@ -1,5 +1,7 @@
 <?php
 
+// Hiển thị chi tiết hợp đồng và các biểu mẫu riêng cho cọc, thành viên, gia hạn và thanh lý.
+
 use App\Core\Config;
 use App\Core\Form;
 use App\Model\Contract;

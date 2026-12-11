@@ -1,5 +1,7 @@
 <?php
 
+// Dựng danh sách hợp đồng trong tòa đang chọn và hiển thị trạng thái theo bộ lọc.
+
 use App\Core\Config;
 use App\Model\Contract;
 

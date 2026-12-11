@@ -1,5 +1,7 @@
 <?php
 
+// Bảng định tuyến liên kết đường dẫn và phương thức HTTP với controller hoặc view.
+
 use App\Controllers\Admin\BuildingController;
 use App\Controllers\Admin\StaffAccountController;
 use App\Controllers\Admin\TenantLinkController;
@@ -38,6 +40,7 @@ require_once __DIR__ . '/../app/Controllers/SePayController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/PortalController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/ProfileController.php';
 
+// Các trang có tệp PHP làm điểm vào. Mảng của từng trang ghi phương thức HTTP cho phép.
 $home = '/app/Views/index.php';
 $views = [
     $home => ['GET', 'HEAD'],
@@ -58,6 +61,7 @@ foreach ($views as $uri => $methods) {
     $routes[$uri] = [$methods, $uri];
 }
 
+// Các route sau chuyển yêu cầu đến controller để kiểm tra quyền và đọc dữ liệu.
 $routes['/app/Views/admin/dashboard/index.php'] = [['GET', 'HEAD'], [DashboardController::class, 'admin']];
 $routes['/app/Views/manager/dashboard/index.php'] = [['GET', 'HEAD'], [DashboardController::class, 'manager']];
 $routes['/app/Views/tenant/dashboard/index.php'] = [['GET', 'HEAD'], [DashboardController::class, 'tenant']];
@@ -96,6 +100,7 @@ $routes['/manager/meters'] = [['GET', 'HEAD', 'POST'], [MeterController::class, 
 $routes['/app/Views/manager/meters/index.php'] = $routes['/manager/meters'];
 $routes['/manager/meters/adjust'] = [['GET', 'HEAD', 'POST'], [MeterController::class, 'adjust']];
 $routes['/manager/meters/image'] = [['GET', 'HEAD'], [MeterController::class, 'image']];
+// Lập hóa đơn, ghi phiếu thu và tiếp nhận báo có. POST đi vào hàm xử lý tương ứng.
 $routes['/manager/invoices'] = [['GET', 'HEAD', 'POST'], [InvoiceController::class, 'index']];
 $routes['/app/Views/manager/invoices/index.php'] = $routes['/manager/invoices'];
 $routes['/manager/invoices/show'] = [['GET', 'HEAD', 'POST'], [InvoiceController::class, 'show']];
@@ -108,6 +113,7 @@ $routes['/webhooks/sepay'] = [['POST'], [SePayController::class, 'webhook']];
 $routes['/manager/feedbacks'] = [['GET', 'HEAD', 'POST'], [OperationsController::class, 'feedbacks']];
 $routes['/manager/reports'] = [['GET', 'HEAD'], [OperationsController::class, 'reports']];
 $routes['/app/Views/manager/reports/index.php'] = $routes['/manager/reports'];
+// Phiếu báo tiền công khai chỉ đọc bằng token. Các trang Tenant dùng tài khoản đã đăng nhập.
 $routes['/invoice'] = [['GET', 'HEAD'], [PublicInvoiceController::class, 'show']];
 $routes['/tenant/contracts'] = [['GET', 'HEAD'], [PortalController::class, 'contracts']];
 $routes['/tenant/invoices'] = [['GET', 'HEAD'], [PortalController::class, 'invoices']];

@@ -1,4 +1,6 @@
 <?php
+
+// Công cụ kiểm tra phiên làm việc khi phát triển trên máy cục bộ.
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }

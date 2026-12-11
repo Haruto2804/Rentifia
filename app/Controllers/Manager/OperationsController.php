@@ -1,5 +1,7 @@
 <?php
 
+// Tiếp nhận thao tác ghi phiếu thu, phản hồi cư dân và xem báo cáo của chủ trọ hoặc quản lý.
+
 namespace App\Controllers\Manager;
 
 use App\Core\Config;
@@ -20,6 +22,7 @@ require_once __DIR__ . '/../../Models/Report.php';
 
 final class OperationsController
 {
+    // Đọc số tiền và phương thức từ POST, sau đó để Payment kiểm tra công nợ và lập phiếu.
     public static function recordPayment(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -50,14 +53,15 @@ final class OperationsController
         header('Location: ' . Config::url('/manager/invoices/show?id=' . $invoiceId), true, 303);
     }
 
+    // Quản lý trả lời và chuyển trạng thái phản ánh theo đúng tòa nhà được giao.
     public static function feedbacks(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $ctx = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
-        $buildings = $ctx['buildings'];
-        $buildingId = $ctx['building_id'];
-        $building = $ctx['building'];
+        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildings = $buildingContext['buildings'];
+        $buildingId = $buildingContext['building_id'];
+        $building = $buildingContext['building'];
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
@@ -101,6 +105,7 @@ final class OperationsController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
+    // Dùng bộ lọc kỳ và tòa nhà để lấy số liệu vận hành từ model Report.
     public static function reports(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
