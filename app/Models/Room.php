@@ -37,11 +37,60 @@ final class Room
             $conditions[] = 'r.id = :id';
             $params['id'] = $id;
         }
-        $statement = $db->prepare('SELECT r.id, r.floor_id, r.room_code, r.base_price, r.max_occupants, r.status, f.name AS floor_name
-            FROM rooms r JOIN floors f ON f.id = r.floor_id
-            WHERE ' . implode(' AND ', $conditions) . ' ORDER BY f.id, r.room_code, r.id' . ($lock ? ' FOR UPDATE OF r' : ''));
+        $sql = 'SELECT r.id, r.floor_id, r.room_code, r.base_price,
+                       r.max_occupants, r.status, f.name AS floor_name
+                FROM rooms r
+                JOIN floors f ON f.id = r.floor_id
+                WHERE ' . implode(' AND ', $conditions) . '
+                ORDER BY f.id, r.room_code, r.id';
+
+        // Khóa phòng trong lúc cập nhật để tránh hai thao tác cùng sửa một phòng.
+        if ($lock) {
+            $sql .= ' FOR UPDATE OF r';
+        }
+
+        $statement = $db->prepare($sql);
         $statement->execute($params);
         return $statement->fetchAll();
+    }
+
+    // Danh sách tầng được lấy từ tòa nhà đã kiểm tra quyền.
+    public static function hasFloor(array $floors, ?int $floorId): bool
+    {
+        foreach ($floors as $floor) {
+            if ((int) $floor['id'] === $floorId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Tìm một phòng theo cả mã tòa nhà và ID phòng.
+    public static function findInBuilding(PDO $db, int $buildingId, int $roomId, bool $lock = false): ?array
+    {
+        $rooms = self::inBuilding($db, $buildingId, null, '', $roomId, $lock);
+        return $rooms[0] ?? null;
+    }
+
+    // Nút Xem hợp đồng mở hợp đồng có ID lớn nhất trong các bản nháp và bản đang hiệu lực.
+    public static function latestContractIdsByRoom(PDO $db, int $buildingId): array
+    {
+        $sql = "SELECT contracts.room_id, MAX(contracts.id) AS contract_id
+                FROM contracts
+                JOIN rooms ON rooms.id = contracts.room_id
+                WHERE rooms.building_id = :building_id
+                  AND contracts.status IN ('ACTIVE', 'DRAFT')
+                GROUP BY contracts.room_id";
+
+        $statement = $db->prepare($sql);
+        $statement->execute(['building_id' => $buildingId]);
+
+        $contractIds = [];
+        foreach ($statement->fetchAll() as $row) {
+            $roomId = (int) $row['room_id'];
+            $contractIds[$roomId] = (int) $row['contract_id'];
+        }
+        return $contractIds;
     }
 
     // Kiểm tra quyền và tầng thuộc tòa, rồi lưu mã phòng, đơn giá và sức chứa.
@@ -53,8 +102,9 @@ final class Room
                 throw new DomainException('Tòa nhà không còn trong phạm vi của bạn.');
             }
 
-            $floorIds = array_map('intval', array_column(Building::floors($db, $buildingId), 'id'));
-            if (!in_array($values['floor_id'], $floorIds, true)) {
+            // Kiểm tra lại vì danh sách tầng có thể thay đổi sau khi mở biểu mẫu.
+            $floors = Building::floors($db, $buildingId);
+            if (!self::hasFloor($floors, $values['floor_id'])) {
                 throw new DomainException('Chọn tầng thuộc tòa nhà đang quản lý.');
             }
 
@@ -63,12 +113,13 @@ final class Room
                     VALUES (:building, :floor_id, :room_code, :base_price, :max_occupants, 'AVAILABLE')");
                 $statement->execute($values + ['building' => $buildingId]);
             } else {
-                $original = self::inBuilding($db, $buildingId, null, '', $roomId)[0] ?? null;
+                $original = self::findInBuilding($db, $buildingId, $roomId);
                 if ($original === null) {
                     throw new DomainException('Không tìm thấy phòng trong tòa nhà.');
                 }
-                if ($values['max_occupants'] !== (int) $original['max_occupants']
-                    && $values['max_occupants'] < self::activeOccupants($db, $roomId)) {
+                $newCapacity = $values['max_occupants'];
+                $oldCapacity = (int) $original['max_occupants'];
+                if ($newCapacity !== $oldCapacity && $newCapacity < self::activeOccupants($db, $roomId)) {
                     throw new DomainException('Sức chứa phải đủ cho số người đang cư trú trong phòng.');
                 }
                 $statement = $db->prepare('UPDATE rooms SET floor_id = :floor_id, room_code = :room_code,
@@ -92,7 +143,7 @@ final class Room
             if (!Building::visible($db, $admin, $buildingId, true)) {
                 throw new DomainException('Tòa nhà không còn khả dụng.');
             }
-            $room = self::inBuilding($db, $buildingId, null, '', $id, true)[0] ?? null;
+            $room = self::findInBuilding($db, $buildingId, $id, true);
             if ($room === null) {
                 throw new DomainException('Phòng không còn khả dụng trong tòa nhà.');
             }
@@ -117,6 +168,7 @@ final class Room
     // Đếm người đang ở để kiểm tra sức chứa khi sửa thông tin phòng.
     private static function activeOccupants(PDO $db, int $roomId): int
     {
+        // UNION chỉ đếm một lần nếu người đại diện cũng có tên trong danh sách thành viên.
         $active = "c.room_id = ? AND c.status = 'ACTIVE' AND (c.start_date IS NULL OR c.start_date <= CURRENT_DATE)
             AND (c.end_date IS NULL OR c.end_date >= CURRENT_DATE)";
         $statement = $db->prepare("SELECT COUNT(occupants.tenant_id) FROM (

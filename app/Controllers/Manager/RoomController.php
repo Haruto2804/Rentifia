@@ -24,40 +24,51 @@ final class RoomController
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+
+        // Chọn tòa nhà trong phạm vi được quản lý.
+        $requestedId = Form::id($_GET['building_id'] ?? null);
+        $hasBuildingFilter = isset($_GET['building_id']);
+        $buildingContext = Building::resolveContext($db, $user, $requestedId, $hasBuildingFilter);
         $buildings = $buildingContext['buildings'];
         $buildingId = $buildingContext['building_id'];
         $building = $buildingContext['building'];
-        if (isset($_GET['building_id']) && $building === null) {
+        if ($hasBuildingFilter && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
             return;
         }
 
-        $floors = $buildingId === null ? [] : Building::floors($db, $buildingId);
+        $floors = [];
+        if ($buildingId !== null) {
+            $floors = Building::floors($db, $buildingId);
+        }
+
+        // Bỏ trống bộ lọc nghĩa là xem tất cả các tầng.
         $floorId = Form::id($_GET['floor_id'] ?? null);
         $floorFilter = Form::text($_GET, 'floor_id');
-        if ($floorFilter !== '' && ($floorId === null || !in_array($floorId, array_map('intval', array_column($floors, 'id')), true))) {
+        if ($floorFilter !== '' && !Room::hasFloor($floors, $floorId)) {
             http_response_code(404);
             echo 'Không tìm thấy tầng thuộc tòa nhà.';
             return;
         }
 
         $status = Form::text($_GET, 'status');
-        $status = isset(Room::STATUSES[$status]) ? $status : '';
-        $rooms = $buildingId === null ? [] : Room::inBuilding($db, $buildingId, $floorId, $status);
+        if (!isset(Room::STATUSES[$status])) {
+            $status = '';
+        }
+
+        $rooms = [];
         $activeContractsByRoom = [];
         if ($buildingId !== null) {
-            $cStmt = $db->prepare("SELECT c.room_id, c.id FROM contracts c
-                JOIN rooms r ON r.id = c.room_id
-                WHERE r.building_id = :b AND c.status IN ('ACTIVE', 'DRAFT')
-                ORDER BY c.id DESC");
-            $cStmt->execute(['b' => $buildingId]);
-            foreach ($cStmt->fetchAll() as $row) {
-                $activeContractsByRoom[(int) $row['room_id']] ??= (int) $row['id'];
-            }
+            $rooms = Room::inBuilding($db, $buildingId, $floorId, $status);
+            $activeContractsByRoom = Room::latestContractIdsByRoom($db, $buildingId);
         }
-        $counts = array_fill_keys(array_keys(Room::STATUSES), 0);
+
+        // Đếm phòng theo trạng thái và gom phòng theo tầng để hiển thị.
+        $counts = [];
+        foreach (Room::STATUSES as $key => $label) {
+            $counts[$key] = 0;
+        }
         $groups = [];
         foreach ($rooms as $room) {
             $roomStatus = strtoupper($room['status'] ?? '');
@@ -82,7 +93,11 @@ final class RoomController
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
         $buildingId = Form::id($_GET['building_id'] ?? null);
-        $building = $buildingId === null ? null : (Building::visible($db, $user, $buildingId)[0] ?? null);
+        $building = null;
+        if ($buildingId !== null) {
+            $buildings = Building::visible($db, $user, $buildingId);
+            $building = $buildings[0] ?? null;
+        }
         if ($building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
@@ -90,7 +105,11 @@ final class RoomController
         }
 
         $roomId = Form::id($_GET['id'] ?? null);
-        $room = $roomId === null ? null : (Room::inBuilding($db, $buildingId, null, '', $roomId)[0] ?? null);
+        // Chỉ lấy dữ liệu cũ khi sửa phòng.
+        $room = null;
+        if ($roomId !== null) {
+            $room = Room::findInBuilding($db, $buildingId, $roomId);
+        }
         if (isset($_GET['id']) && $room === null) {
             http_response_code(404);
             echo 'Không tìm thấy phòng trong phạm vi của bạn.';
@@ -99,8 +118,13 @@ final class RoomController
 
         $floors = Building::floors($db, $buildingId);
         $requestedFloor = Form::id($_GET['floor_id'] ?? null);
-        $floorIds = array_map('intval', array_column($floors, 'id'));
-        $preferredFloor = in_array($requestedFloor, $floorIds, true) ? $requestedFloor : ($floors[0]['id'] ?? '');
+        // Nếu chưa chọn tầng hợp lệ, gợi ý tầng đầu tiên cho phòng mới.
+        $preferredFloor = $floors[0]['id'] ?? '';
+        if (Room::hasFloor($floors, $requestedFloor)) {
+            $preferredFloor = $requestedFloor;
+        }
+
+        // Khi sửa, ưu tiên dữ liệu đang lưu của phòng.
         $values = [
             'floor_id' => (string) ($room['floor_id'] ?? $preferredFloor),
             'room_code' => $room['room_code'] ?? Form::text($_GET, 'next_code'),
@@ -134,24 +158,12 @@ final class RoomController
                         'base_price' => $values['base_price'],
                         'max_occupants' => $capacity,
                     ]);
-                    if ($roomId === null && isset($_POST['save_and_next'])) {
-                        $nextCode = self::suggestNextRoomCode($values['room_code']);
-                        $_SESSION['room_notice'] = "Đã thêm phòng {$values['room_code']}. Tiếp tục nhập phòng mới.";
-                        header('Location: ' . Config::url(
-                            '/manager/rooms/edit?building_id=' . $buildingId
-                            . '&floor_id=' . $floorId
-                            . '&next_code=' . urlencode($nextCode)
-                            . '&base_price=' . urlencode($values['base_price'])
-                            . '&max_occupants=' . $capacity
-                        ), true, 303);
-                        return;
-                    }
-                    $_SESSION['room_notice'] = $roomId === null ? 'Đã thêm phòng.' : 'Đã cập nhật phòng.';
-                    header('Location: ' . $boardUrl, true, 303);
+                    self::redirectAfterSave($roomId, $buildingId, $values, $boardUrl);
                     return;
                 } catch (DomainException $failure) {
                     $errors['details'] = $failure->getMessage();
                 } catch (PDOException $failure) {
+                    // MySQL trả mã 1062 khi trùng khóa duy nhất.
                     if ((int) ($failure->errorInfo[1] ?? 0) !== 1062) {
                         throw $failure;
                     }
@@ -161,10 +173,37 @@ final class RoomController
             http_response_code(422);
         }
 
-        $title = $roomId === null ? 'Thêm phòng' : 'Sửa phòng';
+        $title = 'Thêm phòng';
+        if ($roomId !== null) {
+            $title = 'Sửa phòng';
+        }
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
         $pageView = __DIR__ . '/../../Views/manager/rooms/form.php';
         require __DIR__ . '/../../Views/layouts/workspace.php';
+    }
+
+    // Bình thường quay về sơ đồ. Nếu thêm tiếp thì gợi ý mã và giữ giá, tầng, sức chứa.
+    private static function redirectAfterSave(?int $roomId, int $buildingId, array $values, string $boardUrl): void
+    {
+        $destination = $boardUrl;
+        if ($roomId !== null) {
+            $_SESSION['room_notice'] = 'Đã cập nhật phòng.';
+        } elseif (isset($_POST['save_and_next'])) {
+            $nextCode = self::suggestNextRoomCode($values['room_code']);
+            $_SESSION['room_notice'] = "Đã thêm phòng {$values['room_code']}. Tiếp tục nhập phòng mới.";
+            $query = http_build_query([
+                'building_id' => $buildingId,
+                'floor_id' => (int) $values['floor_id'],
+                'next_code' => $nextCode,
+                'base_price' => $values['base_price'],
+                'max_occupants' => (int) $values['max_occupants'],
+            ]);
+            $destination = Config::url('/manager/rooms/edit?' . $query);
+        } else {
+            $_SESSION['room_notice'] = 'Đã thêm phòng.';
+        }
+
+        header('Location: ' . $destination, true, 303);
     }
 
     // Xác nhận phòng và quyền Admin trước khi gọi quy tắc xóa phòng trong model.
@@ -174,8 +213,15 @@ final class RoomController
         $db = Database::getConnection();
         $buildingId = Form::id($_GET['building_id'] ?? null);
         $id = Form::id($_GET['id'] ?? null);
-        $building = $buildingId === null ? null : (Building::visible($db, $admin, $buildingId)[0] ?? null);
-        $room = $building === null || $id === null ? null : (Room::inBuilding($db, $buildingId, null, '', $id)[0] ?? null);
+        $building = null;
+        if ($buildingId !== null) {
+            $buildings = Building::visible($db, $admin, $buildingId);
+            $building = $buildings[0] ?? null;
+        }
+        $room = null;
+        if ($building !== null && $id !== null) {
+            $room = Room::findInBuilding($db, $buildingId, $id);
+        }
         if ($room === null) {
             http_response_code(404);
             echo 'Không tìm thấy phòng trong tòa nhà.';
@@ -214,7 +260,7 @@ final class RoomController
     private static function validate(array $values, array $floors, ?int $floorId, ?int $capacity): array
     {
         $errors = [];
-        if ($floorId === null || !in_array($floorId, array_map('intval', array_column($floors, 'id')), true)) {
+        if (!Room::hasFloor($floors, $floorId)) {
             $errors['floor_id'] = 'Chọn tầng thuộc tòa nhà đang quản lý.';
         }
         if ($values['room_code'] === '' || mb_strlen($values['room_code'], 'UTF-8') > 20) {
@@ -232,10 +278,15 @@ final class RoomController
     // Tăng phần số cuối khi nút lưu và thêm tiếp cần gợi ý mã phòng kế tiếp.
     private static function suggestNextRoomCode(string $code): string
     {
-        if (preg_match('/^(.*?)(\d+)$/', $code, $m)) {
-            $num = (int) $m[2] + 1;
-            return $m[1] . str_pad((string) $num, strlen($m[2]), '0', STR_PAD_LEFT);
+        // Ví dụ A009 gồm tiền tố A và phần số 009. Mã tiếp theo là A010.
+        if (!preg_match('/^(.*?)(\d+)$/', $code, $parts)) {
+            return '';
         }
-        return '';
+
+        $prefix = $parts[1];
+        $digits = $parts[2];
+        $nextNumber = (int) $digits + 1;
+        $nextDigits = str_pad((string) $nextNumber, strlen($digits), '0', STR_PAD_LEFT);
+        return $prefix . $nextDigits;
     }
 }
