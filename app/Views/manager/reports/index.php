@@ -4,7 +4,7 @@
 
 use App\Core\Config;
 
-$reportsUrl = Config::url('/manager/reports');
+$reportsUrl = Config::url('/manager/reports.php');
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
 $totals = $report['totals'];
 ?>

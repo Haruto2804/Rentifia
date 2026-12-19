@@ -12,7 +12,7 @@ $formatMoney = [Invoice::class, 'formatVnd'];
 $status = strtoupper($invoice['status'] ?? '');
 $remaining = Invoice::amountToCollect($invoice);
 ?>
-<p><a href="<?= $escape(Config::url('/tenant/invoices')) ?>">Về danh sách hóa đơn</a></p>
+<p><a href="<?= $escape(Config::url('/tenant/invoices/index.php')) ?>">Về danh sách hóa đơn</a></p>
 
 <section class="panel">
     <dl>
@@ -25,8 +25,8 @@ $remaining = Invoice::amountToCollect($invoice);
     </dl>
     <?php if (!empty($invoice['utility_reading_id'])): ?>
         <p class="workspace-actions">
-            <a href="<?= $escape(Config::url('/manager/meters/image?id=' . $invoice['utility_reading_id'] . '&type=electric')) ?>">Ảnh công tơ điện</a>
-            <a href="<?= $escape(Config::url('/manager/meters/image?id=' . $invoice['utility_reading_id'] . '&type=water')) ?>">Ảnh công tơ nước</a>
+            <a href="<?= $escape(Config::url('/manager/meters/image.php?id=' . $invoice['utility_reading_id'] . '&type=electric')) ?>">Ảnh công tơ điện</a>
+            <a href="<?= $escape(Config::url('/manager/meters/image.php?id=' . $invoice['utility_reading_id'] . '&type=water')) ?>">Ảnh công tơ nước</a>
         </p>
     <?php endif; ?>
     <?php if ($remaining !== null && Invoice::hasReceivingBankAccount($invoice)): ?>
@@ -41,7 +41,7 @@ $remaining = Invoice::amountToCollect($invoice);
             <div class="workspace-actions">
                 <button type="button" class="secondary-button" onclick="navigator.clipboard?.writeText(document.getElementById('t-stk').textContent).then(() => this.textContent = 'Đã copy STK!')">Copy STK</button>
                 <button type="button" class="secondary-button" onclick="navigator.clipboard?.writeText(document.getElementById('t-memo').textContent).then(() => this.textContent = 'Đã copy nội dung!')">Copy nội dung CK</button>
-                <a class="secondary-button" href="<?= $escape(Config::url('/invoice?token=' . urlencode((string) $invoice['public_token']))) ?>" target="_blank" rel="noopener">Mở phiếu báo tiền</a>
+                <a class="secondary-button" href="<?= $escape(Config::url('/invoice.php?token=' . urlencode((string) $invoice['public_token']))) ?>" target="_blank" rel="noopener">Mở phiếu báo tiền</a>
             </div>
         </div>
     <?php elseif ($remaining !== null): ?>

@@ -50,7 +50,7 @@ final class ProfileController
                         'email' => $values['email'] === '' ? null : $values['email'],
                     ]);
                     $_SESSION['contact_notice'] = 'Đã cập nhật thông tin liên hệ.';
-                    header('Location: ' . Config::url('/tenant/profile'), true, 303);
+                    header('Location: ' . Config::url('/tenant/profile.php'), true, 303);
                     return;
                 } catch (DomainException $failure) {
                     $errors['details'] = $failure->getMessage();

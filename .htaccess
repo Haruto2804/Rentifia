@@ -1,6 +1,12 @@
 Options -Indexes -MultiViews
 RewriteEngine On
 
-RewriteRule ^public/index\.php$ - [END]
-RewriteRule ^(?:public/)?assets/((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:css|js|png|jpe?g|svg|gif|webp|ico|woff2?))$ public/assets/$1 [END,NC]
-RewriteRule ^ public/index.php [END]
+# Trang chủ và liên kết hóa đơn đã gửi trước khi đổi sang file PHP.
+RewriteRule ^$ public/index.php [END]
+RewriteRule ^(?:public/)?invoice$ public/invoice.php [END]
+RewriteRule ^(?:public/)?invoice/([a-f0-9]{48})$ public/invoice.php?token=$1 [END]
+
+# Chỉ phục vụ tài nguyên tĩnh và các tệp PHP trong public.
+RewriteRule ^(?:public/)?assets/((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:css|js|png|jpe?g|svg|gif|webp|ico|woff2?)$) public/assets/$1 [END,NC]
+RewriteRule ^(?:public/)?((?:[a-z0-9_-]+/)*[a-z0-9_-]+\.php)$ public/$1 [END]
+RewriteRule ^ - [R=404,L]

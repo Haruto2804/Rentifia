@@ -37,7 +37,7 @@ final class RemittanceController
         $user = AuthMiddleware::requireRole($role);
         $isOwner = $role === 'admin';
         $db = Database::getConnection();
-        $url = Config::url('/' . $role . '/remittances');
+        $url = Config::url('/' . $role . '/remittances.php');
         $buildingId = Form::id($_GET['building_id'] ?? null);
         $visibleBuildings = Building::visible($db, $user);
         $byBuilding = array_column($visibleBuildings, 'name', 'id');

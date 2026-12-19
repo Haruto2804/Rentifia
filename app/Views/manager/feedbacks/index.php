@@ -6,7 +6,7 @@ use App\Core\Config;
 use App\Core\Form;
 use App\Model\Feedback;
 
-$fbUrl = Config::url('/manager/feedbacks');
+$fbUrl = Config::url('/manager/feedbacks.php');
 ?>
 <?php if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>

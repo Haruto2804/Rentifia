@@ -5,7 +5,7 @@
 use App\Core\Config;
 use App\Model\Contract;
 
-$contractsUrl = Config::url('/manager/contracts');
+$contractsUrl = Config::url('/manager/contracts/index.php');
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
 ?>
 <?php if ($notice !== ''): ?>
@@ -36,8 +36,8 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
             <button class="secondary-button" type="submit">Lọc hợp đồng</button>
         </form>
         <div class="workspace-actions">
-            <a class="workspace-button" href="<?= $escape(Config::url('/manager/contracts/create?building_id=' . $buildingId)) ?>">Lập hợp đồng mới</a>
-            <a class="secondary-button" href="<?= $escape(Config::url('/manager/rooms?building_id=' . $buildingId)) ?>">Sơ đồ phòng</a>
+            <a class="workspace-button" href="<?= $escape(Config::url('/manager/contracts/create.php?building_id=' . $buildingId)) ?>">Lập hợp đồng mới</a>
+            <a class="secondary-button" href="<?= $escape(Config::url('/manager/rooms/index.php?building_id=' . $buildingId)) ?>">Sơ đồ phòng</a>
         </div>
     </section>
 
@@ -71,7 +71,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                             <td><?= $escape($formatMoney($item['deposit_amount'])) ?></td>
                             <td><?= $escape(Contract::STATUSES[$st] ?? $st) ?></td>
                             <td>
-                                <a href="<?= $escape(Config::url('/manager/contracts/show?building_id=' . $buildingId . '&id=' . $item['id'])) ?>">Chi tiết / Xử lý</a>
+                                <a href="<?= $escape(Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $item['id'])) ?>">Chi tiết / Xử lý</a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

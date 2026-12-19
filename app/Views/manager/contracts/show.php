@@ -11,8 +11,8 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
 ?>
 <p class="workspace-actions">
     <a href="<?= $escape($listUrl) ?>">Về danh sách hợp đồng</a>
-    <a href="<?= $escape(Config::url('/manager/rooms?building_id=' . $buildingId)) ?>">Sơ đồ phòng</a>
-    <a href="<?= $escape(Config::url('/manager/meters?building_id=' . $buildingId)) ?>">Chốt điện nước</a>
+    <a href="<?= $escape(Config::url('/manager/rooms/index.php?building_id=' . $buildingId)) ?>">Sơ đồ phòng</a>
+    <a href="<?= $escape(Config::url('/manager/meters/index.php?building_id=' . $buildingId)) ?>">Chốt điện nước</a>
 </p>
 
 <?php if ($notice !== ''): ?>
@@ -111,7 +111,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                             <td><?= $escape($cs['unit']) ?></td>
                             <td>
                                 <?php if (in_array($status, ['ACTIVE', 'DRAFT'], true)): ?>
-                                    <form method="post" action="<?= $escape(Config::url('/manager/contracts/services')) ?>">
+                                    <form method="post" action="<?= $escape(Config::url('/manager/contracts/services.php')) ?>">
                                         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
                                         <input type="hidden" name="building_id" value="<?= $buildingId ?>">
                                         <input type="hidden" name="contract_id" value="<?= $id ?>">
@@ -131,7 +131,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
     <?php endif; ?>
 
     <?php if (in_array($status, ['ACTIVE', 'DRAFT'], true) && $buildingServices): ?>
-        <form class="filter-form" method="post" action="<?= $escape(Config::url('/manager/contracts/services')) ?>" style="margin-top: .75rem;">
+        <form class="filter-form" method="post" action="<?= $escape(Config::url('/manager/contracts/services.php')) ?>" style="margin-top: .75rem;">
             <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
             <input type="hidden" name="building_id" value="<?= $buildingId ?>">
             <input type="hidden" name="contract_id" value="<?= $id ?>">

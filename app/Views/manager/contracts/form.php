@@ -16,7 +16,7 @@ use App\Core\Form;
 <?php if (!$rooms): ?>
     <p class="panel">Không còn phòng Trống hoặc Đã đặt cọc để lập hợp đồng mới.</p>
 <?php elseif (!$tenants): ?>
-    <p class="panel">Chưa có hồ sơ cư dân hợp lệ trong tòa nhà. <a href="<?= $escape(Config::url('/manager/tenants/edit?building_id=' . $buildingId)) ?>">Thêm hồ sơ cư dân</a></p>
+    <p class="panel">Chưa có hồ sơ cư dân hợp lệ trong tòa nhà. <a href="<?= $escape(Config::url('/manager/tenants/edit.php?building_id=' . $buildingId)) ?>">Thêm hồ sơ cư dân</a></p>
 <?php else: ?>
     <form class="panel management-form" method="post">
         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">

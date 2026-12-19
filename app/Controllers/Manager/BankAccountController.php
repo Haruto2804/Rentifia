@@ -39,7 +39,7 @@ final class BankAccountController
             try {
                 ManagerBankAccount::save($db, $manager, $values);
                 $_SESSION['bank_account_notice'] = 'Đã lưu tài khoản nhận tiền.';
-                header('Location: ' . Config::url('/manager/bank-account'), true, 303);
+                header('Location: ' . Config::url('/manager/bank-account.php'), true, 303);
                 return;
             } catch (DomainException $e) {
                 $error = $e->getMessage();

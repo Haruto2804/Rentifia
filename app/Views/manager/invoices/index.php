@@ -6,7 +6,7 @@ use App\Core\Config;
 use App\Core\Form;
 use App\Model\Invoice;
 
-$invoicesUrl = Config::url('/manager/invoices');
+$invoicesUrl = Config::url('/manager/invoices/index.php');
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
 ?>
 <?php if ($notice !== ''): ?>
@@ -43,7 +43,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                 </select>
             </label>
             <button class="secondary-button" type="submit">Lọc</button>
-            <a class="secondary-button" href="<?= $escape(Config::url("/manager/invoices?building_id={$buildingId}&period=all" . ($status !== '' ? '&status=' . $status : ''))) ?>">Xem tất cả kỳ</a>
+            <a class="secondary-button" href="<?= $escape(Config::url("/manager/invoices/index.php?building_id={$buildingId}&period=all" . ($status !== '' ? '&status=' . $status : ''))) ?>">Xem tất cả kỳ</a>
         </form>
 
         <form class="filter-form" method="post">
@@ -190,7 +190,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                                 <td><?= $escape($formatMoney($inv['paid_amount'])) ?></td>
                                 <td><?= $escape($formatMoney((string) $rem)) ?></td>
                                 <td><?= $escape(Invoice::STATUSES[$st] ?? $st) ?></td>
-                                <td><a href="<?= $escape(Config::url('/manager/invoices/show?id=' . $inv['id'])) ?>">Chi tiết & Thu tiền</a></td>
+                                <td><a href="<?= $escape(Config::url('/manager/invoices/show.php?id=' . $inv['id'])) ?>">Chi tiết & Thu tiền</a></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

@@ -23,7 +23,7 @@ final class TenantLinkController
     {
         AuthMiddleware::requireRole('admin');
         $db = Database::getConnection();
-        $url = Config::url('/admin/tenant-links');
+        $url = Config::url('/admin/tenant-links/index.php');
         $errors = [];
         $tenantId = null;
         $userId = null;

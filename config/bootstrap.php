@@ -18,3 +18,24 @@ session_set_cookie_params([
     'httponly' => true,
     'samesite' => 'Lax',
 ]);
+
+// Trang đăng nhập và trang chủ dùng đường dẫn này để tải ảnh, CSS và liên kết.
+$basePath = Config::basePath();
+
+set_exception_handler(function (Throwable $error): void {
+    error_log('Rentifia: ' . $error->getMessage());
+    http_response_code(500);
+    echo 'Rentifia chưa thể xử lý yêu cầu. Vui lòng thử lại sau.';
+});
+
+// Mỗi tệp công khai khai báo cách trình duyệt được phép gọi tệp đó.
+function requireHttpMethod(array $allowedMethods): void
+{
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if (!in_array($method, $allowedMethods, true)) {
+        http_response_code(405);
+        header('Allow: ' . implode(', ', $allowedMethods));
+        echo 'Phương thức không được hỗ trợ.';
+        exit;
+    }
+}

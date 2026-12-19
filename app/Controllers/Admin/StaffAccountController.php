@@ -16,7 +16,7 @@ final class StaffAccountController
     public static function index(): void
     {
         $admin = AuthMiddleware::requireRole('admin');
-        $staffUrl = Config::url('/admin/users');
+        $staffUrl = Config::url('/admin/users/index.php');
         $token = $_SESSION['staff_account_csrf'] ??= bin2hex(random_bytes(32));
         $notice = $_SESSION['staff_account_notice'] ?? '';
         unset($_SESSION['staff_account_notice']);

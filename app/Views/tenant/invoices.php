@@ -26,7 +26,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                         <td><?= $escape($formatMoney($inv['paid_amount'])) ?></td>
                         <td><?= $escape($formatMoney((string) $rem)) ?></td>
                         <td><?= $escape(Invoice::STATUSES[$st] ?? $st) ?></td>
-                        <td><a href="<?= $escape(Config::url('/tenant/invoices/show?id=' . $inv['id'])) ?>">Xem chi tiết</a></td>
+                        <td><a href="<?= $escape(Config::url('/tenant/invoices/show.php?id=' . $inv['id'])) ?>">Xem chi tiết</a></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>

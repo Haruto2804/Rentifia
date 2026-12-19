@@ -6,7 +6,7 @@ use App\Core\Config;
 use App\Core\Form;
 use App\Model\Service;
 
-$servicesUrl = Config::url('/manager/services');
+$servicesUrl = Config::url('/manager/services/index.php');
 ?>
 <?php if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
@@ -33,7 +33,7 @@ $servicesUrl = Config::url('/manager/services');
             </label>
             <button class="secondary-button" type="submit">Chọn tòa nhà</button>
         </form>
-        <a href="<?= $escape(Config::url('/manager/contracts?building_id=' . $buildingId)) ?>">Về hợp đồng</a>
+        <a href="<?= $escape(Config::url('/manager/contracts/index.php?building_id=' . $buildingId)) ?>">Về hợp đồng</a>
     </section>
 
     <section class="panel" style="margin-top: 1rem;">

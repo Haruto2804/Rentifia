@@ -11,7 +11,7 @@ $user = AuthMiddleware::currentUser();
 $isLoggedIn = $user !== null;
 $currentUsername = $user?->getUsername() ?? '';
 $currentRole = strtolower($user?->getRole() ?? 'guest');
-$dashboardUrl = AuthMiddleware::dashboardUrl($user?->getRole() ?? '') ?? Config::url('/app/Views/auth/login.php');
+$dashboardUrl = AuthMiddleware::dashboardUrl($user?->getRole() ?? '') ?? Config::url('/auth/login.php');
 
 if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
     require __DIR__ . '/home/internal.php';
@@ -121,7 +121,7 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
         class="fixed top-0 inset-x-0 z-50 bg-[#08090d]/80 backdrop-blur-xl border-b border-white/[0.06] transition-all">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
             <!-- Brand Logo -->
-            <a href="<?= $basePath ?>/app/Views/index.php" class="flex items-center gap-3 group">
+            <a href="<?= $basePath ?>/index.php" class="flex items-center gap-3 group">
                 <div class="relative w-9 h-9 flex items-center justify-center">
                     <span
                         class="w-3 h-3 rounded-md bg-amber-500 absolute -top-0.5 -left-0.5 shadow-sm shadow-amber-500/50 group-hover:scale-110 transition-transform"></span>
@@ -164,7 +164,7 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                         </svg>
                         <span>Dashboard (<?= ucfirst($currentRole) ?>)</span>
                     </a>
-                    <a href="<?= $basePath ?>/app/Views/auth/logout.php" title="Đăng xuất khỏi hệ thống"
+                    <a href="<?= $basePath ?>/auth/logout.php" title="Đăng xuất khỏi hệ thống"
                         class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/10 hover:border-rose-500/40 text-slate-300 hover:text-rose-400 text-xs font-semibold hover:bg-rose-500/10 transition-all">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -172,11 +172,11 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                         <span class="hidden sm:inline">Đăng xuất</span>
                     </a>
                 <?php else: ?>
-                    <a href="<?= $basePath ?>/app/Views/auth/login.php"
+                    <a href="<?= $basePath ?>/auth/login.php"
                         class="hidden sm:inline-flex items-center gap-2 text-xs font-bold text-slate-300 hover:text-white px-4 py-2 rounded-full transition-colors">
                         Đăng nhập
                     </a>
-                    <a href="<?= $basePath ?>/app/Views/auth/register.php"
+                    <a href="<?= $basePath ?>/auth/register.php"
                         class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs tracking-wide shadow-lg shadow-amber-500/20 active:scale-95 transition-all">
                         <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
                             <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z"
@@ -260,7 +260,7 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                     </svg>
                 </a>
-                <a href="<?= $basePath ?>/app/Views/auth/login.php"
+                <a href="<?= $basePath ?>/auth/login.php"
                     class="px-8 py-4 rounded-full bg-white/[0.05] hover:bg-white/[0.1] text-white font-bold text-xs uppercase tracking-wider border border-white/10 transition-all flex items-center gap-2">
                     <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -352,7 +352,7 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                             </li>
                         </ul>
                         <div class="pt-2">
-                            <a href="<?= $basePath ?>/app/Views/tenant/dashboard/index.php"
+                            <a href="<?= $basePath ?>/tenant/dashboard/index.php"
                                 class="inline-flex items-center gap-2 text-xs font-bold text-amber-400 hover:text-amber-300 uppercase tracking-wider">
                                 <span>Khám phá Dashboard Cư Dân</span>
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -400,7 +400,7 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                             </li>
                         </ul>
                         <div class="pt-2">
-                            <a href="<?= $basePath ?>/app/Views/manager/dashboard/index.php"
+                            <a href="<?= $basePath ?>/manager/dashboard/index.php"
                                 class="inline-flex items-center gap-2 text-xs font-bold text-amber-400 hover:text-amber-300 uppercase tracking-wider">
                                 <span>Xem Dashboard Quản Lý Cơ Sở</span>
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -448,7 +448,7 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                             </li>
                         </ul>
                         <div class="pt-2">
-                            <a href="<?= $basePath ?>/app/Views/admin/dashboard/index.php"
+                            <a href="<?= $basePath ?>/admin/dashboard/index.php"
                                 class="inline-flex items-center gap-2 text-xs font-bold text-amber-400 hover:text-amber-300 uppercase tracking-wider">
                                 <span>Xem Dashboard Chủ Đầu Tư</span>
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -583,7 +583,7 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                             class="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 font-bold text-xs text-center border border-emerald-500/30 transition-all">
                             Liên hệ
                         </a>
-                        <a href="<?= $basePath ?>/app/Views/auth/login.php"
+                        <a href="<?= $basePath ?>/auth/login.php"
                             class="py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 text-slate-200 font-bold text-xs text-center border border-white/10 transition-all">
                             Chi Tiết
                         </a>
@@ -643,7 +643,7 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                             class="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 font-bold text-xs text-center border border-emerald-500/30 transition-all">
                             Liên hệ
                         </a>
-                        <a href="<?= $basePath ?>/app/Views/auth/login.php"
+                        <a href="<?= $basePath ?>/auth/login.php"
                             class="py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 text-slate-200 font-bold text-xs text-center border border-white/10 transition-all">
                             Chi Tiết
                         </a>
@@ -704,7 +704,7 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                             class="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 font-bold text-xs text-center border border-emerald-500/30 transition-all">
                             Liên hệ
                         </a>
-                        <a href="<?= $basePath ?>/app/Views/auth/login.php"
+                        <a href="<?= $basePath ?>/auth/login.php"
                             class="py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 text-slate-200 font-bold text-xs text-center border border-white/10 transition-all">
                             Chi Tiết
                         </a>
@@ -764,7 +764,7 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                             class="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 font-bold text-xs text-center border border-emerald-500/30 transition-all">
                             Liên hệ
                         </a>
-                        <a href="<?= $basePath ?>/app/Views/auth/login.php"
+                        <a href="<?= $basePath ?>/auth/login.php"
                             class="py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 text-slate-200 font-bold text-xs text-center border border-white/10 transition-all">
                             Chi Tiết
                         </a>
@@ -875,7 +875,7 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                             </svg>
                             <span>Gọi Hotline: 0912.345.678</span>
                         </a>
-                        <a href="<?= $basePath ?>/app/Views/auth/login.php"
+                        <a href="<?= $basePath ?>/auth/login.php"
                             class="px-8 py-4 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-white font-bold text-xs uppercase tracking-wider border border-white/10 transition-all flex items-center gap-2">
                             <span>Đăng Nhập Cổng Dịch Vụ</span>
                         </a>

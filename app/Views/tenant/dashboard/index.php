@@ -13,18 +13,18 @@ $totalDue = number_format(array_sum(array_column($openInvoices, 'remaining_amoun
         <section class="panel">
             <h2>Liên kết hồ sơ khách thuê</h2>
             <p>Nhờ quản lý kiểm tra hồ sơ thuê và chủ trọ liên kết hồ sơ với tài khoản của bạn.</p>
-            <a href="<?= $escape(Config::url('/tenant/profile')) ?>">Mở hồ sơ của tôi</a>
+            <a href="<?= $escape(Config::url('/tenant/profile.php')) ?>">Mở hồ sơ của tôi</a>
         </section>
     <?php else: ?>
         <section class="panel dashboard-highlight">
             <div class="dashboard-heading">
                 <h2><?= $escape($profile['full_name']) ?></h2>
-                <a href="<?= $escape(Config::url('/tenant/profile')) ?>">Hồ sơ của tôi</a>
+                <a href="<?= $escape(Config::url('/tenant/profile.php')) ?>">Hồ sơ của tôi</a>
             </div>
             <?php if ($payable !== null): ?>
                 <p><strong><?= $escape($payable['invoice_code']) ?></strong> · <?= $escape($payable['building_name']) ?> · Phòng <?= $escape($payable['room_code']) ?></p>
                 <p>Còn phải thu <strong><?= $escape(Invoice::formatVnd(Invoice::amountToCollect($payable))) ?></strong><?= $payable['due_date'] ? ' · Hạn ' . $escape($payable['due_date']) : '' ?></p>
-                <a class="workspace-button" href="<?= $escape(Config::url('/tenant/invoices/show?id=' . (int) $payable['id'])) ?>">Xem hóa đơn và mã QR</a>
+                <a class="workspace-button" href="<?= $escape(Config::url('/tenant/invoices/show.php?id=' . (int) $payable['id'])) ?>">Xem hóa đơn và mã QR</a>
             <?php else: ?>
                 <p><?= $invoices ? 'Số tiền cần thanh toán hiện tại là 0 ₫.' : 'Hóa đơn sẽ xuất hiện sau khi quản lý phát hành.' ?></p>
             <?php endif; ?>
@@ -39,7 +39,7 @@ $totalDue = number_format(array_sum(array_column($openInvoices, 'remaining_amoun
         <section class="panel">
             <div class="dashboard-heading">
                 <h2>Hợp đồng đang hiệu lực</h2>
-                <a href="<?= $escape(Config::url('/tenant/contracts')) ?>">Tất cả hợp đồng</a>
+                <a href="<?= $escape(Config::url('/tenant/contracts/index.php')) ?>">Tất cả hợp đồng</a>
             </div>
             <?php if (!$activeContracts): ?>
                 <p>Chưa có hợp đồng đang hiệu lực.</p>
@@ -52,7 +52,7 @@ $totalDue = number_format(array_sum(array_column($openInvoices, 'remaining_amoun
         <section class="panel">
             <div class="dashboard-heading">
                 <h2>Hóa đơn gần đây</h2>
-                <a href="<?= $escape(Config::url('/tenant/invoices')) ?>">Tất cả hóa đơn</a>
+                <a href="<?= $escape(Config::url('/tenant/invoices/index.php')) ?>">Tất cả hóa đơn</a>
             </div>
             <?php if (!$invoices): ?>
                 <p>Chưa có hóa đơn nào được phát hành.</p>
@@ -63,7 +63,7 @@ $totalDue = number_format(array_sum(array_column($openInvoices, 'remaining_amoun
                         <tbody>
                             <?php foreach (array_slice($invoices, 0, 6) as $invoice): $status = strtoupper((string) $invoice['status']); ?>
                                 <tr>
-                                    <th scope="row"><a href="<?= $escape(Config::url('/tenant/invoices/show?id=' . (int) $invoice['id'])) ?>"><?= $escape((string) $invoice['invoice_code']) ?></a></th>
+                                    <th scope="row"><a href="<?= $escape(Config::url('/tenant/invoices/show.php?id=' . (int) $invoice['id'])) ?>"><?= $escape((string) $invoice['invoice_code']) ?></a></th>
                                     <td><?= $escape($invoice['building_name']) ?> · <?= $escape($invoice['room_code']) ?></td>
                                     <td><?= (int) $invoice['billing_month'] ?>/<?= (int) $invoice['billing_year'] ?></td>
                                     <td><?= $escape(Invoice::formatVnd(Invoice::amountToCollect($invoice))) ?></td>

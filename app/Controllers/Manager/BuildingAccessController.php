@@ -39,7 +39,7 @@ final class BuildingAccessController
 
         $pageView = __DIR__ . '/../../Views/manager/buildings/index.php';
         $dashboardUrl = AuthMiddleware::dashboardUrl($role);
-        $buildingsUrl = Config::url('/manager/buildings');
+        $buildingsUrl = Config::url('/manager/buildings/index.php');
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 }

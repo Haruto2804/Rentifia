@@ -6,7 +6,7 @@ use App\Core\Config;
 use App\Core\Form;
 use App\Model\Residence;
 
-$resUrl = Config::url('/manager/residence');
+$resUrl = Config::url('/manager/residence/index.php');
 ?>
 <?php if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
@@ -39,7 +39,7 @@ $resUrl = Config::url('/manager/residence');
             <button class="secondary-button" type="submit">Xem danh sách R2</button>
         </form>
         <div class="workspace-actions">
-            <a class="workspace-button" href="<?= $escape(Config::url('/manager/residence/export?building_id=' . $buildingId . ($floorId ? '&floor_id=' . $floorId : '') . '&check_date=' . $checkDate)) ?>">Xuất CSV cư trú (R2)</a>
+            <a class="workspace-button" href="<?= $escape(Config::url('/manager/residence/export.php?building_id=' . $buildingId . ($floorId ? '&floor_id=' . $floorId : '') . '&check_date=' . $checkDate)) ?>">Xuất CSV cư trú (R2)</a>
         </div>
     </section>
 
@@ -87,7 +87,7 @@ $resUrl = Config::url('/manager/residence');
                                 <td><?= $escape($v['license_plate']) ?></td>
                                 <td><?= $escape($v['brand_color'] ?? '—') ?></td>
                                 <td>
-                                    <form method="post" action="<?= $escape(Config::url('/manager/vehicles')) ?>">
+                                    <form method="post" action="<?= $escape(Config::url('/manager/vehicles.php')) ?>">
                                         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
                                         <input type="hidden" name="building_id" value="<?= $buildingId ?>">
                                         <input type="hidden" name="action" value="remove">
@@ -103,7 +103,7 @@ $resUrl = Config::url('/manager/residence');
         <?php endif; ?>
 
         <?php if ($activeContracts): ?>
-            <form class="management-form" method="post" action="<?= $escape(Config::url('/manager/vehicles')) ?>" style="margin-top: .75rem;">
+            <form class="management-form" method="post" action="<?= $escape(Config::url('/manager/vehicles.php')) ?>" style="margin-top: .75rem;">
                 <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
                 <input type="hidden" name="building_id" value="<?= $buildingId ?>">
                 <label>Hợp đồng

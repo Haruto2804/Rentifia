@@ -18,6 +18,7 @@ require_once __DIR__ . '/../../Models/Residence.php';
 require_once __DIR__ . '/../../Models/UtilityReading.php';
 require_once __DIR__ . '/../../Models/Invoice.php';
 require_once __DIR__ . '/../../Models/Payment.php';
+require_once __DIR__ . '/../../Models/Remittance.php';
 require_once __DIR__ . '/../../Models/Feedback.php';
 require_once __DIR__ . '/../../Models/Report.php';
 
@@ -28,6 +29,7 @@ use App\Model\Contract;
 use App\Model\Feedback;
 use App\Model\Invoice;
 use App\Model\Payment;
+use App\Model\Remittance;
 use App\Model\Report;
 use App\Model\Residence;
 use App\Model\Room;
@@ -202,5 +204,61 @@ assert((int) $row['occupied_count'] === 1 && (int) $row['room_count'] === 1);
 assert($row['total_collected'] === '1000000.00');
 assert($row['outstanding_debt'] === '2250000.00');
 assert(Report::summary($db, $mgrB, $buildingId)['buildings'] === []);
+
+// FR26–FR27, BR19–BR21. Link công khai chỉ tra đúng hóa đơn có token tương ứng.
+$token = $inv11['invoice']['public_token'];
+assert(strlen($token) === 48);
+assert((int) Invoice::findByPublicToken($db, $token)['id'] === $inv11Id);
+assert(Invoice::findByPublicToken($db, 'sai-ma') === null);
+
+// Từ chối thu ngoài phạm vi, phương thức đã bỏ và chuyển khoản thiếu mã sao kê.
+foreach ([[$mgrB, 'BANK_TRANSFER', 'TEST-B'], [$mgrA, 'SEPAY', 'TEST-S'], [$mgrA, 'BANK_TRANSFER', '']] as $case) {
+    [$collector, $method, $reference] = $case;
+    try {
+        Payment::recordInternal($db, $collector, $inv11Id, '100000', $method, $reference);
+        assert(false, 'Đã nhận phiếu thu không hợp lệ');
+    } catch (DomainException $error) {
+        assert(!$db->inTransaction());
+    }
+}
+
+// Manager đối chiếu sao kê nhưng tiền chuyển thẳng cho chủ trọ.
+$transfer = Payment::recordInternal($db, $mgrA, $inv11Id, '250000', 'BANK_TRANSFER', 'W6-TRANSFER');
+assert($transfer['remaining'] === '2000000.00');
+$receipt = $db->prepare('SELECT confirmed_by, recipient_role, recipient_manager_id FROM payments WHERE id = ?');
+$receipt->execute([$transfer['payment_id']]);
+$saved = $receipt->fetch();
+assert((int) $saved['confirmed_by'] === $mgrA->getId());
+assert($saved['recipient_role'] === 'OWNER' && $saved['recipient_manager_id'] === null);
+try {
+    Payment::recordInternal($db, $mgrA, $inv11Id, '250000', 'BANK_TRANSFER', 'W6-TRANSFER');
+    assert(false, 'Không được ghi nhận cùng mã giao dịch hai lần');
+} catch (DomainException $error) {
+    assert(Invoice::findByPublicToken($db, $token)['paid_amount'] === '1250000.00');
+}
+$finalPayment = Payment::recordInternal($db, $mgrA, $inv11Id, '2000000', 'BANK_TRANSFER', 'W6-FINAL');
+assert($finalPayment['status'] === 'PAID');
+assert(Invoice::findByPublicToken($db, $token)['status'] === 'PAID');
+
+// Chỉ một triệu tiền mặt do Manager giữ cần nộp cho chủ trọ.
+$balance = Remittance::balances($db, $mgrA, $buildingId)[0];
+assert($balance['available'] === '1000000.00');
+Remittance::submit($db, $mgrA, $buildingId, [
+    'destination_key' => Remittance::destinationKey($balance),
+    'amount' => '1000000',
+    'transaction_ref' => 'W6-REMIT',
+    'transfer_date' => date('Y-m-d', strtotime('yesterday')),
+    'note' => 'Nộp tiền mặt đã thu',
+]);
+$remittanceId = (int) $db->query("SELECT id FROM manager_remittances WHERE transaction_ref = 'W6-REMIT'")->fetchColumn();
+Remittance::review($db, $admin, $remittanceId, 'CONFIRMED', '');
+$balance = Remittance::balances($db, $mgrA, $buildingId)[0];
+assert($balance['available'] === '0.00' && $balance['confirmed'] === '1000000.00');
+
+// FR13–FR16. Gia hạn rồi thanh lý, kiểm tra phòng được giải phóng.
+Contract::renew($db, $mgrA, $buildingId, $contractId, '2028-10-01');
+assert(Contract::inBuilding($db, $mgrA, $buildingId, '', $contractId)[0]['end_date'] === '2028-10-01');
+Contract::terminate($db, $mgrA, $buildingId, $contractId, '2026-12-06', '100000', 'Bàn giao phòng');
+assert(Room::findInBuilding($db, $buildingId, $roomId)['status'] === 'AVAILABLE');
 
 echo "WEEK 6 E2E MODEL ASSERTIONS PASSED" . PHP_EOL;

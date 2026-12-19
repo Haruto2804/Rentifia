@@ -5,14 +5,14 @@
 use App\Core\Config;
 use App\Core\Form;
 
-$listUrl = Config::url('/admin/buildings');
+$listUrl = Config::url('/admin/buildings/index.php');
 ?>
 <p class="workspace-actions">
     <a href="<?= $escape($listUrl) ?>">Về danh sách tòa nhà</a>
     <?php if ($id !== null): ?>
-        <a href="<?= $escape(Config::url('/manager/rooms?building_id=' . $id)) ?>">Xem phòng</a>
+        <a href="<?= $escape(Config::url('/manager/rooms/index.php?building_id=' . $id)) ?>">Xem phòng</a>
         <?php if ($floors): ?>
-            <a href="<?= $escape(Config::url('/manager/rooms/edit?building_id=' . $id)) ?>">Thêm phòng</a>
+            <a href="<?= $escape(Config::url('/manager/rooms/edit.php?building_id=' . $id)) ?>">Thêm phòng</a>
         <?php endif; ?>
     <?php endif; ?>
 </p>

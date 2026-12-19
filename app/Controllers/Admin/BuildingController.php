@@ -118,7 +118,7 @@ final class BuildingController
                         }
                     }
                     $_SESSION['building_notice'] = 'Đã lưu tòa nhà và các tầng.';
-                    header('Location: ' . Config::url('/admin/buildings/edit?id=' . $saved), true, 303);
+                    header('Location: ' . Config::url('/admin/buildings/edit.php?id=' . $saved), true, 303);
                     return;
                 } catch (DomainException $failure) {
                     $errors[] = $failure->getMessage();
@@ -149,7 +149,7 @@ final class BuildingController
         }
 
         $error = '';
-        $cancelUrl = Config::url('/admin/buildings');
+        $cancelUrl = Config::url('/admin/buildings/index.php');
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (!Form::hasValidToken()) {
                 http_response_code(403);

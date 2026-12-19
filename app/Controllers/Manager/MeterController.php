@@ -104,7 +104,7 @@ final class MeterController
                     }
                     if (!$errors && $savedCount > 0) {
                         $_SESSION['meter_notice'] = "Đã chốt thành công {$savedCount} phòng cho kỳ {$pMonth}/{$pYear}.";
-                        header('Location: ' . Config::url("/manager/meters?building_id={$buildingId}&month={$pMonth}&year={$pYear}" . ($floorId ? "&floor_id={$floorId}" : '')), true, 303);
+                        header('Location: ' . Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$pMonth}&year={$pYear}" . ($floorId ? "&floor_id={$floorId}" : '')), true, 303);
                         return;
                     }
                     if ($savedCount === 0 && !$errors) {
@@ -134,7 +134,7 @@ final class MeterController
                         UtilityReading::record($db, $user, $buildingId, $contractId, $pYear, $pMonth, (int) $eNew, (int) $wNew, $images);
                         $stored = true;
                         $_SESSION['meter_notice'] = "Đã chốt chỉ số điện/nước kỳ {$pMonth}/{$pYear}.";
-                        header('Location: ' . Config::url("/manager/meters?building_id={$buildingId}&month={$pMonth}&year={$pYear}"), true, 303);
+                        header('Location: ' . Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$pMonth}&year={$pYear}"), true, 303);
                         return;
                     } catch (InvalidArgumentException | DomainException $e) {
                         $errors[] = $e->getMessage();
@@ -247,7 +247,7 @@ final class MeterController
                         MeterImages::remove($oldKey);
                     }
                     $_SESSION['meter_notice'] = 'Đã hiệu chỉnh chỉ số điện nước.';
-                    header('Location: ' . Config::url("/manager/meters?building_id={$buildingId}&month={$reading['billing_month']}&year={$reading['billing_year']}"), true, 303);
+                    header('Location: ' . Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$reading['billing_month']}&year={$reading['billing_year']}"), true, 303);
                     return;
                 } catch (InvalidArgumentException | DomainException $e) {
                     $errors[] = $e->getMessage();
@@ -262,7 +262,7 @@ final class MeterController
             http_response_code(422);
         }
 
-        $listUrl = Config::url("/manager/meters?building_id={$buildingId}&month={$reading['billing_month']}&year={$reading['billing_year']}");
+        $listUrl = Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$reading['billing_month']}&year={$reading['billing_year']}");
         $title = 'Hiệu chỉnh chỉ số phòng ' . $reading['room_code'];
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
         $pageView = __DIR__ . '/../../Views/manager/meters/adjust.php';

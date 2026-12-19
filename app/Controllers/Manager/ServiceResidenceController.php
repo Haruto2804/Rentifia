@@ -74,7 +74,7 @@ final class ServiceResidenceController
                         'is_active' => $isActive,
                     ]);
                     $_SESSION['service_notice'] = $serviceId === null ? 'Đã thêm dịch vụ tòa nhà.' : 'Đã cập nhật đơn giá dịch vụ.';
-                    header('Location: ' . Config::url('/manager/services?building_id=' . $buildingId), true, 303);
+                    header('Location: ' . Config::url('/manager/services/index.php?building_id=' . $buildingId), true, 303);
                     return;
                 } catch (DomainException $e) {
                     $errors[] = $e->getMessage();
@@ -123,7 +123,7 @@ final class ServiceResidenceController
         } catch (DomainException $e) {
             $_SESSION['contract_notice'] = $e->getMessage();
         }
-        header('Location: ' . Config::url('/manager/contracts/show?building_id=' . $buildingId . '&id=' . $contractId), true, 303);
+        header('Location: ' . Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $contractId), true, 303);
     }
 
     // Dùng ngày kiểm tra, tầng và tòa nhà để lấy danh sách cư trú R2.
@@ -244,8 +244,8 @@ final class ServiceResidenceController
             $_SESSION['residence_notice'] = $e->getMessage();
         }
         $redirect = Form::text($_POST, 'redirect_to') === 'contract' && !empty($_POST['contract_id'])
-            ? Config::url('/manager/contracts/show?building_id=' . $buildingId . '&id=' . (int) $_POST['contract_id'])
-            : Config::url('/manager/residence?building_id=' . $buildingId);
+            ? Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . (int) $_POST['contract_id'])
+            : Config::url('/manager/residence/index.php?building_id=' . $buildingId);
         header('Location: ' . $redirect, true, 303);
     }
 
@@ -272,6 +272,6 @@ final class ServiceResidenceController
         } catch (DomainException $e) {
             $_SESSION['resident_notice'] = $e->getMessage();
         }
-        header('Location: ' . Config::url('/manager/tenants?building_id=' . $buildingId), true, 303);
+        header('Location: ' . Config::url('/manager/tenants/index.php?building_id=' . $buildingId), true, 303);
     }
 }

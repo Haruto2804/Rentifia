@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'regis
             <!-- Thanh trên cùng: Logo & Ngôn ngữ -->
             <div class="flex items-center justify-between mb-6 sm:mb-8">
                 <!-- Logo -->
-                <a href="<?= $basePath ?>/app/Views/index.php" class="flex items-center gap-2 group">
+                <a href="<?= $basePath ?>/index.php" class="flex items-center gap-2 group">
                     <span class="text-2xl font-extrabold tracking-tight text-slate-900 group-hover:opacity-90 transition-opacity">
                         Rent<span class="text-emerald-500">ifia</span>
                     </span>
@@ -232,7 +232,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'regis
                     <div class="text-center pt-2">
                         <p class="text-xs text-slate-500 font-medium">
                             Đã có tài khoản?
-                            <a href="<?= $basePath ?>/app/Views/auth/login.php"
+                            <a href="<?= $basePath ?>/auth/login.php"
                                 class="text-emerald-600 hover:text-emerald-700 font-semibold hover:underline transition-colors">
                                 Đăng nhập ngay
                             </a>

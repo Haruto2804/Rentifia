@@ -77,7 +77,7 @@ final class InvoiceController
                     $batchResult = Invoice::issueForBuilding($db, $user, $buildingId, $submittedYear, $submittedMonth);
                     $_SESSION['invoice_notice'] = "Phát hành xong {$batchResult['issued']} hóa đơn mới. Đã có {$batchResult['existing']} hóa đơn của kỳ này.";
                     self::notifyBuilding($db, $user, $batchResult['issued_ids'], $sendEmail);
-                    header('Location: ' . Config::url("/manager/invoices?building_id={$buildingId}&month={$submittedMonth}&year={$submittedYear}"), true, 303);
+                    header('Location: ' . Config::url("/manager/invoices/index.php?building_id={$buildingId}&month={$submittedMonth}&year={$submittedYear}"), true, 303);
                     return;
                 } else {
                     $contractId = Form::id($_POST['contract_id'] ?? null);
@@ -117,7 +117,7 @@ final class InvoiceController
                                 self::notifyOne($issued);
                             }
                         }
-                        header('Location: ' . Config::url('/manager/invoices/show?id=' . $issueResult['invoice']['id']), true, 303);
+                        header('Location: ' . Config::url('/manager/invoices/show.php?id=' . $issueResult['invoice']['id']), true, 303);
                         return;
                     } else {
                         throw new DomainException('Thao tác không hợp lệ.');
@@ -172,7 +172,7 @@ final class InvoiceController
             }
             if (Form::text($_POST, 'action') === 'notify') {
                 self::notifyOne($invoice);
-                header('Location: ' . Config::url('/manager/invoices/show?id=' . $id), true, 303);
+                header('Location: ' . Config::url('/manager/invoices/show.php?id=' . $id), true, 303);
                 return;
             }
         }
@@ -184,8 +184,8 @@ final class InvoiceController
         $error = $_SESSION['invoice_error'] ?? '';
         unset($_SESSION['invoice_error']);
 
-        $listUrl = Config::url('/manager/invoices?building_id=' . $invoice['building_id'] . '&month=' . $invoice['billing_month'] . '&year=' . $invoice['billing_year']);
-        $publicUrl = Config::url('/invoice?token=' . urlencode((string) $invoice['public_token']));
+        $listUrl = Config::url('/manager/invoices/index.php?building_id=' . $invoice['building_id'] . '&month=' . $invoice['billing_month'] . '&year=' . $invoice['billing_year']);
+        $publicUrl = Config::url('/invoice.php?token=' . urlencode((string) $invoice['public_token']));
         $fullPublicUrl = self::absolutePublicUrl((string) $invoice['public_token']);
         $title = 'Hóa đơn ' . $invoice['invoice_code'];
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
@@ -265,6 +265,6 @@ final class InvoiceController
     {
         $appUrl = Config::get('APP_URL', 'http://localhost/Rentifia');
         $origin = preg_match('~^https?://[^/]+~i', $appUrl, $m) ? $m[0] : 'http://localhost';
-        return $origin . Config::url('/invoice?token=' . urlencode($token));
+        return $origin . Config::url('/invoice.php?token=' . urlencode($token));
     }
 }

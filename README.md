@@ -69,22 +69,26 @@ Tại các đô thị lớn như TP.HCM, phần lớn các chủ trọ và đơn
 Rentifia/
 ├── app/
 │   ├── Controllers/      # Điều phối request (Admin, Manager, Tenant, Guest, Auth)
-│   ├── Core/             # MVC Core: App, Router, Controller, Model, Request, Response
+│   ├── Core/             # Cấu hình, kết nối MySQL và xử lý biểu mẫu
 │   ├── Middlewares/      # Bộ lọc xác thực và phân quyền RBAC
 │   ├── Models/           # Tương tác MySQL: Room, Contract, Invoice, MeterReading...
 │   ├── Services/         # BillingCalculator, VietQR, CloudinaryUpload, PdfExport
 │   └── Views/            # Layouts, Partials, View nghiệp vụ và mẫu in PDF
 ├── config/               # Cấu hình CSDL, Cloudinary, VietQR, Constants
 ├── database/             # schema.sql (ERD), seeders.sql (dữ liệu mẫu)
-├── public/               # Web Root (.htaccess, index.php, assets CSS/JS/Images)
-├── routes/               # Định tuyến web.php
+├── public/               # Tệp PHP công khai theo chức năng và tài nguyên CSS/JS/ảnh
 ├── storage/              # Lưu trữ tạm, logs hệ thống và cache PDF
 ├── composer.json         # Quản lý dependency (Dompdf, Cloudinary SDK...)
 └── .env                  # Cấu hình biến môi trường cục bộ
 
 ## 5. Chạy Rentifia trên WAMP
 
-Bật Apache và MySQL. Dùng PHP 8.0 trở lên với `pdo_mysql`, `mbstring` và `fileinfo`. Nếu chưa có `.env`, tạo từ `.env.example` và điền tên CSDL, thông tin MySQL và SMTP. Đặt `APP_URL=http://localhost/Rentifia` khi chạy dưới thư mục WAMP. Với VirtualHost trỏ vào `public/`, đặt `APP_URL` theo địa chỉ VirtualHost. Các URL trang cũ và hậu tố `/public` trong cấu hình WAMP vẫn được hỗ trợ.
+Mỗi URL chỉ đến một tệp trong public. Ví dụ, khi truy cập /Rentifia/manager/rooms/edit.php, Apache chạy public/manager/rooms/edit.php. Tệp này nạp cấu hình, kiểm tra phương thức HTTP và gọi RoomController::edit(). Controller kiểm tra quyền và dữ liệu trước khi lưu qua Room::save(). Không cho phép truy cập trực tiếp thư mục app.
+
+Trên WAMP, bật mod_rewrite và AllowOverride All cho thư mục ứng dụng. Giữ APP_URL trỏ đến thư mục Rentifia. Các liên kết hóa đơn cũ dạng `/invoice?token=...` hoặc `/invoice/<token>` vẫn mở được khi dùng .htaccess ở thư mục gốc dự án.
+
+
+Bật Apache và MySQL. Dùng PHP 8.0 trở lên với `pdo_mysql`, `mbstring` và `fileinfo`. Nếu chưa có `.env`, tạo từ `.env.example` và điền tên CSDL, thông tin MySQL và SMTP. Đặt `APP_URL=http://localhost/Rentifia` khi chạy dưới thư mục WAMP. Với VirtualHost trỏ vào `public/`, đặt `APP_URL` theo địa chỉ VirtualHost. Hãy cập nhật dấu trang theo [danh sách file PHP](DIEU_HUONG.md).
 
 ### CSDL mới
 
@@ -143,7 +147,7 @@ Admin và Manager xem phòng, hóa đơn, phiếu thu và công nợ theo tòa n
 
 ```powershell
 $env:APP_URL = 'http://127.0.0.1:8080'
-php -S 127.0.0.1:8080 -t public public/index.php
+php -S 127.0.0.1:8080 -t public
 ```
 
 Luồng OTP lấy thông tin gửi thư từ cấu hình `MAIL_*`. Với SMTP thử nghiệm chạy trong máy, đặt `MAIL_SMTP_AUTH=false`, `MAIL_ENCRYPTION=none` và điền địa chỉ người gửi. Với Gmail SMTP, giữ xác thực và mã hóa TLS như trong mẫu.
@@ -186,13 +190,13 @@ Nhập tiếp [014_owner_bank_for_new_invoices.sql](database/migrations/014_owne
 
 Dùng CSDL demo, chạy trình nạp dữ liệu thử sau khi áp dụng migration. Các URL dưới đây bắt đầu từ địa chỉ ứng dụng. Tất cả tài khoản mẫu dùng mật khẩu `RentifiaDemo2026!`.
 
-1. **Admin tạo tòa nhà và tầng.** Đăng nhập `demo_admin`, mở `/admin/buildings` và chọn **Thêm tòa nhà**. Nhập tên *Demo tuần 6*, địa chỉ, chọn `demo_manager_a`. Nhập *Tầng 1*, bấm **Thêm ô nhập tầng** để thêm *Tầng 2*, rồi lưu. Kiểm tra cả hai tầng sau khi lưu.
-2. **Manager thêm và sửa phòng.** Đăng nhập `demo_manager_a`, mở `/manager/rooms` và chọn tòa nhà vừa tạo. Tạo phòng `W6-101` ở Tầng 1, giá `1500000`, sức chứa `2`. Phòng xuất hiện dưới Tầng 1 với trạng thái **Trống**. Lọc theo tầng hoặc trạng thái để đối chiếu lưới và số đếm. Thử thêm mã `w6-101` ở Tầng 2 và xem lỗi ngay ô mã phòng. Sau khi đã có phòng, Admin thử xóa tầng đó để kiểm tra hệ thống từ chối.
+1. **Admin tạo tòa nhà và tầng.** Đăng nhập `demo_admin`, mở `/admin/buildings/index.php` và chọn **Thêm tòa nhà**. Nhập tên *Demo tuần 6*, địa chỉ, chọn `demo_manager_a`. Nhập *Tầng 1*, bấm **Thêm ô nhập tầng** để thêm *Tầng 2*, rồi lưu. Kiểm tra cả hai tầng sau khi lưu.
+2. **Manager thêm và sửa phòng.** Đăng nhập `demo_manager_a`, mở `/manager/rooms/index.php` và chọn tòa nhà vừa tạo. Tạo phòng `W6-101` ở Tầng 1, giá `1500000`, sức chứa `2`. Phòng xuất hiện dưới Tầng 1 với trạng thái **Trống**. Lọc theo tầng hoặc trạng thái để đối chiếu lưới và số đếm. Thử thêm mã `w6-101` ở Tầng 2 và xem lỗi ngay ô mã phòng. Sau khi đã có phòng, Admin thử xóa tầng đó để kiểm tra hệ thống từ chối.
 3. **Kiểm tra phạm vi tòa nhà.** Đăng nhập `demo_manager_b`. Tòa nhà vừa tạo thuộc phạm vi Manager A. Manager B có thể tạo mã `W6-101` tại *Tòa nhà mẫu B*.
-4. **Manager lập hồ sơ cư dân.** Đăng nhập lại `demo_manager_a`, mở `/manager/tenants` và chọn đúng tòa nhà. Thêm hồ sơ *Cư dân demo W6* với CCCD giả `999999010601` và số `+84 901234506`. Số lưu thành `0901234506`. Thử CCCD 11 chữ số hoặc một CCCD đã dùng để xem lỗi. Có thể tải ảnh mẫu JPEG, PNG hoặc WebP, rồi mở ảnh từ trang sửa hồ sơ.
-5. **Admin liên kết, Tenant kiểm tra hồ sơ.** Đăng nhập `demo_admin`, mở `/admin/tenant-links`, chọn hồ sơ vừa tạo và `demo_tenant_link`. Đăng nhập bằng `demo_tenant_link` rồi mở `/tenant/profile`. Kiểm tra tên cư dân và thử lưu email hoặc số điện thoại liên hệ. Tài khoản `demo_tenant_a` vẫn xem hồ sơ mẫu của chính mình.
+4. **Manager lập hồ sơ cư dân.** Đăng nhập lại `demo_manager_a`, mở `/manager/tenants/index.php` và chọn đúng tòa nhà. Thêm hồ sơ *Cư dân demo W6* với CCCD giả `999999010601` và số `+84 901234506`. Số lưu thành `0901234506`. Thử CCCD 11 chữ số hoặc một CCCD đã dùng để xem lỗi. Có thể tải ảnh mẫu JPEG, PNG hoặc WebP, rồi mở ảnh từ trang sửa hồ sơ.
+5. **Admin liên kết, Tenant kiểm tra hồ sơ.** Đăng nhập `demo_admin`, mở `/admin/tenant-links/index.php`, chọn hồ sơ vừa tạo và `demo_tenant_link`. Đăng nhập bằng `demo_tenant_link` rồi mở `/tenant/profile.php`. Kiểm tra tên cư dân và thử lưu email hoặc số điện thoại liên hệ. Tài khoản `demo_tenant_a` vẫn xem hồ sơ mẫu của chính mình.
 
-6. **Quản lý và xóa phòng.** Từ `/admin/buildings`, chọn **Thêm phòng** hoặc **Xem phòng** trên đúng thẻ tòa nhà. Trong sơ đồ, Admin chọn **Xóa phòng**, đọc tên phòng và tòa nhà rồi xác nhận. Phòng đang thuê, đã đặt cọc hoặc có dữ liệu nghiệp vụ sẽ bị từ chối khi xóa. **Xóa tòa nhà** dọn các tầng trống cùng tòa nhà nếu đủ điều kiện.
+6. **Quản lý và xóa phòng.** Từ `/admin/buildings/index.php`, chọn **Thêm phòng** hoặc **Xem phòng** trên đúng thẻ tòa nhà. Trong sơ đồ, Admin chọn **Xóa phòng**, đọc tên phòng và tòa nhà rồi xác nhận. Phòng đang thuê, đã đặt cọc hoặc có dữ liệu nghiệp vụ sẽ bị từ chối khi xóa. **Xóa tòa nhà** dọn các tầng trống cùng tòa nhà nếu đủ điều kiện.
 7. **Chuyển phân công.** Trong **Sửa tòa nhà và tầng**, đổi Manager phụ trách rồi lưu. Mở lại bảng điều hành của hai Manager để kiểm tra tòa nhà chỉ xuất hiện ở tài khoản đang được phân công. Dùng **Sơ đồ phòng** trên thẻ tòa nhà để kiểm tra các phòng trong phạm vi.
 
 Đổi mã phòng, CCCD và số điện thoại khi thử tạo lần tiếp theo. Để thử lại liên kết trên cùng CSDL, dùng một tài khoản Tenant chưa liên kết.

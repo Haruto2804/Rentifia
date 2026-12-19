@@ -96,7 +96,7 @@ final class PortalController
                 try {
                     Feedback::createForTenant($db, $user, $roomId, $invoiceId, $type, $content);
                     $_SESSION['tenant_fb_notice'] = 'Đã gửi phản ánh tới ban quản lý.';
-                    header('Location: ' . Config::url('/tenant/feedbacks'), true, 303);
+                    header('Location: ' . Config::url('/tenant/feedbacks.php'), true, 303);
                     return;
                 } catch (DomainException $e) {
                     $errors[] = $e->getMessage();

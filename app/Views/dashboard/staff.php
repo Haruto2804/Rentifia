@@ -6,7 +6,7 @@ use App\Core\Config;
 use App\Model\Invoice;
 
 $totals = $report['totals'];
-$remittanceUrl = Config::url('/' . $role . '/remittances' . ($buildingId === null ? '' : '?building_id=' . $buildingId));
+$remittanceUrl = Config::url('/' . $role . '/remittances.php' . ($buildingId === null ? '' : '?building_id=' . $buildingId));
 ?>
 <div class="dashboard-stack">
     <section class="panel dashboard-heading" aria-label="Phạm vi bảng điều khiển">
@@ -21,7 +21,7 @@ $remittanceUrl = Config::url('/' . $role . '/remittances' . ($buildingId === nul
             </label>
             <button class="secondary-button" type="submit">Xem số liệu</button>
         </form>
-        <a href="<?= $escape(Config::url('/manager/reports' . ($buildingId === null ? '' : '?building_id=' . $buildingId))) ?>">Xem báo cáo theo kỳ</a>
+        <a href="<?= $escape(Config::url('/manager/reports.php' . ($buildingId === null ? '' : '?building_id=' . $buildingId))) ?>">Xem báo cáo theo kỳ</a>
     </section>
 
     <dl class="dashboard-stats" aria-label="Tổng quan vận hành">
@@ -55,7 +55,7 @@ $remittanceUrl = Config::url('/' . $role . '/remittances' . ($buildingId === nul
     <section class="panel">
         <div class="dashboard-heading">
             <h2>Tình hình theo tòa nhà</h2>
-            <a href="<?= $escape(Config::url($role === 'admin' ? '/admin/buildings' : '/manager/buildings')) ?>">Danh sách tòa nhà</a>
+            <a href="<?= $escape(Config::url($role === 'admin' ? '/admin/buildings/index.php' : '/manager/buildings/index.php')) ?>">Danh sách tòa nhà</a>
         </div>
         <?php if (!$report['buildings']): ?>
             <p>Chưa có tòa nhà trong phạm vi tài khoản.</p>
@@ -71,7 +71,7 @@ $remittanceUrl = Config::url('/' . $role . '/remittances' . ($buildingId === nul
                                 <td><?= (int) $building['available_count'] ?></td>
                                 <td><?= $escape(Invoice::formatVnd($building['total_collected'])) ?></td>
                                 <td><?= $escape(Invoice::formatVnd($building['outstanding_debt'])) ?></td>
-                                <td><a href="<?= $escape(Config::url('/manager/rooms?building_id=' . (int) $building['id'])) ?>">Sơ đồ phòng</a></td>
+                                <td><a href="<?= $escape(Config::url('/manager/rooms/index.php?building_id=' . (int) $building['id'])) ?>">Sơ đồ phòng</a></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -83,7 +83,7 @@ $remittanceUrl = Config::url('/' . $role . '/remittances' . ($buildingId === nul
     <section class="panel">
         <div class="dashboard-heading">
             <h2>Hóa đơn phát hành gần đây</h2>
-            <a href="<?= $escape(Config::url('/manager/invoices?period=all' . ($buildingId === null ? '' : '&building_id=' . $buildingId))) ?>">Mở hóa đơn</a>
+            <a href="<?= $escape(Config::url('/manager/invoices/index.php?period=all' . ($buildingId === null ? '' : '&building_id=' . $buildingId))) ?>">Mở hóa đơn</a>
         </div>
         <?php if (!$recentInvoices): ?>
             <p>Chưa phát hành hóa đơn trong phạm vi này.</p>
@@ -94,7 +94,7 @@ $remittanceUrl = Config::url('/' . $role . '/remittances' . ($buildingId === nul
                     <tbody>
                         <?php foreach ($recentInvoices as $invoice): $status = strtoupper((string) $invoice['status']); ?>
                             <tr>
-                                <th scope="row"><a href="<?= $escape(Config::url('/manager/invoices/show?id=' . (int) $invoice['id'])) ?>"><?= $escape((string) $invoice['invoice_code']) ?></a></th>
+                                <th scope="row"><a href="<?= $escape(Config::url('/manager/invoices/show.php?id=' . (int) $invoice['id'])) ?>"><?= $escape((string) $invoice['invoice_code']) ?></a></th>
                                 <td><?= $escape($invoice['building_name']) ?> · <?= $escape($invoice['room_code']) ?></td>
                                 <td><?= (int) $invoice['billing_month'] ?>/<?= (int) $invoice['billing_year'] ?></td>
                                 <td><?= $escape(Invoice::formatVnd($invoice['total_amount'])) ?></td>

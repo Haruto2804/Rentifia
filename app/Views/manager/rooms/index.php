@@ -8,7 +8,7 @@ use App\Model\Room;
 
 require_once __DIR__ . '/../../../Core/Form.php';
 
-$roomsUrl = Config::url('/manager/rooms');
+$roomsUrl = Config::url('/manager/rooms/index.php');
 $formatPrice = static function (string $price): string {
     [$whole, $fraction] = array_pad(explode('.', $price, 2), 2, '');
     return preg_replace('/\B(?=(\d{3})+(?!\d))/', '.', $whole)
@@ -63,7 +63,7 @@ $formatPrice = static function (string $price): string {
             · <?= $escape($label) ?> <?= $counts[$key] ?><?php endforeach; ?>
         </p>
         <?php if ($floors): ?>
-            <a class="workspace-button" href="<?= $escape(Config::url('/manager/rooms/edit?building_id=' . $buildingId . ($floorId === null ? '' : '&floor_id=' . $floorId))) ?>">Thêm phòng</a>
+            <a class="workspace-button" href="<?= $escape(Config::url('/manager/rooms/edit.php?building_id=' . $buildingId . ($floorId === null ? '' : '&floor_id=' . $floorId))) ?>">Thêm phòng</a>
         <?php endif; ?>
     </div>
     <?php if (!$floors): ?>
@@ -85,14 +85,14 @@ $formatPrice = static function (string $price): string {
                         <p><?= $room['base_price'] === null ? 'Chưa niêm yết giá' : $escape($formatPrice($room['base_price'])) ?></p>
                         <p>Sức chứa <?= $escape((string) ($room['max_occupants'] ?? 'chưa cập nhật')) ?></p>
                         <div class="workspace-actions">
-                            <a href="<?= $escape(Config::url('/manager/rooms/edit?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Sửa phòng</a>
+                            <a href="<?= $escape(Config::url('/manager/rooms/edit.php?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Sửa phòng</a>
                             <?php if (!empty($activeContractsByRoom[(int) $room['id']])): ?>
-                                <a href="<?= $escape(Config::url('/manager/contracts/show?building_id=' . $buildingId . '&id=' . $activeContractsByRoom[(int) $room['id']])) ?>">Xem hợp đồng</a>
+                                <a href="<?= $escape(Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $activeContractsByRoom[(int) $room['id']])) ?>">Xem hợp đồng</a>
                             <?php elseif (in_array($roomStatus, ['AVAILABLE', 'RESERVED'], true)): ?>
-                                <a href="<?= $escape(Config::url('/manager/contracts/create?building_id=' . $buildingId . '&room_id=' . $room['id'])) ?>">Lập hợp đồng</a>
+                                <a href="<?= $escape(Config::url('/manager/contracts/create.php?building_id=' . $buildingId . '&room_id=' . $room['id'])) ?>">Lập hợp đồng</a>
                             <?php endif; ?>
                             <?php if (in_array($roomStatus, ['AVAILABLE', 'MAINTENANCE'], true)): ?>
-                                <form method="post" action="<?= $escape(Config::url('/manager/rooms/status')) ?>" style="display:inline;">
+                                <form method="post" action="<?= $escape(Config::url('/manager/rooms/status.php')) ?>" style="display:inline;">
                                     <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
                                     <input type="hidden" name="building_id" value="<?= $buildingId ?>">
                                     <input type="hidden" name="room_id" value="<?= (int) $room['id'] ?>">
@@ -101,7 +101,7 @@ $formatPrice = static function (string $price): string {
                                 </form>
                             <?php endif; ?>
                             <?php if ($canDeleteRooms): ?>
-                                <a class="danger-link" href="<?= $escape(Config::url('/admin/rooms/delete?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Xóa phòng</a>
+                                <a class="danger-link" href="<?= $escape(Config::url('/admin/rooms/delete.php?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Xóa phòng</a>
                             <?php endif; ?>
                         </div>
                     </li>

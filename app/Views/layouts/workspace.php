@@ -22,30 +22,30 @@ $bQuery = $activeBuildingId ? ('?building_id=' . $activeBuildingId) : '';
 $navLinks = [];
 if (in_array($role, ['admin', 'manager'], true)) {
     if ($role === 'admin') {
-        $navLinks[] = ['/admin/buildings', 'Tòa nhà'];
-        $navLinks[] = ['/admin/users', 'Tài khoản'];
-        $navLinks[] = ['/admin/tenant-links', 'Liên kết cư dân'];
+        $navLinks[] = ['/admin/buildings/index.php', 'Tòa nhà'];
+        $navLinks[] = ['/admin/users/index.php', 'Tài khoản'];
+        $navLinks[] = ['/admin/tenant-links/index.php', 'Liên kết cư dân'];
     } else {
-        $navLinks[] = ['/manager/buildings', 'Tòa nhà'];
-        $navLinks[] = ['/manager/bank-account', 'Tài khoản nhận tiền'];
+        $navLinks[] = ['/manager/buildings/index.php', 'Tòa nhà'];
+        $navLinks[] = ['/manager/bank-account.php', 'Tài khoản nhận tiền'];
     }
-    $navLinks[] = ['/manager/rooms' . $bQuery, 'Sơ đồ phòng', '/manager/rooms'];
+    $navLinks[] = ['/manager/rooms/index.php' . $bQuery, 'Sơ đồ phòng', '/manager/rooms/index.php'];
     if ($role === 'manager') {
-        $navLinks[] = ['/manager/tenants' . $bQuery, 'Cư dân', '/manager/tenants'];
+        $navLinks[] = ['/manager/tenants/index.php' . $bQuery, 'Cư dân', '/manager/tenants/index.php'];
     }
-    $navLinks[] = ['/manager/contracts' . $bQuery, 'Hợp đồng', '/manager/contracts'];
-    $navLinks[] = ['/manager/services' . $bQuery, 'Dịch vụ', '/manager/services'];
-    $navLinks[] = ['/manager/meters' . $bQuery, 'Điện nước', '/manager/meters'];
-    $navLinks[] = ['/manager/invoices' . $bQuery, 'Hóa đơn', '/manager/invoices'];
-    $navLinks[] = ['/' . $role . '/remittances', 'Đối soát nộp tiền'];
-    $navLinks[] = ['/manager/residence' . $bQuery, 'Cư trú R2', '/manager/residence'];
-    $navLinks[] = ['/manager/feedbacks' . $bQuery, 'Phản ánh', '/manager/feedbacks'];
-    $navLinks[] = ['/manager/reports' . ($activeBuildingId ? '?building_id=' . $activeBuildingId : ''), 'Báo cáo', '/manager/reports'];
+    $navLinks[] = ['/manager/contracts/index.php' . $bQuery, 'Hợp đồng', '/manager/contracts/index.php'];
+    $navLinks[] = ['/manager/services/index.php' . $bQuery, 'Dịch vụ', '/manager/services/index.php'];
+    $navLinks[] = ['/manager/meters/index.php' . $bQuery, 'Điện nước', '/manager/meters/index.php'];
+    $navLinks[] = ['/manager/invoices/index.php' . $bQuery, 'Hóa đơn', '/manager/invoices/index.php'];
+    $navLinks[] = ['/' . $role . '/remittances.php', 'Đối soát nộp tiền'];
+    $navLinks[] = ['/manager/residence/index.php' . $bQuery, 'Cư trú R2', '/manager/residence/index.php'];
+    $navLinks[] = ['/manager/feedbacks.php' . $bQuery, 'Phản ánh', '/manager/feedbacks.php'];
+    $navLinks[] = ['/manager/reports.php' . ($activeBuildingId ? '?building_id=' . $activeBuildingId : ''), 'Báo cáo', '/manager/reports.php'];
 } elseif ($role === 'tenant') {
-    $navLinks[] = ['/tenant/profile', 'Hồ sơ của tôi', '/tenant/profile'];
-    $navLinks[] = ['/tenant/contracts', 'Hợp đồng', '/tenant/contracts'];
-    $navLinks[] = ['/tenant/invoices', 'Hóa đơn', '/tenant/invoices'];
-    $navLinks[] = ['/tenant/feedbacks', 'Phản ánh', '/tenant/feedbacks'];
+    $navLinks[] = ['/tenant/profile.php', 'Hồ sơ của tôi', '/tenant/profile.php'];
+    $navLinks[] = ['/tenant/contracts/index.php', 'Hợp đồng', '/tenant/contracts/index.php'];
+    $navLinks[] = ['/tenant/invoices/index.php', 'Hóa đơn', '/tenant/invoices/index.php'];
+    $navLinks[] = ['/tenant/feedbacks.php', 'Phản ánh', '/tenant/feedbacks.php'];
 }
 ?>
 <!DOCTYPE html>
@@ -63,7 +63,7 @@ if (in_array($role, ['admin', 'manager'], true)) {
             <?php if ($currentPath !== $dashboardUrl): ?>
                 <a href="<?= $escape($dashboardUrl) ?>">Về bảng điều khiển</a>
             <?php endif; ?>
-            <a href="<?= $escape(Config::url('/app/Views/auth/logout.php')) ?>">Đăng xuất</a>
+            <a href="<?= $escape(Config::url('/auth/logout.php')) ?>">Đăng xuất</a>
         </div>
     </header>
     <?php if ($navLinks): ?>
@@ -73,6 +73,10 @@ if (in_array($role, ['admin', 'manager'], true)) {
                     $href = $item[0];
                     $label = $item[1];
                     $prefix = $item[2] ?? $href;
+                    // Các trang sửa và xem chi tiết dùng chung mục menu với trang danh sách.
+                    if (str_ends_with($prefix, '/index.php')) {
+                        $prefix = dirname($prefix) . '/';
+                    }
                     $isActive = str_contains($currentPath, $prefix);
                 ?>
                     <a class="<?= $isActive ? 'is-active' : '' ?>" href="<?= $escape(Config::url($href)) ?>"><?= $escape($label) ?></a>

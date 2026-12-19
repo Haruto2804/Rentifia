@@ -6,7 +6,7 @@ use App\Core\Config;
 use App\Core\Form;
 use App\Services\MeterImages;
 
-$metersUrl = Config::url('/manager/meters');
+$metersUrl = Config::url('/manager/meters/index.php');
 ?>
 <?php if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
@@ -47,7 +47,7 @@ $metersUrl = Config::url('/manager/meters');
             </label>
             <button class="secondary-button" type="submit">Xem kỳ chốt</button>
         </form>
-        <a class="workspace-button" href="<?= $escape(Config::url("/manager/invoices?building_id={$buildingId}&month={$month}&year={$year}")) ?>">Sang phát hành hóa đơn</a>
+        <a class="workspace-button" href="<?= $escape(Config::url("/manager/invoices/index.php?building_id={$buildingId}&month={$month}&year={$year}")) ?>">Sang phát hành hóa đơn</a>
     </section>
 
     <section class="panel" style="margin-top: 1rem;">
@@ -97,7 +97,7 @@ $metersUrl = Config::url('/manager/meters');
                                             <strong><?= (int) $r['electric_new'] ?></strong>
                                             <span class="meter-delta">+<?= (int) $r['electric_new'] - (int) $r['electric_old'] ?> kWh</span>
                                             <?php if (MeterImages::isLocalKey($r['electric_image_url'] ?? null)): ?>
-                                                <a href="<?= $escape(Config::url('/manager/meters/image?id=' . $r['id'] . '&type=electric')) ?>">Ảnh điện</a>
+                                                <a href="<?= $escape(Config::url('/manager/meters/image.php?id=' . $r['id'] . '&type=electric')) ?>">Ảnh điện</a>
                                             <?php endif; ?>
                                         </td>
                                         <td><?= (int) $r['water_old'] ?></td>
@@ -105,12 +105,12 @@ $metersUrl = Config::url('/manager/meters');
                                             <strong><?= (int) $r['water_new'] ?></strong>
                                             <span class="meter-delta">+<?= (int) $r['water_new'] - (int) $r['water_old'] ?> m³</span>
                                             <?php if (MeterImages::isLocalKey($r['water_image_url'] ?? null)): ?>
-                                                <a href="<?= $escape(Config::url('/manager/meters/image?id=' . $r['id'] . '&type=water')) ?>">Ảnh nước</a>
+                                                <a href="<?= $escape(Config::url('/manager/meters/image.php?id=' . $r['id'] . '&type=water')) ?>">Ảnh nước</a>
                                             <?php endif; ?>
                                         </td>
                                         <td>
                                             <span class="badge-pill">Đã chốt</span><br>
-                                            <a href="<?= $escape(Config::url('/manager/meters/adjust?building_id=' . $buildingId . '&id=' . $r['id'])) ?>">Hiệu chỉnh</a>
+                                            <a href="<?= $escape(Config::url('/manager/meters/adjust.php?building_id=' . $buildingId . '&id=' . $r['id'])) ?>">Hiệu chỉnh</a>
                                         </td>
                                     <?php else: ?>
                                         <td><?= $prev['electric_old'] ?></td>

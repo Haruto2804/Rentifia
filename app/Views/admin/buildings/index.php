@@ -7,8 +7,8 @@ use App\Model\Building;
 ?>
 
 <p class="workspace-actions">
-    <a class="workspace-button" href="<?= $escape(Config::url('/admin/buildings/edit')) ?>">Thêm tòa nhà</a>
-    <a href="<?= $escape(Config::url('/manager/rooms')) ?>">Sơ đồ phòng</a>
+    <a class="workspace-button" href="<?= $escape(Config::url('/admin/buildings/edit.php')) ?>">Thêm tòa nhà</a>
+    <a href="<?= $escape(Config::url('/manager/rooms/index.php')) ?>">Sơ đồ phòng</a>
 </p>
 <?php if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
@@ -29,13 +29,13 @@ use App\Model\Building;
                 <?php endif; ?>
                 <p><?= (int) $item['floor_count'] ?> tầng · <?= (int) $item['room_count'] ?> phòng</p>
                 <div class="workspace-actions">
-                    <a href="<?= $escape(Config::url('/admin/buildings/edit?id=' . $item['id'])) ?>">Sửa tòa nhà và tầng</a>
-                    <a href="<?= $escape(Config::url('/admin/buildings/edit?id=' . $item['id'] . '#tai-khoan-chu-tro')) ?>">Tài khoản chủ trọ</a>
-                    <a href="<?= $escape(Config::url('/manager/rooms?building_id=' . $item['id'])) ?>">Xem phòng</a>
+                    <a href="<?= $escape(Config::url('/admin/buildings/edit.php?id=' . $item['id'])) ?>">Sửa tòa nhà và tầng</a>
+                    <a href="<?= $escape(Config::url('/admin/buildings/edit.php?id=' . $item['id'] . '#tai-khoan-chu-tro')) ?>">Tài khoản chủ trọ</a>
+                    <a href="<?= $escape(Config::url('/manager/rooms/index.php?building_id=' . $item['id'])) ?>">Xem phòng</a>
                     <?php if ((int) $item['floor_count'] > 0): ?>
-                        <a href="<?= $escape(Config::url('/manager/rooms/edit?building_id=' . $item['id'])) ?>">Thêm phòng</a>
+                        <a href="<?= $escape(Config::url('/manager/rooms/edit.php?building_id=' . $item['id'])) ?>">Thêm phòng</a>
                     <?php endif; ?>
-                    <a class="danger-link" href="<?= $escape(Config::url('/admin/buildings/delete?id=' . $item['id'])) ?>">Xóa tòa nhà</a>
+                    <a class="danger-link" href="<?= $escape(Config::url('/admin/buildings/delete.php?id=' . $item['id'])) ?>">Xóa tòa nhà</a>
                 </div>
             </li>
         <?php endforeach; ?>

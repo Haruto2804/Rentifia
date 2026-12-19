@@ -10,7 +10,7 @@ require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
 $user = AuthMiddleware::currentUser();
 $isLoggedIn = $user !== null;
 $currentUsername = $user?->getUsername() ?? '';
-$dashboardUrl = AuthMiddleware::dashboardUrl($user?->getRole() ?? '') ?? Config::url('/app/Views/auth/login.php');
+$dashboardUrl = AuthMiddleware::dashboardUrl($user?->getRole() ?? '') ?? Config::url('/auth/login.php');
 
 http_response_code($isLoggedIn ? 403 : 401);
 ?>
@@ -85,7 +85,7 @@ http_response_code($isLoggedIn ? 403 : 401);
 
             <!-- Nút bấm quay lại trang chủ Views/index.php -->
             <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
-                <a href="<?= $basePath ?>/app/Views/index.php"
+                <a href="<?= $basePath ?>/index.php"
                     class="btn-shadow inline-flex items-center gap-2.5 px-6 py-2.5 rounded-full bg-white text-[#2d3748] font-bold text-sm hover:scale-105 active:scale-95 transition-all duration-200">
                     <!-- Icon mũi tên quay lại hình tròn phong cách ảnh mẫu -->
                     <span class="w-5 h-5 rounded-full bg-[#09154a] text-white flex items-center justify-center">
@@ -105,7 +105,7 @@ http_response_code($isLoggedIn ? 403 : 401);
                         </svg>
                         <span>Về trang <?= ucfirst($currentRole) ?></span>
                     </a>
-                    <a href="<?= $basePath ?>/app/Views/auth/logout.php"
+                    <a href="<?= $basePath ?>/auth/logout.php"
                         class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200 transition-all hover:scale-105"
                         title="Đăng xuất để đổi tài khoản">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

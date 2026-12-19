@@ -40,7 +40,7 @@ final class OperationsController
         $bankDestination = Form::text($_POST, 'bank_destination');
         if ($invoiceId === null || !preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,2})?$/D', $amount)) {
             $_SESSION['invoice_error'] = 'Số tiền thu hoặc mã hóa đơn không hợp lệ.';
-            header('Location: ' . Config::url('/manager/invoices/show?id=' . ($invoiceId ?? 0)), true, 303);
+            header('Location: ' . Config::url('/manager/invoices/show.php?id=' . ($invoiceId ?? 0)), true, 303);
             return;
         }
 
@@ -50,7 +50,7 @@ final class OperationsController
         } catch (DomainException $e) {
             $_SESSION['invoice_error'] = $e->getMessage();
         }
-        header('Location: ' . Config::url('/manager/invoices/show?id=' . $invoiceId), true, 303);
+        header('Location: ' . Config::url('/manager/invoices/show.php?id=' . $invoiceId), true, 303);
     }
 
     // Quản lý trả lời và chuyển trạng thái phản ánh theo đúng tòa nhà được giao.
@@ -84,7 +84,7 @@ final class OperationsController
                 try {
                     Feedback::reply($db, $user, $buildingId, $feedbackId, $status, $reply);
                     $_SESSION['feedback_notice'] = 'Đã cập nhật phản hồi cho cư dân.';
-                    header('Location: ' . Config::url('/manager/feedbacks?building_id=' . $buildingId), true, 303);
+                    header('Location: ' . Config::url('/manager/feedbacks.php?building_id=' . $buildingId), true, 303);
                     return;
                 } catch (DomainException $e) {
                     $errors[] = $e->getMessage();

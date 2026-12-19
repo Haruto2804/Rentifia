@@ -46,14 +46,14 @@ class AuthMiddleware
         $user = self::currentUser();
         if ($user === null) {
             $_SESSION['flash_error'] ??= 'Vui lòng đăng nhập để truy cập trang này!';
-            header('Location: ' . Config::url('/app/Views/auth/login.php'));
+            header('Location: ' . Config::url('/auth/login.php'));
             exit;
         }
 
         $normalizedRoles = array_map('strtolower', (array) $allowedRoles);
         $userRole = strtolower($user->getRole());
         if (!in_array($userRole, $normalizedRoles, true)) {
-            header('Location: ' . Config::url('/app/Views/unauthorized.php'));
+            header('Location: ' . Config::url('/unauthorized.php'));
             exit;
         }
 
@@ -64,9 +64,9 @@ class AuthMiddleware
     public static function dashboardUrl(string $role): ?string
     {
         $path = match (strtolower($role)) {
-            'admin' => '/app/Views/admin/dashboard/index.php',
-            'manager' => '/app/Views/manager/dashboard/index.php',
-            'tenant' => '/app/Views/tenant/dashboard/index.php',
+            'admin' => '/admin/dashboard/index.php',
+            'manager' => '/manager/dashboard/index.php',
+            'tenant' => '/tenant/dashboard/index.php',
             default => null,
         };
 

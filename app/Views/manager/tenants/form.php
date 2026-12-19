@@ -41,7 +41,7 @@ $fields = [
             <input id="<?= $escape($field) ?>" name="<?= $escape($field) ?>" type="file" accept="image/jpeg,image/png,image/webp">
             <?php if (isset($errors[$field])): ?><p class="field-error" role="alert"><?= $escape($errors[$field]) ?></p><?php endif; ?>
             <?php if (!empty($resident[$field . '_key'])): ?>
-                <p><a href="<?= $escape(Config::url('/manager/tenants/document?building_id=' . $buildingId . '&id=' . $id . '&side=' . $side)) ?>">
+                <p><a href="<?= $escape(Config::url('/manager/tenants/document.php?building_id=' . $buildingId . '&id=' . $id . '&side=' . $side)) ?>">
                     Xem ảnh <?= $escape(mb_strtolower($label, 'UTF-8')) ?>
                 </a></p>
             <?php endif; ?>

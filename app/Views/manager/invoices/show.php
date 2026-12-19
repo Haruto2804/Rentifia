@@ -51,10 +51,10 @@ $canRecordTransfer = !$usesOwnerBank || Invoice::hasReceivingBankAccount($invoic
             <dd>
                 <?php if ($usesOwnerBank): ?>
                     Admin cần cấu hình tài khoản chủ trọ để phát mã VietQR.
-                    <?php if ($role === 'admin'): ?><a href="<?= $escape(Config::url('/admin/buildings/edit?id=' . (int) $invoice['building_id'] . '#tai-khoan-chu-tro')) ?>">Mở cấu hình</a><?php endif; ?>
+                    <?php if ($role === 'admin'): ?><a href="<?= $escape(Config::url('/admin/buildings/edit.php?id=' . (int) $invoice['building_id'] . '#tai-khoan-chu-tro')) ?>">Mở cấu hình</a><?php endif; ?>
                 <?php else: ?>
                     Quản lý phụ trách cần cấu hình tài khoản nhận tiền của hóa đơn này.
-                    <?php if ($role === 'manager'): ?><a href="<?= $escape(Config::url('/manager/bank-account')) ?>">Mở cấu hình</a><?php endif; ?>
+                    <?php if ($role === 'manager'): ?><a href="<?= $escape(Config::url('/manager/bank-account.php')) ?>">Mở cấu hình</a><?php endif; ?>
                 <?php endif; ?>
             </dd>
         <?php endif; ?>
@@ -114,7 +114,7 @@ $canRecordTransfer = !$usesOwnerBank || Invoice::hasReceivingBankAccount($invoic
     <?php endif; ?>
 
     <?php if (Invoice::amountToCollect($invoice) !== null): ?>
-        <form class="management-form" method="post" action="<?= $escape(Config::url('/manager/payments/record')) ?>" style="margin-top: .75rem;">
+        <form class="management-form" method="post" action="<?= $escape(Config::url('/manager/payments/record.php')) ?>" style="margin-top: .75rem;">
             <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
             <input type="hidden" name="invoice_id" value="<?= (int) $invoice['id'] ?>">
             <label>Số tiền thu (tối đa <?= $escape($formatMoney($invoice['remaining_amount'])) ?>)

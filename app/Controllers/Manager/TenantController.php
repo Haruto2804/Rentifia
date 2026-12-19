@@ -81,7 +81,7 @@ final class TenantController
         foreach (['full_name', 'cccd', 'phone', 'email', 'hometown'] as $field) {
             $values[$field] = $resident[$field] ?? '';
         }
-        $listUrl = Config::url('/manager/tenants?building_id=' . $buildingId);
+        $listUrl = Config::url('/manager/tenants/index.php?building_id=' . $buildingId);
         $errors = [];
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (!Form::hasValidToken()) {

@@ -134,7 +134,7 @@ final class RoomController
         $errors = [];
         $notice = $_SESSION['room_notice'] ?? '';
         unset($_SESSION['room_notice']);
-        $boardUrl = Config::url('/manager/rooms?building_id=' . $buildingId);
+        $boardUrl = Config::url('/manager/rooms/index.php?building_id=' . $buildingId);
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (!Form::hasValidToken()) {
                 http_response_code(403);
@@ -198,7 +198,7 @@ final class RoomController
                 'base_price' => $values['base_price'],
                 'max_occupants' => (int) $values['max_occupants'],
             ]);
-            $destination = Config::url('/manager/rooms/edit?' . $query);
+            $destination = Config::url('/manager/rooms/edit.php?' . $query);
         } else {
             $_SESSION['room_notice'] = 'Đã thêm phòng.';
         }
@@ -229,7 +229,7 @@ final class RoomController
         }
 
         $error = '';
-        $cancelUrl = Config::url('/manager/rooms?building_id=' . $buildingId);
+        $cancelUrl = Config::url('/manager/rooms/index.php?building_id=' . $buildingId);
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (!Form::hasValidToken()) {
                 http_response_code(403);

@@ -159,7 +159,7 @@ final class ContractController
                         }
                     }
                     $_SESSION['contract_notice'] = 'Đã lập hợp đồng và đồng bộ trạng thái phòng.';
-                    header('Location: ' . Config::url('/manager/contracts/show?building_id=' . $buildingId . '&id=' . $contractId), true, 303);
+                    header('Location: ' . Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $contractId), true, 303);
                     return;
                 } catch (DomainException $e) {
                     $errors['details'] = $e->getMessage();
@@ -174,7 +174,7 @@ final class ContractController
             http_response_code(422);
         }
 
-        $listUrl = Config::url('/manager/contracts?building_id=' . $buildingId);
+        $listUrl = Config::url('/manager/contracts/index.php?building_id=' . $buildingId);
         $title = 'Lập hợp đồng mới';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
         $pageView = __DIR__ . '/../../Views/manager/contracts/form.php';
@@ -276,7 +276,7 @@ final class ContractController
                     throw new DomainException('Thao tác không hợp lệ.');
                 }
 
-                header('Location: ' . Config::url('/manager/contracts/show?building_id=' . $buildingId . '&id=' . $id), true, 303);
+                header('Location: ' . Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $id), true, 303);
                 return;
             } catch (DomainException $e) {
                 $errors[] = $e->getMessage();
@@ -296,7 +296,7 @@ final class ContractController
         $selectableTenants = self::selectableTenants($db, $user, $buildingId);
         $notice = $_SESSION['contract_notice'] ?? '';
         unset($_SESSION['contract_notice']);
-        $listUrl = Config::url('/manager/contracts?building_id=' . $buildingId);
+        $listUrl = Config::url('/manager/contracts/index.php?building_id=' . $buildingId);
         $title = 'Hợp đồng ' . ($contract['contract_code'] ?? '#' . $id);
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
         $pageView = __DIR__ . '/../../Views/manager/contracts/show.php';
@@ -324,10 +324,10 @@ final class ContractController
         try {
             Contract::setRoomOperationalStatus($db, $user, $buildingId, $roomId, $target);
             $_SESSION['room_notice'] = 'Đã cập nhật trạng thái phòng.';
-            header('Location: ' . Config::url('/manager/rooms?building_id=' . $buildingId), true, 303);
+            header('Location: ' . Config::url('/manager/rooms/index.php?building_id=' . $buildingId), true, 303);
         } catch (DomainException $e) {
             $_SESSION['room_notice'] = $e->getMessage();
-            header('Location: ' . Config::url('/manager/rooms?building_id=' . $buildingId), true, 303);
+            header('Location: ' . Config::url('/manager/rooms/index.php?building_id=' . $buildingId), true, 303);
         }
     }
 

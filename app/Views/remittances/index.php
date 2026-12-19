@@ -55,7 +55,7 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
                                         <?php endif; ?>
                                     </td>
                                     <td><?= $ready ? 'Đã cấu hình' : 'Cần bổ sung' ?></td>
-                                    <td><a href="<?= $escape(Config::url('/admin/buildings/edit?id=' . (int) $building['id'] . '#tai-khoan-chu-tro')) ?>"><?= $ready ? 'Sửa tài khoản' : 'Cấu hình tài khoản' ?></a></td>
+                                    <td><a href="<?= $escape(Config::url('/admin/buildings/edit.php?id=' . (int) $building['id'] . '#tai-khoan-chu-tro')) ?>"><?= $ready ? 'Sửa tài khoản' : 'Cấu hình tài khoản' ?></a></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

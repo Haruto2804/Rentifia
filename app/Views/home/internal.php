@@ -26,7 +26,7 @@ $roles = [
         <?php if ($isLoggedIn): ?>
             <div class="home-account">
                 <span><?= $escape($currentUsername) ?></span>
-                <a href="<?= $escape(Config::url('/app/Views/auth/logout.php')) ?>">Đăng xuất</a>
+                <a href="<?= $escape(Config::url('/auth/logout.php')) ?>">Đăng xuất</a>
             </div>
         <?php endif; ?>
     </header>
