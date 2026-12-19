@@ -6,6 +6,10 @@ RewriteRule ^$ public/index.php [END]
 RewriteRule ^(?:public/)?invoice$ public/invoice.php [END]
 RewriteRule ^(?:public/)?invoice/([a-f0-9]{48})$ public/invoice.php?token=$1 [END]
 
+# Cho phép xem hai sơ đồ Archify trên máy chạy WAMP.
+RewriteCond %{REMOTE_ADDR} ^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$
+RewriteRule ^docs/archify/(kien-truc|hoa-don)\.html$ - [END]
+
 # Chỉ phục vụ tài nguyên tĩnh và các tệp PHP trong public.
 RewriteRule ^(?:public/)?assets/((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:css|js|png|jpe?g|svg|gif|webp|ico|woff2?)$) public/assets/$1 [END,NC]
 RewriteRule ^(?:public/)?((?:[a-z0-9_-]+/)*[a-z0-9_-]+\.php)$ public/$1 [END]
