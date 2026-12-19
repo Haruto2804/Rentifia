@@ -1,0 +1,396 @@
+{
+  "meta": {
+    "repository": {
+      "url": "https://github.com/Haruto2804/Rentifia",
+      "revision": "3d0dbcd86ae1b0c52a5346511083f8c2517aab45"
+    },
+    "locale": "vi",
+    "output": "architecture.html",
+    "quality_profile": "showcase",
+    "title": "Rentifia · Từ hóa đơn đến phiếu thu"
+  },
+  "components": [
+    {
+      "id": "staff",
+      "type": "frontend",
+      "label": "Màn hình hóa đơn",
+      "sublabel": "Manager hoặc Admin",
+      "sources": [
+        {
+          "path": "app/Views/manager/invoices/show.php",
+          "line": 20,
+          "end_line": 24
+        },
+        {
+          "path": "app/Views/manager/invoices/show.php",
+          "line": 116,
+          "end_line": 150
+        }
+      ],
+      "detail": "Người quản lý chọn gửi email hoặc nhập số tiền thực nhận. Chuyển khoản cần mã giao dịch trên sao kê."
+    },
+    {
+      "id": "post",
+      "type": "backend",
+      "label": "Nhận phiếu thu",
+      "sublabel": "record.php · POST",
+      "sources": [
+        {
+          "path": "public/manager/payments/record.php",
+          "line": 3,
+          "end_line": 10
+        },
+        {
+          "path": "app/Controllers/Manager/OperationsController.php",
+          "line": 26,
+          "end_line": 53
+        }
+      ],
+      "detail": "OperationsController::recordPayment() kiểm tra vai trò, mã CSRF, mã hóa đơn và số tiền trước khi gọi Model."
+    },
+    {
+      "id": "payment",
+      "type": "backend",
+      "label": "Kiểm tra tiền thu",
+      "sublabel": "Payment · Model",
+      "sources": [
+        {
+          "path": "app/Models/Payment.php",
+          "line": 23,
+          "end_line": 56
+        },
+        {
+          "path": "app/Models/Payment.php",
+          "line": 58,
+          "end_line": 88
+        }
+      ],
+      "detail": "Manager chỉ thao tác trong tòa nhà được phân công. Hệ thống khóa hóa đơn rồi kiểm tra số dư, tránh ghi nhận số tiền vượt mức còn nợ."
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "MySQL",
+      "sublabel": "invoices · payments",
+      "sources": [
+        {
+          "path": "app/Core/Database.php",
+          "line": 23,
+          "end_line": 46
+        },
+        {
+          "path": "app/Models/Payment.php",
+          "line": 145,
+          "end_line": 170
+        }
+      ],
+      "detail": "Một giao dịch lưu phiếu thu và cập nhật số tiền đã trả. Khi có lỗi, PHP hoàn tác thay đổi."
+    },
+    {
+      "id": "invoice",
+      "type": "backend",
+      "label": "Chi tiết hóa đơn",
+      "sublabel": "InvoiceController",
+      "sources": [
+        {
+          "path": "public/manager/invoices/show.php",
+          "line": 3,
+          "end_line": 10
+        },
+        {
+          "path": "app/Controllers/Manager/InvoiceController.php",
+          "line": 155,
+          "end_line": 190
+        }
+      ],
+      "detail": "Controller lấy hóa đơn trong phạm vi tài khoản. Khi nhận yêu cầu gửi thư, nó kiểm tra mã CSRF rồi gọi hàm gửi thông báo."
+    },
+    {
+      "id": "mail",
+      "type": "backend",
+      "label": "Gửi email",
+      "sublabel": "MailService · SMTP",
+      "sources": [
+        {
+          "path": "app/Services/MailService.php",
+          "line": 22,
+          "end_line": 43
+        },
+        {
+          "path": "app/Services/MailService.php",
+          "line": 117,
+          "end_line": 132
+        },
+        {
+          "path": "app/Services/MailService.php",
+          "line": 176,
+          "end_line": 183
+        }
+      ],
+      "detail": "PHPMailer gửi liên kết riêng tới email của người đại diện. Nếu thiếu ảnh QR, thư vẫn có thể chứa liên kết."
+    },
+    {
+      "id": "reader",
+      "type": "external",
+      "label": "Người nhận",
+      "sublabel": "Mở link trong email",
+      "sources": [
+        {
+          "path": "app/Services/MailService.php",
+          "line": 176,
+          "end_line": 183
+        },
+        {
+          "path": "public/invoice.php",
+          "line": 3,
+          "end_line": 10
+        }
+      ],
+      "detail": "Ai có đường dẫn hợp lệ cũng mở được hóa đơn. Người nhận không cần đăng nhập và nên giữ kín đường dẫn."
+    },
+    {
+      "id": "guest",
+      "type": "backend",
+      "label": "Tra cứu bằng mã",
+      "sublabel": "invoice.php · GET",
+      "sources": [
+        {
+          "path": "public/invoice.php",
+          "line": 3,
+          "end_line": 10
+        },
+        {
+          "path": "app/Controllers/Guest/PublicInvoiceController.php",
+          "line": 20,
+          "end_line": 39
+        }
+      ],
+      "detail": "PublicInvoiceController::show() lấy token trên URL. Không tìm thấy hóa đơn thì trả 404."
+    },
+    {
+      "id": "bill",
+      "type": "frontend",
+      "label": "Phiếu báo tiền",
+      "sublabel": "Chỉ đọc · VietQR",
+      "sources": [
+        {
+          "path": "app/Views/guest/invoice.php",
+          "line": 29,
+          "end_line": 42
+        },
+        {
+          "path": "app/Views/guest/invoice.php",
+          "line": 59,
+          "end_line": 66
+        }
+      ],
+      "detail": "Trang hiển thị số tiền đã trả, số tiền còn thiếu và thông tin chuyển khoản nếu có. Người xem không thể tự xác nhận thanh toán ở đây."
+    }
+  ],
+  "connections": [
+    {
+      "from": "staff",
+      "to": "post",
+      "label": "Gửi số tiền",
+      "citations": [
+        {
+          "path": "app/Views/manager/invoices/show.php",
+          "line": 117,
+          "end_line": 137
+        },
+        {
+          "path": "public/manager/payments/record.php",
+          "line": 3,
+          "end_line": 10
+        }
+      ],
+      "variant": "emphasis",
+      "id": "edge1"
+    },
+    {
+      "from": "post",
+      "to": "payment",
+      "label": "Đủ quyền, mã đúng",
+      "citations": [
+        {
+          "path": "app/Controllers/Manager/OperationsController.php",
+          "line": 26,
+          "end_line": 49
+        }
+      ],
+      "variant": "emphasis",
+      "id": "edge2"
+    },
+    {
+      "from": "payment",
+      "to": "db",
+      "label": "Ghi thu, trừ nợ",
+      "citations": [
+        {
+          "path": "app/Models/Payment.php",
+          "line": 98,
+          "end_line": 114
+        },
+        {
+          "path": "app/Models/Payment.php",
+          "line": 145,
+          "end_line": 170
+        }
+      ],
+      "variant": "emphasis",
+      "id": "edge3"
+    },
+    {
+      "from": "post",
+      "to": "staff",
+      "label": "Sai CSRF → 403",
+      "citations": [
+        {
+          "path": "app/Controllers/Manager/OperationsController.php",
+          "line": 28,
+          "end_line": 33
+        }
+      ],
+      "variant": "security",
+      "id": "edge4"
+    },
+    {
+      "from": "staff",
+      "to": "invoice",
+      "label": "Yêu cầu gửi thư",
+      "citations": [
+        {
+          "path": "app/Views/manager/invoices/show.php",
+          "line": 20,
+          "end_line": 24
+        },
+        {
+          "path": "app/Controllers/Manager/InvoiceController.php",
+          "line": 155,
+          "end_line": 175
+        }
+      ],
+      "id": "edge5"
+    },
+    {
+      "from": "invoice",
+      "to": "mail",
+      "label": "Link và mã QR",
+      "citations": [
+        {
+          "path": "app/Controllers/Manager/InvoiceController.php",
+          "line": 246,
+          "end_line": 268
+        }
+      ],
+      "id": "edge6"
+    },
+    {
+      "from": "mail",
+      "to": "reader",
+      "label": "Thư báo tiền",
+      "citations": [
+        {
+          "path": "app/Services/MailService.php",
+          "line": 176,
+          "end_line": 183
+        }
+      ],
+      "id": "edge7"
+    },
+    {
+      "from": "reader",
+      "to": "guest",
+      "label": "Mở link có token",
+      "citations": [
+        {
+          "path": "app/Services/MailService.php",
+          "line": 178,
+          "end_line": 181
+        },
+        {
+          "path": "app/Controllers/Guest/PublicInvoiceController.php",
+          "line": 20,
+          "end_line": 28
+        }
+      ],
+      "id": "edge8"
+    },
+    {
+      "from": "guest",
+      "to": "db",
+      "label": "Tìm theo token",
+      "citations": [
+        {
+          "path": "app/Controllers/Guest/PublicInvoiceController.php",
+          "line": 25,
+          "end_line": 35
+        },
+        {
+          "path": "app/Models/Invoice.php",
+          "line": 146,
+          "end_line": 169
+        }
+      ],
+      "id": "edge9"
+    },
+    {
+      "from": "guest",
+      "to": "bill",
+      "label": "Có hóa đơn",
+      "citations": [
+        {
+          "path": "app/Controllers/Guest/PublicInvoiceController.php",
+          "line": 26,
+          "end_line": 39
+        }
+      ],
+      "id": "edge10"
+    },
+    {
+      "from": "guest",
+      "to": "reader",
+      "label": "Mã sai → 404",
+      "citations": [
+        {
+          "path": "app/Controllers/Guest/PublicInvoiceController.php",
+          "line": 25,
+          "end_line": 32
+        }
+      ],
+      "id": "edge11"
+    },
+    {
+      "from": "invoice",
+      "to": "db",
+      "label": "Đọc theo quyền",
+      "citations": [
+        {
+          "path": "app/Controllers/Manager/InvoiceController.php",
+          "line": 155,
+          "end_line": 167
+        },
+        {
+          "path": "app/Models/Invoice.php",
+          "line": 103,
+          "end_line": 123
+        }
+      ],
+      "id": "edge12"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Quét QR có tự ghi nhận tiền?",
+      "items": [
+        "Không. Manager hoặc Admin đối chiếu sao kê rồi lập phiếu thu. Số dư chỉ thay đổi khi giao dịch lưu thành công."
+      ]
+    }
+  ],
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "layout": {
+    "mode": "auto"
+  }
+}
