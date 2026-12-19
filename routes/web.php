@@ -17,7 +17,6 @@ use App\Controllers\Manager\RoomController;
 use App\Controllers\Manager\ServiceResidenceController;
 use App\Controllers\Manager\TenantController;
 use App\Controllers\RemittanceController;
-use App\Controllers\SePayController;
 use App\Controllers\Tenant\PortalController;
 use App\Controllers\Tenant\ProfileController;
 
@@ -36,7 +35,6 @@ require_once __DIR__ . '/../app/Controllers/Manager/RoomController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/ServiceResidenceController.php';
 require_once __DIR__ . '/../app/Controllers/Manager/TenantController.php';
 require_once __DIR__ . '/../app/Controllers/RemittanceController.php';
-require_once __DIR__ . '/../app/Controllers/SePayController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/PortalController.php';
 require_once __DIR__ . '/../app/Controllers/Tenant/ProfileController.php';
 
@@ -100,7 +98,7 @@ $routes['/manager/meters'] = [['GET', 'HEAD', 'POST'], [MeterController::class, 
 $routes['/app/Views/manager/meters/index.php'] = $routes['/manager/meters'];
 $routes['/manager/meters/adjust'] = [['GET', 'HEAD', 'POST'], [MeterController::class, 'adjust']];
 $routes['/manager/meters/image'] = [['GET', 'HEAD'], [MeterController::class, 'image']];
-// Lập hóa đơn, ghi phiếu thu và tiếp nhận báo có. POST đi vào hàm xử lý tương ứng.
+// Lập hóa đơn, ghi phiếu thu và xác nhận thủ công. POST đi vào hàm xử lý tương ứng.
 $routes['/manager/invoices'] = [['GET', 'HEAD', 'POST'], [InvoiceController::class, 'index']];
 $routes['/app/Views/manager/invoices/index.php'] = $routes['/manager/invoices'];
 $routes['/manager/invoices/show'] = [['GET', 'HEAD', 'POST'], [InvoiceController::class, 'show']];
@@ -108,8 +106,6 @@ $routes['/app/Views/manager/invoices/show.php'] = $routes['/manager/invoices/sho
 $routes['/manager/payments/record'] = [['POST'], [OperationsController::class, 'recordPayment']];
 $routes['/manager/remittances'] = [['GET', 'HEAD', 'POST'], [RemittanceController::class, 'manager']];
 $routes['/admin/remittances'] = [['GET', 'HEAD', 'POST'], [RemittanceController::class, 'admin']];
-$routes['/admin/sepay'] = [['GET', 'HEAD'], [SePayController::class, 'index']];
-$routes['/webhooks/sepay'] = [['POST'], [SePayController::class, 'webhook']];
 $routes['/manager/feedbacks'] = [['GET', 'HEAD', 'POST'], [OperationsController::class, 'feedbacks']];
 $routes['/manager/reports'] = [['GET', 'HEAD'], [OperationsController::class, 'reports']];
 $routes['/app/Views/manager/reports/index.php'] = $routes['/manager/reports'];

@@ -70,7 +70,7 @@ final class Config
                 continue;
             }
 
-            // Bỏ cặp nháy bao ngoài, chẳng hạn chuỗi JSON trong cấu hình SePay.
+            // Bỏ cặp nháy bao ngoài.
             $quote = $value[0] ?? '';
             if (strlen($value) >= 2 && ($quote === '"' || $quote === "'") && str_ends_with($value, $quote)) {
                 $value = substr($value, 1, -1);

@@ -1,16 +1,14 @@
 <?php
 
-// Tạo ảnh VietQR từ thông tin hóa đơn và, trong môi trường thử, dựng liên kết mô phỏng SePay.
+// Tạo ảnh VietQR từ thông tin hóa đơn.
 
 namespace App\Services;
 
-use App\Core\Config;
 use App\Model\Invoice;
 use Endroid\QrCode\Encoding\Encoding;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
 
-require_once __DIR__ . '/../Core/Config.php';
 require_once __DIR__ . '/../Models/Invoice.php';
 
 final class InvoiceVietQr
@@ -48,39 +46,6 @@ final class InvoiceVietQr
 
         $qr = QrCode::create($payload)->setEncoding(new Encoding('ISO-8859-1'))->setSize(280)->setMargin(24);
         return (new PngWriter())->write($qr)->getString();
-    }
-
-    public static function sandboxSimulationUrl(array $invoice): ?string
-    {
-        // Liên kết thử chỉ xuất hiện trong môi trường test với hóa đơn nhận tiền cho chủ trọ.
-        if (Config::get('APP_ENV') !== 'test' || !Invoice::usesOwnerBankAccount($invoice)
-            || !Invoice::hasReceivingBankAccount($invoice)) {
-            return null;
-        }
-
-        $remaining = Invoice::amountToCollect($invoice);
-        if ($remaining === null || !preg_match('/^[0-9]{1,9}(?:\.00)?$/D', $remaining)) {
-            return null;
-        }
-        $amount = (int) $remaining;
-        if ($amount < 1000 || $amount > 499000000) {
-            return null;
-        }
-
-        // Tra ID SePay Test theo cả BIN và số tài khoản đã lưu trong hóa đơn.
-        $sandboxAccounts = json_decode(Config::get('SEPAY_TEST_BANK_ACCOUNTS', '{}'), true);
-        $bankAccountId = $sandboxAccounts[$invoice['bank_id']][$invoice['bank_account_no']] ?? null;
-        if (!is_string($bankAccountId) || !preg_match('/^ba_[A-Za-z0-9]+$/D', $bankAccountId)) {
-            return null;
-        }
-
-        // Trình mô phỏng nhận sẵn số tiền và mã hóa đơn để tránh nhập lại.
-        return 'https://my.sepay.vn/testmode/transaction/simulate?' . http_build_query([
-            'type' => 'qr',
-            'bank_account_id' => $bankAccountId,
-            'amount' => $amount,
-            'des' => self::transferMemo($invoice),
-        ], '', '&', PHP_QUERY_RFC3986);
     }
 
     public static function transferMemo(array $invoice): string

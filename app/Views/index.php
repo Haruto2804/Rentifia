@@ -237,7 +237,7 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                         </svg>
-                        <input type="text" id="phoneInput" placeholder="Nhập SĐT hoặc Zalo để nhận danh sách phòng..."
+                        <input type="text" id="phoneInput" placeholder="Nhập SĐT để nhận danh sách phòng..."
                             required
                             class="w-full bg-transparent text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none">
                     </div>
@@ -247,7 +247,7 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                     </button>
                 </form>
                 <p id="consultMsg" class="text-xs text-emerald-400 font-medium mt-3 hidden">
-                    ✓ Đã nhận thông tin! Chuyên viên Rentifia sẽ gửi ảnh và video phòng qua Zalo ngay.
+                    ✓ Đã nhận thông tin! Chuyên viên Rentifia sẽ liên hệ qua điện thoại.
                 </p>
             </div>
 
@@ -579,9 +579,9 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                     </div>
                     <!-- 2 Nút CTA rõ ràng (Xanh / Đen như mẫu Polymarket) -->
                     <div class="grid grid-cols-2 gap-2">
-                        <a href="https://zalo.me" target="_blank"
+                        <a href="#hero-trust"
                             class="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 font-bold text-xs text-center border border-emerald-500/30 transition-all">
-                            Giữ Phòng
+                            Liên hệ
                         </a>
                         <a href="<?= $basePath ?>/app/Views/auth/login.php"
                             class="py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 text-slate-200 font-bold text-xs text-center border border-white/10 transition-all">
@@ -639,9 +639,9 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <a href="https://zalo.me" target="_blank"
+                        <a href="#hero-trust"
                             class="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 font-bold text-xs text-center border border-emerald-500/30 transition-all">
-                            Giữ Phòng
+                            Liên hệ
                         </a>
                         <a href="<?= $basePath ?>/app/Views/auth/login.php"
                             class="py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 text-slate-200 font-bold text-xs text-center border border-white/10 transition-all">
@@ -700,9 +700,9 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <a href="https://zalo.me" target="_blank"
+                        <a href="#hero-trust"
                             class="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 font-bold text-xs text-center border border-emerald-500/30 transition-all">
-                            Giữ Phòng
+                            Liên hệ
                         </a>
                         <a href="<?= $basePath ?>/app/Views/auth/login.php"
                             class="py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 text-slate-200 font-bold text-xs text-center border border-white/10 transition-all">
@@ -760,9 +760,9 @@ if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <a href="https://zalo.me" target="_blank"
+                        <a href="#hero-trust"
                             class="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 font-bold text-xs text-center border border-emerald-500/30 transition-all">
-                            Giữ Phòng
+                            Liên hệ
                         </a>
                         <a href="<?= $basePath ?>/app/Views/auth/login.php"
                             class="py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 text-slate-200 font-bold text-xs text-center border border-white/10 transition-all">

@@ -6,7 +6,7 @@ use App\Core\Config;
 
 $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $roles = [
-    'admin' => ['Chủ trọ', 'Quản lý tòa nhà, tài khoản nhận tiền và đối soát SePay.'],
+    'admin' => ['Chủ trọ', 'Quản lý tòa nhà, tài khoản nhận tiền và đối soát phiếu thu.'],
     'manager' => ['Quản lý', 'Quản lý hợp đồng, chốt điện nước và phát hành hóa đơn.'],
     'tenant' => ['Khách thuê', 'Xem hóa đơn, thông tin chuyển khoản và gửi phản ánh.'],
 ];

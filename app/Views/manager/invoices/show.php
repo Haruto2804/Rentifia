@@ -10,29 +10,17 @@ use App\Services\InvoiceVietQr;
 
 $formatMoney = [Invoice::class, 'formatVnd'];
 $status = strtoupper($invoice['status'] ?? '');
-$sandboxSimulationUrl = InvoiceVietQr::sandboxSimulationUrl($invoice);
 $remaining = $invoice['remaining_amount'];
 $usesOwnerBank = Invoice::usesOwnerBankAccount($invoice);
-$canRecordTransfer = !$usesOwnerBank || ($role === 'admin' && Invoice::hasReceivingBankAccount($invoice));
-$zaloUnavailable = $zaloSetupError ?? match (true) {
-    Invoice::amountToCollect($invoice) === null => 'Zalo chỉ gửi thông báo cho hóa đơn còn phải thu.',
-    $zaloPhone === null => 'Thêm số di động hợp lệ vào hồ sơ người đại diện để gửi Zalo.',
-    default => null,
-};
+$canRecordTransfer = !$usesOwnerBank || Invoice::hasReceivingBankAccount($invoice);
 ?>
 <div class="workspace-actions">
     <a href="<?= $escape($listUrl) ?>">Về danh sách hóa đơn</a>
     <a href="<?= $escape($publicUrl) ?>" target="_blank" rel="noopener">Link công khai (chỉ đọc)</a>
     <button type="button" class="secondary-button" data-url="<?= $escape($fullPublicUrl) ?>" onclick="navigator.clipboard?.writeText(this.dataset.url).then(() => this.textContent = 'Đã copy link!')">Copy link gửi khách</button>
-    <?php if ($sandboxSimulationUrl !== null): ?>
-        <a class="workspace-button" href="<?= $escape($sandboxSimulationUrl) ?>" target="_blank" rel="noopener noreferrer">Mô phỏng thanh toán trên SePay</a>
-    <?php endif; ?>
     <form method="post" class="workspace-actions">
         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
         <button type="submit" class="secondary-button" name="action" value="notify">Gửi email thông báo</button>
-        <button type="submit" class="secondary-button" name="action" value="notify_zalo"<?= $zaloUnavailable !== null || $zaloNotification !== null ? ' disabled' : '' ?>>
-            <?= $zaloMode === 'development' ? 'Gửi Zalo thử nghiệm' : 'Gửi qua Zalo (có phí)' ?>
-        </button>
     </form>
 </div>
 
@@ -71,15 +59,6 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
             </dd>
         <?php endif; ?>
     </dl>
-    <?php if ($zaloNotification !== null): ?>
-        <?php if ($zaloNotification['message_id'] !== null): ?>
-            <p>Zalo đã tiếp nhận yêu cầu. Mã tin <strong><?= $escape($zaloNotification['message_id']) ?></strong>.</p>
-        <?php else: ?>
-            <p>Đang chờ xác định kết quả gửi Zalo. Mã đối soát <strong><?= $escape($zaloNotification['tracking_id']) ?></strong>.</p>
-        <?php endif; ?>
-    <?php elseif ($zaloUnavailable !== null): ?>
-        <p><?= $escape($zaloUnavailable) ?></p>
-    <?php endif; ?>
 </section>
 
 <section class="panel" style="margin-top: 1rem;">
@@ -149,14 +128,14 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
                 <select name="payment_method">
                     <option value="CASH">Tiền mặt (CASH)</option>
                     <?php if ($canRecordTransfer): ?>
-                        <option value="BANK_TRANSFER">Chuyển khoản xác nhận thủ công (BANK_TRANSFER)</option>
+                        <option value="BANK_TRANSFER">Chuyển khoản đã đối chiếu sao kê</option>
                     <?php endif; ?>
                 </select>
             </label>
             <?php if ($canRecordTransfer): ?>
                 <label>Mã giao dịch trên sao kê (với chuyển khoản) <input name="transaction_ref" maxlength="100"></label>
             <?php elseif ($role === 'manager'): ?>
-                <p>Admin xác nhận các khoản chuyển vào tài khoản chủ trọ.</p>
+                <p>Chưa đủ thông tin tài khoản chủ trọ để xác nhận chuyển khoản.</p>
             <?php endif; ?>
             <?php if (Invoice::hasDifferentPreviousBankAccount($invoice)): ?>
                 <label>Tài khoản thực nhận theo sao kê (với chuyển khoản)
@@ -168,7 +147,7 @@ $zaloUnavailable = $zaloSetupError ?? match (true) {
                 </label>
             <?php endif; ?>
             <label>Ghi chú <input name="note" maxlength="255"></label>
-            <button class="workspace-button" type="submit">Ghi nhận phiếu thu</button>
+            <button class="workspace-button" type="submit">Xác nhận đã nhận tiền và lập phiếu thu</button>
         </form>
     <?php endif; ?>
 </section>

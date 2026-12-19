@@ -53,7 +53,7 @@ Tại các đô thị lớn như TP.HCM, phần lớn các chủ trọ và đơn
 - Gửi yêu cầu phản hồi / khiếu nại sai lệch số liệu hoặc báo hỏng hóc phòng ở[cite: 3].
 
 ### 3.4. Khách vãng lai (Guest - Chưa có tài khoản)
-- Truy cập liên kết hóa đơn điện tử rút gọn (qua Zalo/SMS) để xem phiếu báo tiền và quét mã QR thanh toán nhanh không cần đăng nhập[cite: 3].
+- Mở liên kết riêng trong email để xem phiếu báo tiền và quét VietQR. Ai có liên kết đều xem được hóa đơn đó.
 
 ### 3.5. Cơ chế xử lý nghiệp vụ tự động (System Logic)
 - **Đồng bộ trạng thái:** Hợp đồng kích hoạt ➔ Phòng chuyển `Đang thuê`; Hợp đồng thanh lý ➔ Phòng chuyển `Trống`[cite: 3].
@@ -88,7 +88,7 @@ Bật Apache và MySQL. Dùng PHP 8.0 trở lên với `pdo_mysql`, `mbstring` v
 
 ### CSDL mới
 
-Tạo một CSDL MySQL với mã hóa `utf8mb4`. Chọn đúng CSDL đó trong phpMyAdmin, rồi nhập các tệp trong [database/migrations](database/migrations/) theo thứ tự `001` đến `013`. Điền tên CSDL vào `DB_DATABASE`.
+Tạo một CSDL MySQL với mã hóa `utf8mb4`. Chọn đúng CSDL đó trong phpMyAdmin, rồi nhập các tệp trong [database/migrations](database/migrations/) theo thứ tự `001` đến `015`. Điền tên CSDL vào `DB_DATABASE`.
 
 ### CSDL đã nhập Rentifia.sql
 
@@ -148,9 +148,9 @@ php -S 127.0.0.1:8080 -t public public/index.php
 
 Luồng OTP lấy thông tin gửi thư từ cấu hình `MAIL_*`. Với SMTP thử nghiệm chạy trong máy, đặt `MAIL_SMTP_AUTH=false`, `MAIL_ENCRYPTION=none` và điền địa chỉ người gửi. Với Gmail SMTP, giữ xác thực và mã hóa TLS như trong mẫu.
 
-### Gửi hóa đơn qua email và Zalo (FR24–FR27)
+### Gửi hóa đơn qua email (FR24–FR27)
 
-Admin hoặc Manager có thể chọn mỗi kênh khi phát hành từng hóa đơn, phát hành cả tòa nhà hoặc mở **Chi tiết & Thu tiền** để gửi một hóa đơn đã phát hành. Rentifia dùng email và số di động trong hồ sơ người đại diện hợp đồng. Khách thuê mở phiếu báo tiền để xem số dư hiện tại và quét mã VietQR chuyển khoản. Admin theo dõi báo có tự động ở **Giao dịch SePay** hoặc ghi phiếu thu thủ công ở **Chi tiết & Thu tiền**.
+Manager có thể gửi email lúc phát hành hoặc chọn **Gửi email thông báo** trên hóa đơn. Người thuê mở liên kết chỉ đọc để xem dư nợ và VietQR.
 
 #### Email kèm VietQR
 
@@ -158,30 +158,11 @@ Admin hoặc Manager có thể chọn mỗi kênh khi phát hành từng hóa đ
 2. Trong tài khoản Admin, mở **Tài khoản chủ trọ** trên bảng điều khiển, chọn tòa rồi lưu mã BIN gồm 6 chữ số, số tài khoản và tên chủ tài khoản. Rentifia lưu tài khoản trên hóa đơn mới lúc phát hành hoặc khi Admin bổ sung lần đầu cho hóa đơn còn nợ đang chờ tài khoản. VietQR dùng khoản VND nguyên còn phải thu. Với mã hóa đơn dài hơn 25 ký tự, nội dung chuyển khoản dùng `INV-<ID hóa đơn>`.
 3. Điền cấu hình `MAIL_*` trong `.env` và đặt `APP_URL` thành URL khách thuê truy cập được. Email có ảnh QR nhúng và số tiền tại thời điểm gửi. Phiếu báo tiền luôn đọc số dư hiện tại.
 
-#### Tin Zalo theo số điện thoại
+### Xác nhận thủ công (FR27, BR19–BR21)
 
-1. Trên CSDL đã áp dụng `001`–`009`, chọn đúng CSDL trong phpMyAdmin và nhập [010_invoice_zalo_notifications.sql](database/migrations/010_invoice_zalo_notifications.sql).
-2. Công khai Rentifia qua HTTPS, điền đúng `APP_URL` và bật PHP `curl`. Liên kết OA doanh nghiệp đã xác thực với tài khoản ZBS và AppID. Cấp quyền gửi ZBS Template Message qua số điện thoại cho ứng dụng. [Hướng dẫn liên kết và cấp quyền](https://oa.zalo.me/home/documents/guides/Khoi-tao-ung-dung-va-cap-quyen_117071366476220195)
-3. Đăng ký mẫu giao dịch thông báo phát hành phiếu báo tiền có các tham số `customer_name`, `invoice_code`, `room_code`, `amount_due` và `due_date`. Đặt nút **Xem phiếu báo tiền** đến `https://ten-mien-cua-ban/Rentifia/invoice/<invoice_token>` nếu ứng dụng nằm ở `/Rentifia`. Dùng đường dẫn tương ứng với `APP_URL` nếu cài ở thư mục khác. `invoice_token` là tham số URL của nút. Điền ID của mẫu đã duyệt vào `ZALO_TEMPLATE_ID`. [Thiết lập nút và tham số](https://zalo.solutions/business-message/guidelines/nut-thao-tac-cta)
-4. Lấy mã của OA bằng Zalo API Explorer. Để thử nhanh, điền `ZALO_OA_ACCESS_TOKEN`. Để tự làm mới mã hết hạn, điền `ZALO_APP_ID`, `ZALO_APP_SECRET` và `ZALO_OA_REFRESH_TOKEN`. Rentifia lưu cặp mã mới trong CSDL sau mỗi lần làm mới. [Cấp và làm mới mã truy cập](https://docs.zaloplatforms.com/docs/OA/bat-dau/xac-thuc-va-uy-quyen-cho-ung-dung-new)
-5. Đặt `ZALO_SEND_MODE=development` và dùng hồ sơ thuê thử có số Zalo của quản trị viên OA hoặc ứng dụng. Sau khi thử thành công trên OA, chuyển sang `production` để gửi tới số khách thuê đã đăng ký Zalo. Giá trị mặc định là `off`. [Chế độ thử nghiệm Zalo](https://docs.zaloplatforms.com/docs/ZBS/gui-tin-template-qua-sdt/api-gui-tin-qua-sdt/api-gui-tin-su-dung-development-mode)
+Manager trong tòa nhà được phân công hoặc Admin mở **Chi tiết & Thu tiền**, kiểm tra tiền mặt hoặc đối chiếu sao kê trước khi lập phiếu. Với chuyển khoản, nhập mã giao dịch và số tiền thực nhận. Phiếu lưu tài khoản xác nhận và bên nhận tiền riêng biệt. Chuyển vào tài khoản chủ trọ không làm tăng tiền mặt Manager phải nộp. Hệ thống cho phép thu từng phần đến khi hết nợ.
 
-Chi tiết hóa đơn hiển thị mã tin khi Zalo tiếp nhận yêu cầu. Nếu Zalo trả về lỗi từ chối, quản lý có thể sửa nguyên nhân rồi gửi lại. Nếu mất phản hồi sau khi gửi yêu cầu, đối chiếu với Zalo theo mã hiển thị trên hóa đơn. Sau khi Zalo xác nhận chưa tiếp nhận tin, quản trị CSDL có thể mở lại nút gửi bằng cách xóa đúng bản ghi `invoice_zalo_notifications` theo `invoice_id`, `mode`, `tracking_id` và `message_id IS NULL`.
-
-Zalo tính phí gói OA và phí tin đã xử lý thành công. Đối chiếu đơn giá của mẫu thực tế trong tài khoản ZBS trước khi bật gửi chính thức. [Bảng giá gói OA](https://zalo.solutions/oa/pricing) · [Bảng giá tin ZBS](https://zalo.solutions/business-message/pricing)
-
-### Xác nhận chuyển khoản tự động qua SePay (FR27, BR19–BR21)
-
-1. Áp dụng [015_sepay_transactions.sql](database/migrations/015_sepay_transactions.sql) sau migration `014`. Liên kết tài khoản chủ trọ trong SePay. Kiểm tra loại tài khoản và khả năng nhận báo có theo [danh sách ngân hàng SePay](https://developer.sepay.vn/vi/sepay-webhooks/tai-khoan-ngan-hang).
-2. Tạo webhook SePay cho **tiền vào**, kiểu dữ liệu **JSON**, xác thực **HMAC-SHA256**. URL là `<APP_URL>/webhooks/sepay`, với phần đường dẫn ứng dụng đã bỏ hậu tố `/public` nếu có. Dùng địa chỉ HTTPS mà SePay truy cập được. Đặt cùng khóa HMAC vào `SEPAY_WEBHOOK_SECRET` trong `.env`. Chọn gửi cả giao dịch thiếu mã để Rentifia hiển thị chúng trong mục cần kiểm tra. [Tạo webhook](https://developer.sepay.vn/vi/sepay-webhooks/tao-webhook)
-3. Nếu SePay gửi báo có cho tài khoản chính, dùng số tài khoản đó trong cấu hình tòa nhà. Nếu nhận qua **VA có hỗ trợ webhook**, dùng số VA để tạo VietQR cho tòa. Trường hợp SePay gửi số tài khoản chính trong `accountNumber` và số VA trong `subAccount`, khai báo cặp đó theo BIN. Ví dụ với số mẫu, đặt `SEPAY_VA_ACCOUNTS='{"970436":{"999911112222":"888811112222"}}'`. Với Vietcombank, tài liệu SePay liệt kê kết nối cho doanh nghiệp hoặc hộ kinh doanh. Kiểm tra VA có chọn được trong cấu hình webhook trước khi phát hành QR. [Kết nối Vietcombank](https://docs.sepay.vn/ket-noi-vietcombank-doanh-nghiep-ho-kinh-doanh.html)
-4. Thử với dữ liệu mô phỏng trước. Mở **Admin → Giao dịch SePay** và đối chiếu kết quả với **Chi tiết & Thu tiền** của hóa đơn. Khi mã, ngân hàng, tài khoản nhận, số tiền còn nợ và mã tham chiếu khớp, Rentifia thêm phiếu thu một lần và cập nhật công nợ. Dòng chưa khớp có lý do để Admin kiểm tra. Với khoản đã xử lý thủ công, dùng đúng mã tham chiếu ngân hàng để hệ thống nhận diện phiếu thu đã có.
-
-#### Mô phỏng trên WAMP
-
-Chạy bản thử với CSDL mẫu riêng, `APP_ENV=test`, tài khoản nhận SePay Test và khóa HMAC của webhook sandbox. Chuyển webhook về đường dẫn của bản thử, ví dụ `sepay webhook listen --env sandbox --forward http://localhost/Rentifia-SePay-Test/webhooks/sepay`. [Nhận webhook sandbox trên localhost](https://developer.sepay.vn/vi/agents/cli/webhook-listen)
-
-Để hiện nút **Mô phỏng thanh toán trên SePay** trên hóa đơn, khai báo `SEPAY_TEST_BANK_ACCOUNTS` theo BIN và số tài khoản thử. Ví dụ `SEPAY_TEST_BANK_ACCOUNTS='{"970416":{"0000000002":"ba_IDTaiKhoanTest"}}'`. Nút mở biểu mẫu SePay Test với tài khoản nhận, số tiền còn phải thu và nội dung chuyển khoản đã điền sẵn. Bấm **Gửi giao dịch thử** trên SePay để nhận báo có.
+Các migration cũ được giữ để đọc dữ liệu lịch sử. Không cấu hình webhook hoặc gửi thông báo qua dịch vụ nhắn tin.
 
 ### Đối soát tiền quản lý nộp chủ trọ (FR27, BR19–BR21)
 
