@@ -1,6 +1,6 @@
 <?php
 
-// Lập, xem và gửi hóa đơn theo tòa nhà. Tính tiền nằm ở model Invoice, MailService gửi email.
+// Lập, xem và gửi hóa đơn theo tòa nhà. Tính tiền nằm ở DomainInvoiceController, MailService gửi email.
 // riêng.
 
 namespace App\Controllers\Manager;
@@ -9,9 +9,9 @@ use App\Core\Config;
 use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
-use App\Model\Building;
-use App\Model\Contract;
-use App\Model\Invoice;
+use App\Controllers\Domain\BuildingController;
+use App\Controllers\Domain\ContractController;
+use App\Controllers\Domain\InvoiceController as DomainInvoiceController;
 use App\Model\User;
 use App\Services\InvoiceVietQr;
 use App\Services\MailService;
@@ -21,7 +21,7 @@ use PDOException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
-require_once __DIR__ . '/../../Models/Invoice.php';
+require_once __DIR__ . '/../Domain/InvoiceController.php';
 require_once __DIR__ . '/../../Services/InvoiceVietQr.php';
 require_once __DIR__ . '/../../Services/MailService.php';
 
@@ -33,7 +33,7 @@ final class InvoiceController
         // Đọc tòa nhà trong phạm vi được giao trước khi dùng ID từ đường dẫn.
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
         $buildings = $buildingContext['buildings'];
         $buildingId = $buildingContext['building_id'];
         $building = $buildingContext['building'];
@@ -50,7 +50,7 @@ final class InvoiceController
             $month = (int) date('n');
         }
         $status = strtoupper(Form::text($_GET, 'status'));
-        $status = isset(Invoice::STATUSES[$status]) ? $status : '';
+        $status = isset(DomainInvoiceController::STATUSES[$status]) ? $status : '';
 
         $preview = null;
         $buildingPreview = null;
@@ -70,11 +70,11 @@ final class InvoiceController
 
             try {
                 if ($action === 'preview_building') {
-                    $buildingPreview = Invoice::previewBuilding($db, $user, $buildingId, $submittedYear, $submittedMonth);
+                    $buildingPreview = DomainInvoiceController::previewBuilding($db, $user, $buildingId, $submittedYear, $submittedMonth);
                     $month = $submittedMonth;
                     $year = $submittedYear;
                 } elseif ($action === 'issue_building') {
-                    $batchResult = Invoice::issueForBuilding($db, $user, $buildingId, $submittedYear, $submittedMonth);
+                    $batchResult = DomainInvoiceController::issueForBuilding($db, $user, $buildingId, $submittedYear, $submittedMonth);
                     $_SESSION['invoice_notice'] = "Phát hành xong {$batchResult['issued']} hóa đơn mới. Đã có {$batchResult['existing']} hóa đơn của kỳ này.";
                     self::notifyBuilding($db, $user, $batchResult['issued_ids'], $sendEmail);
                     header('Location: ' . Config::url("/manager/invoices/index.php?building_id={$buildingId}&month={$submittedMonth}&year={$submittedYear}"), true, 303);
@@ -93,10 +93,10 @@ final class InvoiceController
 
                     if ($action === 'preview') {
                         // Tính nháp để hiển thị trước. Lần phát hành sẽ tính lại từ dữ liệu hiện tại.
-                        $preview = Invoice::calculate($db, $user, $buildingId, $contractId, $submittedYear, $submittedMonth, $discount, $stayDays);
+                        $preview = DomainInvoiceController::calculate($db, $user, $buildingId, $contractId, $submittedYear, $submittedMonth, $discount, $stayDays);
                     } elseif ($action === 'issue_one') {
                         $dueDate = Form::text($_POST, 'due_date');
-                        $issueResult = Invoice::issue(
+                        $issueResult = DomainInvoiceController::issue(
                             $db,
                             $user,
                             $buildingId,
@@ -112,7 +112,7 @@ final class InvoiceController
                             : 'Đã phát hành hóa đơn mới thành công.';
                         // Chỉ gửi thông báo tự động khi vừa tạo hóa đơn mới.
                         if ($sendEmail && !$issueResult['already_issued']) {
-                            $issued = Invoice::findVisible($db, $user, (int) $issueResult['invoice']['id']);
+                            $issued = DomainInvoiceController::findVisible($db, $user, (int) $issueResult['invoice']['id']);
                             if ($issued !== null) {
                                 self::notifyOne($issued);
                             }
@@ -130,8 +130,8 @@ final class InvoiceController
         }
 
         // Nạp hợp đồng và hóa đơn để view hiển thị theo bộ lọc đang chọn.
-        $contracts = $buildingId === null ? [] : Contract::inBuilding($db, $user, $buildingId, 'ACTIVE');
-        $invoices = $buildingId === null ? [] : Invoice::inBuilding(
+        $contracts = $buildingId === null ? [] : ContractController::inBuilding($db, $user, $buildingId, 'ACTIVE');
+        $invoices = $buildingId === null ? [] : DomainInvoiceController::inBuilding(
             $db,
             $user,
             $buildingId,
@@ -157,7 +157,7 @@ final class InvoiceController
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
         $id = Form::id($_GET['id'] ?? null);
-        $invoice = $id === null ? null : Invoice::findVisible($db, $user, $id);
+        $invoice = $id === null ? null : DomainInvoiceController::findVisible($db, $user, $id);
         if ($invoice === null) {
             http_response_code(404);
             echo 'Không tìm thấy hóa đơn trong phạm vi của bạn.';
@@ -177,8 +177,8 @@ final class InvoiceController
             }
         }
 
-        $details = Invoice::details($db, $id);
-        $payments = Invoice::payments($db, $id);
+        $details = DomainInvoiceController::details($db, $id);
+        $payments = DomainInvoiceController::payments($db, $id);
         $notice = $_SESSION['invoice_notice'] ?? '';
         unset($_SESSION['invoice_notice']);
         $error = $_SESSION['invoice_error'] ?? '';
@@ -220,7 +220,7 @@ final class InvoiceController
         $missingQr = 0;
         $errors = [];
         foreach ($ids as $id) {
-            $invoice = Invoice::findVisible($db, $user, $id);
+            $invoice = DomainInvoiceController::findVisible($db, $user, $id);
             if ($invoice === null) {
                 $errors[] = 'Không tìm thấy hóa đơn trong phạm vi quản lý.';
                 continue;
@@ -257,7 +257,7 @@ final class InvoiceController
         if (!MailService::sendInvoiceNotification($email, $invoice, self::absolutePublicUrl($token), $qr)) {
             throw new DomainException('Chưa gửi được email. Kiểm tra kết nối và cấu hình SMTP.');
         }
-        return $qr === null && Invoice::amountToCollect($invoice) !== null;
+        return $qr === null && DomainInvoiceController::amountToCollect($invoice) !== null;
     }
 
     // Dựng địa chỉ đầy đủ để người nhận mở đúng phiếu báo tiền từ email.

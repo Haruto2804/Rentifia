@@ -8,12 +8,12 @@ use App\Core\Config;
 use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
-use App\Model\ManagerBankAccount;
+use App\Controllers\Domain\ManagerBankAccountController;
 use DomainException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
-require_once __DIR__ . '/../../Models/ManagerBankAccount.php';
+require_once __DIR__ . '/../Domain/ManagerBankAccountController.php';
 
 final class BankAccountController
 {
@@ -22,7 +22,7 @@ final class BankAccountController
     {
         $manager = AuthMiddleware::requireRole('manager');
         $db = Database::getConnection();
-        $account = ManagerBankAccount::current($db, (int) $manager->getId());
+        $account = ManagerBankAccountController::current($db, (int) $manager->getId());
         $values = $account ?? ['bank_id' => '', 'bank_account_no' => '', 'bank_account_name' => ''];
         $error = '';
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -37,7 +37,7 @@ final class BankAccountController
                 'bank_account_name' => mb_strtoupper(Form::text($_POST, 'bank_account_name'), 'UTF-8'),
             ];
             try {
-                ManagerBankAccount::save($db, $manager, $values);
+                ManagerBankAccountController::save($db, $manager, $values);
                 $_SESSION['bank_account_notice'] = 'Đã lưu tài khoản nhận tiền.';
                 header('Location: ' . Config::url('/manager/bank-account.php'), true, 303);
                 return;

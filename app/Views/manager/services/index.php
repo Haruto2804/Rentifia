@@ -4,7 +4,7 @@
 
 use App\Core\Config;
 use App\Core\Form;
-use App\Model\Service;
+use App\Controllers\Domain\ServiceController;
 
 $servicesUrl = Config::url('/manager/services/index.php');
 ?>
@@ -50,7 +50,7 @@ $servicesUrl = Config::url('/manager/services/index.php');
                         <?php foreach ($services as $svc): ?>
                             <tr>
                                 <td><?= $escape($svc['name']) ?></td>
-                                <td><?= $escape(Service::CALC_TYPES[strtoupper($svc['calc_type'])] ?? $svc['calc_type']) ?></td>
+                                <td><?= $escape(ServiceController::CALC_TYPES[strtoupper($svc['calc_type'])] ?? $svc['calc_type']) ?></td>
                                 <td><?= number_format((float) $svc['current_price'], 0, ',', '.') ?> ₫</td>
                                 <td><?= $escape($svc['unit']) ?></td>
                                 <td><?= !empty($svc['is_active']) ? 'Đang áp dụng' : 'Tạm ngưng' ?></td>
@@ -81,7 +81,7 @@ $servicesUrl = Config::url('/manager/services/index.php');
             <label>Tên dịch vụ <input name="name" required maxlength="100" placeholder="VD: Điện sinh hoạt, Nước máy, Giữ xe, Internet"></label>
             <label>Cách tính
                 <select name="calc_type">
-                    <?php foreach (Service::CALC_TYPES as $k => $label): ?>
+                    <?php foreach (ServiceController::CALC_TYPES as $k => $label): ?>
                         <option value="<?= $escape($k) ?>"><?= $escape($label) ?></option>
                     <?php endforeach; ?>
                 </select>

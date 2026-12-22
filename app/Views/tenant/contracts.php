@@ -2,7 +2,7 @@
 
 // Hiển thị hợp đồng của khách thuê đã được lọc theo tài khoản ở controller.
 
-use App\Model\Contract;
+use App\Controllers\Domain\ContractController;
 
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
 ?>
@@ -23,7 +23,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                         <td><?= $escape((string) $c['start_date']) ?> → <?= $escape((string) ($c['end_date'] ?? 'Không thời hạn')) ?></td>
                         <td><?= $escape($formatMoney($c['agreed_rent_price'])) ?></td>
                         <td><?= $escape($formatMoney($c['deposit_amount'])) ?></td>
-                        <td><?= $escape(Contract::STATUSES[$st] ?? $st) ?></td>
+                        <td><?= $escape(ContractController::STATUSES[$st] ?? $st) ?></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>

@@ -5,12 +5,12 @@
 namespace App\Services;
 
 use App\Core\Config;
-use App\Model\Invoice;
+use App\Controllers\Domain\InvoiceController;
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
 require_once __DIR__ . '/../Core/Config.php';
-require_once __DIR__ . '/../Models/Invoice.php';
+require_once __DIR__ . '/../Controllers/Domain/InvoiceController.php';
 require_once __DIR__ . '/InvoiceVietQr.php';
 require_once __DIR__ . '/PHPMailer/Exception.php';
 require_once __DIR__ . '/PHPMailer/PHPMailer.php';
@@ -129,15 +129,15 @@ class MailService
             $room = (string) ($invoice['room_code'] ?? '');
             $building = (string) ($invoice['building_name'] ?? 'Rentifia');
             $period = sprintf('%02d/%d', (int) ($invoice['billing_month'] ?? 0), (int) ($invoice['billing_year'] ?? 0));
-            $total = Invoice::formatVnd($invoice['total_amount'] ?? null);
-            $amount = Invoice::amountToCollect($invoice);
-            $remaining = Invoice::formatVnd($amount);
+            $total = InvoiceController::formatVnd($invoice['total_amount'] ?? null);
+            $amount = InvoiceController::amountToCollect($invoice);
+            $remaining = InvoiceController::formatVnd($amount);
             $due = (string) ($invoice['due_date'] ?? '—');
 
             $bankHtml = '';
             $bankText = '';
-            $hasBankAccount = Invoice::hasReceivingBankAccount($invoice);
-            $bankLabel = Invoice::receivingBankLabel($invoice);
+            $hasBankAccount = InvoiceController::hasReceivingBankAccount($invoice);
+            $bankLabel = InvoiceController::receivingBankLabel($invoice);
             if ($amount !== null && $hasBankAccount) {
                 $memo = InvoiceVietQr::transferMemo($invoice);
                 $bankHtml = '<p style="margin-top:12px;"><strong>' . htmlspecialchars($bankLabel) . ':</strong> '
@@ -160,7 +160,7 @@ class MailService
             }
 
             $status = strtoupper((string) ($invoice['status'] ?? ''));
-            $statusLabel = Invoice::STATUSES[$status] ?? $status;
+            $statusLabel = InvoiceController::STATUSES[$status] ?? $status;
 
             $mail->Subject = "[{$code}] Thông báo hóa đơn phòng {$room} kỳ {$period} - Rentifia";
             $mail->Body = '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;border:1px solid #d9e5db;border-radius:12px;">'

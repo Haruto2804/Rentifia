@@ -4,7 +4,7 @@
 
 use App\Core\Config;
 use App\Core\Form;
-use App\Model\Room;
+use App\Controllers\Domain\RoomController;
 
 require_once __DIR__ . '/../../../Core/Form.php';
 
@@ -49,7 +49,7 @@ $formatPrice = static function (string $price): string {
             <label>Trạng thái
                 <select name="status">
                     <option value="">Tất cả trạng thái</option>
-                    <?php foreach (Room::STATUSES as $key => $label): ?>
+                    <?php foreach (RoomController::STATUSES as $key => $label): ?>
                         <option value="<?= $escape($key) ?>"<?= $status === $key ? ' selected' : '' ?>><?= $escape($label) ?></option>
                     <?php endforeach; ?>
                 </select>
@@ -59,7 +59,7 @@ $formatPrice = static function (string $price): string {
     </section>
 
     <div class="workspace-actions room-toolbar">
-        <p><?= count($rooms) ?> phòng hiển thị<?php foreach (Room::STATUSES as $key => $label): ?>
+        <p><?= count($rooms) ?> phòng hiển thị<?php foreach (RoomController::STATUSES as $key => $label): ?>
             · <?= $escape($label) ?> <?= $counts[$key] ?><?php endforeach; ?>
         </p>
         <?php if ($floors): ?>
@@ -77,11 +77,11 @@ $formatPrice = static function (string $price): string {
             <ul class="building-list">
                 <?php foreach ($floorRooms as $room):
                     $roomStatus = strtoupper($room['status'] ?? '');
-                    $statusClass = isset(Room::STATUSES[$roomStatus]) ? strtolower($roomStatus) : 'unknown';
+                    $statusClass = isset(RoomController::STATUSES[$roomStatus]) ? strtolower($roomStatus) : 'unknown';
                 ?>
                     <li class="panel room-card">
                         <h3><?= $escape($room['room_code'] ?? 'Chưa có mã phòng') ?></h3>
-                        <p class="room-status <?= $escape($statusClass) ?>"><?= $escape(Room::STATUSES[$roomStatus] ?? 'Chưa xác định') ?></p>
+                        <p class="room-status <?= $escape($statusClass) ?>"><?= $escape(RoomController::STATUSES[$roomStatus] ?? 'Chưa xác định') ?></p>
                         <p><?= $room['base_price'] === null ? 'Chưa niêm yết giá' : $escape($formatPrice($room['base_price'])) ?></p>
                         <p>Sức chứa <?= $escape((string) ($room['max_occupants'] ?? 'chưa cập nhật')) ?></p>
                         <div class="workspace-actions">

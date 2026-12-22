@@ -5,15 +5,15 @@
 
 use App\Core\Config;
 use App\Core\Form;
-use App\Model\Building;
-use App\Model\Invoice;
-use App\Model\Payment;
-use App\Model\Remittance;
+use App\Controllers\Domain\BuildingController;
+use App\Controllers\Domain\InvoiceController;
+use App\Controllers\Domain\PaymentController;
+use App\Controllers\Domain\RemittanceController;
 
-$money = [Invoice::class, 'formatVnd'];
+$money = [InvoiceController::class, 'formatVnd'];
 $total = $balances[0] ?? [];
 $csrf = Form::token();
-$hasMore = count($transfers) > Remittance::PAGE_SIZE || count($receipts) > Remittance::PAGE_SIZE;
+$hasMore = count($transfers) > RemittanceController::PAGE_SIZE || count($receipts) > RemittanceController::PAGE_SIZE;
 $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($query + ['page' => $number]);
 ?>
 <div class="dashboard-stack">
@@ -44,7 +44,7 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
                     <table class="workspace-table">
                         <thead><tr><th>Tòa nhà</th><th>Tài khoản nhận</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                         <tbody>
-                            <?php foreach ($ownerBankBuildings as $building): $ready = Building::hasOwnerBankAccount($building); ?>
+                            <?php foreach ($ownerBankBuildings as $building): $ready = BuildingController::hasOwnerBankAccount($building); ?>
                                 <tr>
                                     <th scope="row"><?= $escape($building['name'] ?? 'Tòa nhà #' . $building['id']) ?></th>
                                     <td>
@@ -107,7 +107,7 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
     <?php if (!$isOwner && $selected !== null && $selected['available'] > 0): ?>
         <section class="panel" id="bao-chuyen">
             <h2>Báo đã chuyển tiền · <?= $escape($selected['building_name']) ?></h2>
-            <?php if (!Building::hasOwnerBankAccount($selected)): ?>
+            <?php if (!BuildingController::hasOwnerBankAccount($selected)): ?>
                 <p>Admin cần bổ sung tài khoản nhận tiền của chủ trọ cho tòa nhà này trước khi bạn báo chuyển.</p>
             <?php else: ?>
                 <dl>
@@ -118,7 +118,7 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
                 <form class="management-form" method="post">
                     <input type="hidden" name="csrf_token" value="<?= $escape($csrf) ?>">
                     <input type="hidden" name="action" value="submit">
-                    <input type="hidden" name="destination_key" value="<?= $escape(Remittance::destinationKey($selected)) ?>">
+                    <input type="hidden" name="destination_key" value="<?= $escape(RemittanceController::destinationKey($selected)) ?>">
                     <label>Số tiền đã chuyển <input name="amount" inputmode="decimal" maxlength="19" required value="<?= $escape($values['amount']) ?>"></label>
                     <label>Ngày chuyển <input name="transfer_date" type="date" required max="<?= $escape($today) ?>" value="<?= $escape($values['transfer_date']) ?>"></label>
                     <label>Mã giao dịch ngân hàng <input name="transaction_ref" maxlength="100" required value="<?= $escape($values['transaction_ref']) ?>"></label>
@@ -139,7 +139,7 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
                 <table class="workspace-table">
                     <thead><tr><th>Khoản nộp</th><th>Tòa nhà / Quản lý</th><th>Số tiền</th><th>Ngân hàng nhận</th><th>Đối soát</th></tr></thead>
                     <tbody>
-                        <?php foreach (array_slice($transfers, 0, Remittance::PAGE_SIZE) as $transfer): ?>
+                        <?php foreach (array_slice($transfers, 0, RemittanceController::PAGE_SIZE) as $transfer): ?>
                             <tr>
                                 <th scope="row">#<?= (int) $transfer['id'] ?><br><?= $escape($transfer['transaction_ref']) ?><br><small>Chuyển ngày <?= $escape($transfer['transfer_date']) ?></small></th>
                                 <td><?= $escape($transfer['building_name']) ?><br><?= $escape($transfer['manager_name']) ?>
@@ -148,7 +148,7 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
                                 <td><?= $escape($money($transfer['amount'])) ?></td>
                                 <td><?= $escape($transfer['owner_bank_id']) ?> · <?= $escape($transfer['owner_bank_account_no']) ?><br><?= $escape($transfer['owner_bank_account_name'] ?? '') ?></td>
                                 <td>
-                                    <strong><?= $escape(Remittance::STATUSES[$transfer['status']]) ?></strong>
+                                    <strong><?= $escape(RemittanceController::STATUSES[$transfer['status']]) ?></strong>
                                     <?php if ($transfer['reviewed_at']): ?>
                                         <p><?= $escape($transfer['reviewer_name'] ?? 'Chủ trọ') ?> · <?= $escape($transfer['reviewed_at']) ?></p>
                                         <?php if ($transfer['review_note']): ?><p><?= $escape($transfer['review_note']) ?></p><?php endif; ?>
@@ -181,12 +181,12 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
                 <table class="workspace-table">
                     <thead><tr><th>Phiếu thu / Hóa đơn</th><th>Tòa nhà</th><th>Số tiền</th><th>Hình thức / Mã giao dịch</th><th>Bên giữ tiền</th><th>Ngày thu</th></tr></thead>
                     <tbody>
-                        <?php foreach (array_slice($receipts, 0, Remittance::PAGE_SIZE) as $receipt): ?>
+                        <?php foreach (array_slice($receipts, 0, RemittanceController::PAGE_SIZE) as $receipt): ?>
                             <tr>
                                 <th scope="row"><?= $escape((string) $receipt['receipt_code']) ?><br><small><?= $escape((string) $receipt['invoice_code']) ?></small></th>
                                 <td><?= $escape($receipt['building_name']) ?></td>
                                 <td><?= $escape($money($receipt['amount_paid'])) ?></td>
-                                <td><?= $escape(Payment::METHODS[$receipt['payment_method']] ?? (string) $receipt['payment_method']) ?>
+                                <td><?= $escape(PaymentController::METHODS[$receipt['payment_method']] ?? (string) $receipt['payment_method']) ?>
                                     <?php if ($receipt['transaction_ref']): ?><br><?= $escape($receipt['transaction_ref']) ?><?php endif; ?>
                                 </td>
                                 <td><?= $escape(match ($receipt['recipient_role']) {

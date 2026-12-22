@@ -8,18 +8,18 @@ use App\Core\Config;
 use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
-use App\Model\Contract;
-use App\Model\Feedback;
-use App\Model\Invoice;
+use App\Controllers\Domain\ContractController;
+use App\Controllers\Domain\FeedbackController;
+use App\Controllers\Domain\InvoiceController;
 use App\Services\InvoiceVietQr;
 use DomainException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
-require_once __DIR__ . '/../../Models/Contract.php';
-require_once __DIR__ . '/../../Models/Invoice.php';
+require_once __DIR__ . '/../Domain/ContractController.php';
+require_once __DIR__ . '/../Domain/InvoiceController.php';
 require_once __DIR__ . '/../../Services/InvoiceVietQr.php';
-require_once __DIR__ . '/../../Models/Feedback.php';
+require_once __DIR__ . '/../Domain/FeedbackController.php';
 
 final class PortalController
 {
@@ -28,7 +28,7 @@ final class PortalController
     {
         $user = AuthMiddleware::requireRole('tenant');
         $db = Database::getConnection();
-        $contracts = Contract::forAccount($db, (int) $user->getId());
+        $contracts = ContractController::forAccount($db, (int) $user->getId());
         $title = 'Hợp đồng lưu trú của tôi';
         $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
         $pageView = __DIR__ . '/../../Views/tenant/contracts.php';
@@ -40,7 +40,7 @@ final class PortalController
     {
         $user = AuthMiddleware::requireRole('tenant');
         $db = Database::getConnection();
-        $invoices = Invoice::forAccount($db, (int) $user->getId());
+        $invoices = InvoiceController::forAccount($db, (int) $user->getId());
         $title = 'Hóa đơn của tôi';
         $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
         $pageView = __DIR__ . '/../../Views/tenant/invoices.php';
@@ -53,14 +53,14 @@ final class PortalController
         $user = AuthMiddleware::requireRole('tenant');
         $db = Database::getConnection();
         $id = Form::id($_GET['id'] ?? null);
-        $invoice = $id === null ? null : Invoice::findVisible($db, $user, $id);
+        $invoice = $id === null ? null : InvoiceController::findVisible($db, $user, $id);
         if ($invoice === null) {
             http_response_code(404);
             echo 'Không tìm thấy hóa đơn trong phạm vi của bạn.';
             return;
         }
-        $details = Invoice::details($db, $id);
-        $payments = Invoice::payments($db, $id);
+        $details = InvoiceController::details($db, $id);
+        $payments = InvoiceController::payments($db, $id);
         $paymentQr = InvoiceVietQr::png($invoice);
         $title = 'Hóa đơn ' . $invoice['invoice_code'];
         $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
@@ -74,10 +74,10 @@ final class PortalController
         $user = AuthMiddleware::requireRole('tenant');
         $db = Database::getConnection();
         $contracts = array_values(array_filter(
-            Contract::forAccount($db, (int) $user->getId()),
+            ContractController::forAccount($db, (int) $user->getId()),
             static fn (array $c): bool => strtoupper($c['status'] ?? '') === 'ACTIVE'
         ));
-        $invoices = Invoice::forAccount($db, (int) $user->getId());
+        $invoices = InvoiceController::forAccount($db, (int) $user->getId());
         $errors = [];
 
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -94,7 +94,7 @@ final class PortalController
                 $errors[] = 'Chọn phòng cần gửi phản ánh.';
             } else {
                 try {
-                    Feedback::createForTenant($db, $user, $roomId, $invoiceId, $type, $content);
+                    FeedbackController::createForTenant($db, $user, $roomId, $invoiceId, $type, $content);
                     $_SESSION['tenant_fb_notice'] = 'Đã gửi phản ánh tới ban quản lý.';
                     header('Location: ' . Config::url('/tenant/feedbacks.php'), true, 303);
                     return;
@@ -105,7 +105,7 @@ final class PortalController
             http_response_code(422);
         }
 
-        $feedbacks = Feedback::forAccount($db, (int) $user->getId());
+        $feedbacks = FeedbackController::forAccount($db, (int) $user->getId());
         $notice = $_SESSION['tenant_fb_notice'] ?? '';
         unset($_SESSION['tenant_fb_notice']);
         $title = 'Phản ánh & báo hỏng';

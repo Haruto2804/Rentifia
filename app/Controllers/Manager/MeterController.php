@@ -1,6 +1,6 @@
 <?php
 
-// Quản lý nhập và hiệu chỉnh chỉ số điện nước. Model kiểm tra hợp đồng, kỳ và điều kiện được sửa.
+// Quản lý nhập và hiệu chỉnh chỉ số điện nước. Controller kiểm tra hợp đồng, kỳ và điều kiện được sửa.
 
 namespace App\Controllers\Manager;
 
@@ -8,16 +8,16 @@ use App\Core\Config;
 use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
-use App\Model\Building;
-use App\Model\Contract;
-use App\Model\UtilityReading;
+use App\Controllers\Domain\BuildingController;
+use App\Controllers\Domain\ContractController;
+use App\Controllers\Domain\UtilityReadingController;
 use App\Services\MeterImages;
 use DomainException;
 use InvalidArgumentException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
-require_once __DIR__ . '/../../Models/UtilityReading.php';
+require_once __DIR__ . '/../Domain/UtilityReadingController.php';
 require_once __DIR__ . '/../../Services/MeterImages.php';
 
 final class MeterController
@@ -27,7 +27,7 @@ final class MeterController
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
         $buildings = $buildingContext['buildings'];
         $buildingId = $buildingContext['building_id'];
         $building = $buildingContext['building'];
@@ -88,8 +88,8 @@ final class MeterController
                                     $images[$kind] = $key;
                                 }
                             }
-                            // Model tra chỉ số cũ và kiểm tra hợp đồng trước khi ghi dòng trong bảng chốt.
-                            UtilityReading::record($db, $user, $buildingId, $cid, $pYear, $pMonth, (int) $eRaw, (int) $wRaw, $images);
+                            // Controller tra chỉ số cũ và kiểm tra hợp đồng trước khi ghi dòng trong bảng chốt.
+                            UtilityReadingController::record($db, $user, $buildingId, $cid, $pYear, $pMonth, (int) $eRaw, (int) $wRaw, $images);
                             $stored = true;
                             $savedCount++;
                         } catch (InvalidArgumentException | DomainException $e) {
@@ -131,7 +131,7 @@ final class MeterController
                             }
                         }
                         // Luồng chốt một phòng dùng cùng điều kiện nghiệp vụ với chốt hàng loạt.
-                        UtilityReading::record($db, $user, $buildingId, $contractId, $pYear, $pMonth, (int) $eNew, (int) $wNew, $images);
+                        UtilityReadingController::record($db, $user, $buildingId, $contractId, $pYear, $pMonth, (int) $eNew, (int) $wNew, $images);
                         $stored = true;
                         $_SESSION['meter_notice'] = "Đã chốt chỉ số điện/nước kỳ {$pMonth}/{$pYear}.";
                         header('Location: ' . Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$pMonth}&year={$pYear}"), true, 303);
@@ -150,9 +150,9 @@ final class MeterController
             http_response_code(422);
         }
 
-        $floors = $buildingId === null ? [] : Building::floors($db, $buildingId);
-        $contracts = $buildingId === null ? [] : Contract::inBuilding($db, $user, $buildingId, 'ACTIVE');
-        $readings = $buildingId === null ? [] : UtilityReading::inBuilding($db, $user, $buildingId, $year, $month);
+        $floors = $buildingId === null ? [] : BuildingController::floors($db, $buildingId);
+        $contracts = $buildingId === null ? [] : ContractController::inBuilding($db, $user, $buildingId, 'ACTIVE');
+        $readings = $buildingId === null ? [] : UtilityReadingController::inBuilding($db, $user, $buildingId, $year, $month);
         $readingByContract = [];
         foreach ($readings as $r) {
             $readingByContract[(int) $r['contract_id']] = $r;
@@ -175,7 +175,7 @@ final class MeterController
             $batchRows[] = [
                 'contract' => $c,
                 'recorded' => $recorded,
-                'prev' => UtilityReading::previousIndices($db, $cid, $year, $month),
+                'prev' => UtilityReadingController::previousIndices($db, $cid, $year, $month),
             ];
         }
 
@@ -197,7 +197,7 @@ final class MeterController
         $id = Form::id($_GET['id'] ?? null);
         $reading = $buildingId === null || $id === null
             ? null
-            : (UtilityReading::inBuilding($db, $user, $buildingId, null, null, $id)[0] ?? null);
+            : (UtilityReadingController::inBuilding($db, $user, $buildingId, null, null, $id)[0] ?? null);
         if ($reading === null) {
             http_response_code(404);
             echo 'Không tìm thấy bản chốt điện nước trong phạm vi của bạn.';
@@ -232,7 +232,7 @@ final class MeterController
                             $images[$kind] = $key;
                         }
                     }
-                    $res = UtilityReading::adjust(
+                    $res = UtilityReadingController::adjust(
                         $db,
                         $user,
                         $buildingId,
@@ -276,7 +276,7 @@ final class MeterController
         $id = Form::id($_GET['id'] ?? null);
         $type = Form::text($_GET, 'type');
         if ($id !== null && in_array($type, ['electric', 'water'], true)) {
-            $reading = UtilityReading::findVisibleForViewer(Database::getConnection(), $user, $id);
+            $reading = UtilityReadingController::findVisibleForViewer(Database::getConnection(), $user, $id);
             if ($reading !== null && MeterImages::send($reading[$type . '_image_url'] ?? null)) {
                 return;
             }

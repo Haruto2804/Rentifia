@@ -8,17 +8,17 @@ use App\Core\Config;
 use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
-use App\Model\Building;
-use App\Model\Feedback;
-use App\Model\Payment;
-use App\Model\Report;
+use App\Controllers\Domain\BuildingController;
+use App\Controllers\Domain\FeedbackController;
+use App\Controllers\Domain\PaymentController;
+use App\Controllers\Domain\ReportController;
 use DomainException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
-require_once __DIR__ . '/../../Models/Payment.php';
-require_once __DIR__ . '/../../Models/Feedback.php';
-require_once __DIR__ . '/../../Models/Report.php';
+require_once __DIR__ . '/../Domain/PaymentController.php';
+require_once __DIR__ . '/../Domain/FeedbackController.php';
+require_once __DIR__ . '/../Domain/ReportController.php';
 
 final class OperationsController
 {
@@ -45,7 +45,7 @@ final class OperationsController
         }
 
         try {
-            $res = Payment::recordInternal(Database::getConnection(), $user, $invoiceId, $amount, $method, $txRef, $note, $bankDestination);
+            $res = PaymentController::recordInternal(Database::getConnection(), $user, $invoiceId, $amount, $method, $txRef, $note, $bankDestination);
             $_SESSION['invoice_notice'] = "Đã lập phiếu thu {$res['receipt_code']}. Trạng thái hóa đơn: {$res['status']}.";
         } catch (DomainException $e) {
             $_SESSION['invoice_error'] = $e->getMessage();
@@ -58,7 +58,7 @@ final class OperationsController
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
         $buildings = $buildingContext['buildings'];
         $buildingId = $buildingContext['building_id'];
         $building = $buildingContext['building'];
@@ -82,7 +82,7 @@ final class OperationsController
                 $errors[] = 'Thiếu mã phản ánh.';
             } else {
                 try {
-                    Feedback::reply($db, $user, $buildingId, $feedbackId, $status, $reply);
+                    FeedbackController::reply($db, $user, $buildingId, $feedbackId, $status, $reply);
                     $_SESSION['feedback_notice'] = 'Đã cập nhật phản hồi cho cư dân.';
                     header('Location: ' . Config::url('/manager/feedbacks.php?building_id=' . $buildingId), true, 303);
                     return;
@@ -94,8 +94,8 @@ final class OperationsController
         }
 
         $status = strtoupper(Form::text($_GET, 'status'));
-        $status = isset(Feedback::STATUSES[$status]) ? $status : '';
-        $feedbacks = $buildingId === null ? [] : Feedback::inBuilding($db, $user, $buildingId, $status);
+        $status = isset(FeedbackController::STATUSES[$status]) ? $status : '';
+        $feedbacks = $buildingId === null ? [] : FeedbackController::inBuilding($db, $user, $buildingId, $status);
         $notice = $_SESSION['feedback_notice'] ?? '';
         unset($_SESSION['feedback_notice']);
 
@@ -105,16 +105,16 @@ final class OperationsController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
-    // Dùng bộ lọc kỳ và tòa nhà để lấy số liệu vận hành từ model Report.
+    // Dùng bộ lọc kỳ và tòa nhà để lấy số liệu vận hành từ ReportController.
     public static function reports(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildings = Building::visible($db, $user);
+        $buildings = BuildingController::visible($db, $user);
         $buildingId = isset($_GET['building_id']) && $_GET['building_id'] !== ''
             ? Form::id($_GET['building_id'])
             : null;
-        if (isset($_GET['building_id']) && $_GET['building_id'] !== '' && ($buildingId === null || !Building::visible($db, $user, $buildingId))) {
+        if (isset($_GET['building_id']) && $_GET['building_id'] !== '' && ($buildingId === null || !BuildingController::visible($db, $user, $buildingId))) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
             return;
@@ -126,7 +126,7 @@ final class OperationsController
             $month = null;
         }
 
-        $report = Report::summary($db, $user, $buildingId, $year, $month);
+        $report = ReportController::summary($db, $user, $buildingId, $year, $month);
         $title = 'Báo cáo vận hành & công nợ';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
         $pageView = __DIR__ . '/../../Views/manager/reports/index.php';

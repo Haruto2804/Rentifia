@@ -3,7 +3,7 @@
 // Liệt kê hóa đơn của tài khoản đang đăng nhập và dẫn vào từng trang chi tiết.
 
 use App\Core\Config;
-use App\Model\Invoice;
+use App\Controllers\Domain\InvoiceController;
 
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
 ?>
@@ -25,7 +25,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                         <td><?= $escape($formatMoney($inv['total_amount'])) ?></td>
                         <td><?= $escape($formatMoney($inv['paid_amount'])) ?></td>
                         <td><?= $escape($formatMoney((string) $rem)) ?></td>
-                        <td><?= $escape(Invoice::STATUSES[$st] ?? $st) ?></td>
+                        <td><?= $escape(InvoiceController::STATUSES[$st] ?? $st) ?></td>
                         <td><a href="<?= $escape(Config::url('/tenant/invoices/show.php?id=' . $inv['id'])) ?>">Xem chi tiết</a></td>
                     </tr>
                 <?php endforeach; ?>

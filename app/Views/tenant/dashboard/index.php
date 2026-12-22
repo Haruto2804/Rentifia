@@ -3,7 +3,7 @@
 // Tóm tắt dữ liệu cư trú, các hóa đơn phải trả và đường dẫn cá nhân của Tenant.
 
 use App\Core\Config;
-use App\Model\Invoice;
+use App\Controllers\Domain\InvoiceController;
 
 $payable = $openInvoices[0] ?? null;
 $totalDue = number_format(array_sum(array_column($openInvoices, 'remaining_amount')), 2, '.', '');
@@ -23,7 +23,7 @@ $totalDue = number_format(array_sum(array_column($openInvoices, 'remaining_amoun
             </div>
             <?php if ($payable !== null): ?>
                 <p><strong><?= $escape($payable['invoice_code']) ?></strong> · <?= $escape($payable['building_name']) ?> · Phòng <?= $escape($payable['room_code']) ?></p>
-                <p>Còn phải thu <strong><?= $escape(Invoice::formatVnd(Invoice::amountToCollect($payable))) ?></strong><?= $payable['due_date'] ? ' · Hạn ' . $escape($payable['due_date']) : '' ?></p>
+                <p>Còn phải thu <strong><?= $escape(InvoiceController::formatVnd(InvoiceController::amountToCollect($payable))) ?></strong><?= $payable['due_date'] ? ' · Hạn ' . $escape($payable['due_date']) : '' ?></p>
                 <a class="workspace-button" href="<?= $escape(Config::url('/tenant/invoices/show.php?id=' . (int) $payable['id'])) ?>">Xem hóa đơn và mã QR</a>
             <?php else: ?>
                 <p><?= $invoices ? 'Số tiền cần thanh toán hiện tại là 0 ₫.' : 'Hóa đơn sẽ xuất hiện sau khi quản lý phát hành.' ?></p>
@@ -31,7 +31,7 @@ $totalDue = number_format(array_sum(array_column($openInvoices, 'remaining_amoun
         </section>
 
         <dl class="dashboard-stats" aria-label="Tổng quan thuê và thanh toán">
-            <div class="panel"><dt>Tổng còn phải thu</dt><dd><strong><?= $escape(Invoice::formatVnd($totalDue)) ?></strong></dd></div>
+            <div class="panel"><dt>Tổng còn phải thu</dt><dd><strong><?= $escape(InvoiceController::formatVnd($totalDue)) ?></strong></dd></div>
             <div class="panel"><dt>Hóa đơn cần thanh toán</dt><dd><strong><?= count($openInvoices) ?></strong></dd></div>
             <div class="panel"><dt>Hợp đồng đang hiệu lực</dt><dd><strong><?= count($activeContracts) ?></strong></dd></div>
         </dl>
@@ -45,7 +45,7 @@ $totalDue = number_format(array_sum(array_column($openInvoices, 'remaining_amoun
                 <p>Chưa có hợp đồng đang hiệu lực.</p>
             <?php endif; ?>
             <?php foreach ($activeContracts as $contract): ?>
-                <p><strong><?= $escape($contract['building_name']) ?> · Phòng <?= $escape($contract['room_code']) ?></strong> · <?= $escape((string) $contract['contract_code']) ?> · Tiền thuê <?= $escape(Invoice::formatVnd($contract['agreed_rent_price'])) ?>/tháng</p>
+                <p><strong><?= $escape($contract['building_name']) ?> · Phòng <?= $escape($contract['room_code']) ?></strong> · <?= $escape((string) $contract['contract_code']) ?> · Tiền thuê <?= $escape(InvoiceController::formatVnd($contract['agreed_rent_price'])) ?>/tháng</p>
             <?php endforeach; ?>
         </section>
 
@@ -66,8 +66,8 @@ $totalDue = number_format(array_sum(array_column($openInvoices, 'remaining_amoun
                                     <th scope="row"><a href="<?= $escape(Config::url('/tenant/invoices/show.php?id=' . (int) $invoice['id'])) ?>"><?= $escape((string) $invoice['invoice_code']) ?></a></th>
                                     <td><?= $escape($invoice['building_name']) ?> · <?= $escape($invoice['room_code']) ?></td>
                                     <td><?= (int) $invoice['billing_month'] ?>/<?= (int) $invoice['billing_year'] ?></td>
-                                    <td><?= $escape(Invoice::formatVnd(Invoice::amountToCollect($invoice))) ?></td>
-                                    <td><?= $escape(Invoice::STATUSES[$status] ?? $status) ?></td>
+                                    <td><?= $escape(InvoiceController::formatVnd(InvoiceController::amountToCollect($invoice))) ?></td>
+                                    <td><?= $escape(InvoiceController::STATUSES[$status] ?? $status) ?></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

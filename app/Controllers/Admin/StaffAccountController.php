@@ -42,12 +42,11 @@ final class StaffAccountController
                     if (self::alreadyExists($accounts, $values)) {
                         $errors[] = 'Tên đăng nhập hoặc email đã được sử dụng.';
                     } else {
-                        $user = new User(
-                            username: $values['username'],
-                            password_hash: password_hash($password, PASSWORD_DEFAULT),
-                            email: $values['email'],
-                            role: $values['role']
-                        );
+                        $user = (new User())
+                            ->setUsername($values['username'])
+                            ->setPasswordHash(password_hash($password, PASSWORD_DEFAULT))
+                            ->setEmail($values['email'])
+                            ->setRole($values['role']);
                         if ($accounts->addUser($user)) {
                             unset($_SESSION['staff_account_csrf']);
                             $_SESSION['staff_account_notice'] = 'Đã cấp tài khoản ' . $values['username'] . '.';

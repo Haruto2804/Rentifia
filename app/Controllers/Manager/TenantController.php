@@ -8,8 +8,8 @@ use App\Core\Config;
 use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
-use App\Model\Building;
-use App\Model\Tenant;
+use App\Controllers\Domain\BuildingController;
+use App\Controllers\Domain\TenantController as DomainTenantController;
 use App\Services\TenantDocuments;
 use DomainException;
 use InvalidArgumentException;
@@ -19,7 +19,7 @@ use Throwable;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
-require_once __DIR__ . '/../../Models/Tenant.php';
+require_once __DIR__ . '/../Domain/TenantController.php';
 require_once __DIR__ . '/../../Services/TenantDocuments.php';
 
 final class TenantController
@@ -29,7 +29,7 @@ final class TenantController
     {
         $manager = AuthMiddleware::requireRole('manager');
         $db = Database::getConnection();
-        $buildingContext = Building::resolveContext($db, $manager, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildingContext = BuildingController::resolveContext($db, $manager, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
         $buildings = $buildingContext['buildings'];
         $buildingId = $buildingContext['building_id'];
         $building = $buildingContext['building'];
@@ -39,7 +39,7 @@ final class TenantController
             return;
         }
 
-        $residents = $buildingId === null ? [] : Tenant::inBuilding($db, $manager, $buildingId);
+        $residents = $buildingId === null ? [] : DomainTenantController::inBuilding($db, $manager, $buildingId);
         $activeTenantIds = [];
         if ($buildingId !== null && $residents) {
             $activeRows = $db->query("SELECT c.representative_id FROM contracts c WHERE c.status IN ('ACTIVE', 'DRAFT')
@@ -62,7 +62,7 @@ final class TenantController
         $manager = AuthMiddleware::requireRole('manager');
         $db = Database::getConnection();
         $buildingId = Form::id($_GET['building_id'] ?? null);
-        $building = $buildingId === null ? null : (Building::visible($db, $manager, $buildingId)[0] ?? null);
+        $building = $buildingId === null ? null : (BuildingController::visible($db, $manager, $buildingId)[0] ?? null);
         if ($building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
@@ -70,7 +70,7 @@ final class TenantController
         }
 
         $id = Form::id($_GET['id'] ?? null);
-        $resident = $id === null ? null : (Tenant::inBuilding($db, $manager, $buildingId, $id)[0] ?? null);
+        $resident = $id === null ? null : (DomainTenantController::inBuilding($db, $manager, $buildingId, $id)[0] ?? null);
         if (isset($_GET['id']) && $resident === null) {
             http_response_code(404);
             echo 'Không tìm thấy hồ sơ trong phạm vi của bạn.';
@@ -94,10 +94,10 @@ final class TenantController
                 $values[$field] = Form::text($_POST, $field);
             }
 
-            $phone = Tenant::normalizePhone($values['phone']);
+            $phone = DomainTenantController::normalizePhone($values['phone']);
             $errors = self::validate($values, $phone);
             if (!$errors) {
-                // Lưu ảnh mới trước. Model trả khóa ảnh nào cần dọn sau khi cập nhật thành công.
+                // Lưu ảnh mới trước. controller trả khóa ảnh nào cần dọn sau khi cập nhật thành công.
                 $documents = [];
                 $stored = false;
                 try {
@@ -108,8 +108,8 @@ final class TenantController
                         }
                     }
 
-                    // Chuyển dữ liệu đã kiểm tra sang model để lưu đúng hồ sơ trong tòa hiện tại.
-                    $result = Tenant::saveForManager($db, $manager, $buildingId, $id, [
+                    // Chuyển dữ liệu đã kiểm tra sang controller để lưu đúng hồ sơ trong tòa hiện tại.
+                    $result = DomainTenantController::saveForManager($db, $manager, $buildingId, $id, [
                         'full_name' => $values['full_name'],
                         'cccd' => $values['cccd'],
                         'phone' => $phone === '' ? null : $phone,
@@ -160,7 +160,7 @@ final class TenantController
         $id = Form::id($_GET['id'] ?? null);
         $side = Form::text($_GET, 'side');
         if ($buildingId !== null && $id !== null && in_array($side, ['front', 'back'], true)) {
-            $resident = Tenant::inBuilding(Database::getConnection(), $manager, $buildingId, $id)[0] ?? null;
+            $resident = DomainTenantController::inBuilding(Database::getConnection(), $manager, $buildingId, $id)[0] ?? null;
             if (TenantDocuments::send($resident['cccd_' . $side . '_key'] ?? null)) {
                 return;
             }
@@ -172,7 +172,7 @@ final class TenantController
     // Kiểm tra họ tên, CCCD và liên hệ để trả lỗi thân thiện ngay trong biểu mẫu.
     private static function validate(array $values, string $phone): array
     {
-        $errors = Tenant::contactErrors($phone, $values['email']);
+        $errors = DomainTenantController::contactErrors($phone, $values['email']);
         if ($values['full_name'] === '' || mb_strlen($values['full_name'], 'UTF-8') > 100) {
             $errors['full_name'] = 'Nhập họ và tên, tối đa 100 ký tự.';
         }

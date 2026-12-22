@@ -3,7 +3,7 @@
 // Hiển thị lịch sử phản ánh và biểu mẫu gửi về phòng, hóa đơn mà người thuê được chọn.
 
 use App\Core\Form;
-use App\Model\Feedback;
+use App\Controllers\Domain\FeedbackController;
 
 ?>
 <?php if ($notice !== ''): ?>
@@ -39,7 +39,7 @@ use App\Model\Feedback;
             </label>
             <label>Loại phản ánh
                 <select name="type">
-                    <?php foreach (Feedback::TYPES as $k => $label): ?>
+                    <?php foreach (FeedbackController::TYPES as $k => $label): ?>
                         <option value="<?= $escape($k) ?>"><?= $escape($label) ?></option>
                     <?php endforeach; ?>
                 </select>
@@ -66,9 +66,9 @@ use App\Model\Feedback;
                     ?>
                         <tr>
                             <td><?= $escape($fb['building_name']) ?> · <?= $escape($fb['room_code']) ?></td>
-                            <td><?= $escape(Feedback::TYPES[strtoupper($fb['type'] ?? '')] ?? $fb['type']) ?></td>
+                            <td><?= $escape(FeedbackController::TYPES[strtoupper($fb['type'] ?? '')] ?? $fb['type']) ?></td>
                             <td><?= $escape($fb['content']) ?></td>
-                            <td><?= $escape(Feedback::STATUSES[$st] ?? $st) ?></td>
+                            <td><?= $escape(FeedbackController::STATUSES[$st] ?? $st) ?></td>
                             <td><?= $escape($fb['manager_reply'] ?? '—') ?></td>
                         </tr>
                     <?php endforeach; ?>

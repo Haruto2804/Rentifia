@@ -1,6 +1,6 @@
 <?php
 
-// Kết nối danh mục dịch vụ, danh sách cư trú và phương tiện với các model theo tòa nhà.
+// Kết nối danh mục dịch vụ, danh sách cư trú và phương tiện với các controller theo tòa nhà.
 
 namespace App\Controllers\Manager;
 
@@ -8,17 +8,17 @@ use App\Core\Config;
 use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
-use App\Model\Building;
-use App\Model\Contract;
-use App\Model\Residence;
-use App\Model\Service;
-use App\Model\Tenant;
+use App\Controllers\Domain\BuildingController;
+use App\Controllers\Domain\ContractController;
+use App\Controllers\Domain\ResidenceController;
+use App\Controllers\Domain\ServiceController;
+use App\Controllers\Domain\TenantController;
 use DomainException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
-require_once __DIR__ . '/../../Models/Service.php';
-require_once __DIR__ . '/../../Models/Residence.php';
+require_once __DIR__ . '/../Domain/ServiceController.php';
+require_once __DIR__ . '/../Domain/ResidenceController.php';
 
 final class ServiceResidenceController
 {
@@ -27,7 +27,7 @@ final class ServiceResidenceController
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
         $buildings = $buildingContext['buildings'];
         $buildingId = $buildingContext['building_id'];
         $building = $buildingContext['building'];
@@ -54,7 +54,7 @@ final class ServiceResidenceController
             if ($name === '' || mb_strlen($name, 'UTF-8') > 100) {
                 $errors[] = 'Nhập tên dịch vụ (tối đa 100 ký tự).';
             }
-            if (!isset(Service::CALC_TYPES[$calcType])) {
+            if (!isset(ServiceController::CALC_TYPES[$calcType])) {
                 $errors[] = 'Chọn cách tính giá hợp lệ.';
             }
             if (!preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,2})?$/D', $price)) {
@@ -66,7 +66,7 @@ final class ServiceResidenceController
 
             if (!$errors) {
                 try {
-                    Service::save($db, $user, $buildingId, $serviceId, [
+                    ServiceController::save($db, $user, $buildingId, $serviceId, [
                         'name' => $name,
                         'calc_type' => $calcType,
                         'current_price' => $price,
@@ -83,7 +83,7 @@ final class ServiceResidenceController
             http_response_code(422);
         }
 
-        $services = $buildingId === null ? [] : Service::inBuilding($db, $user, $buildingId);
+        $services = $buildingId === null ? [] : ServiceController::inBuilding($db, $user, $buildingId);
         $notice = $_SESSION['service_notice'] ?? '';
         unset($_SESSION['service_notice']);
         $title = 'Bảng giá dịch vụ';
@@ -113,11 +113,11 @@ final class ServiceResidenceController
         }
         try {
             if ($action === 'remove') {
-                Service::removeFromContract($db, $user, $buildingId, $contractId, $serviceId);
+                ServiceController::removeFromContract($db, $user, $buildingId, $contractId, $serviceId);
                 $_SESSION['contract_notice'] = 'Đã hủy đăng ký dịch vụ khỏi hợp đồng.';
             } else {
                 $qty = Form::id($_POST['quantity'] ?? 1) ?? 1;
-                Service::registerForContract($db, $user, $buildingId, $contractId, $serviceId, $qty);
+                ServiceController::registerForContract($db, $user, $buildingId, $contractId, $serviceId, $qty);
                 $_SESSION['contract_notice'] = 'Đã cập nhật dịch vụ cho hợp đồng.';
             }
         } catch (DomainException $e) {
@@ -131,7 +131,7 @@ final class ServiceResidenceController
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
         $buildings = $buildingContext['buildings'];
         $buildingId = $buildingContext['building_id'];
         $building = $buildingContext['building'];
@@ -141,16 +141,16 @@ final class ServiceResidenceController
             return;
         }
 
-        $floors = $buildingId === null ? [] : Building::floors($db, $buildingId);
+        $floors = $buildingId === null ? [] : BuildingController::floors($db, $buildingId);
         $floorId = Form::id($_GET['floor_id'] ?? null);
         $checkDate = Form::text($_GET, 'check_date');
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $checkDate)) {
             $checkDate = date('Y-m-d');
         }
 
-        $residents = $buildingId === null ? [] : Residence::r2List($db, $user, $buildingId, $floorId, $checkDate);
-        $vehicles = $buildingId === null ? [] : Residence::vehicles($db, $user, $buildingId);
-        $activeContracts = $buildingId === null ? [] : Contract::inBuilding($db, $user, $buildingId, 'ACTIVE');
+        $residents = $buildingId === null ? [] : ResidenceController::r2List($db, $user, $buildingId, $floorId, $checkDate);
+        $vehicles = $buildingId === null ? [] : ResidenceController::vehicles($db, $user, $buildingId);
+        $activeContracts = $buildingId === null ? [] : ContractController::inBuilding($db, $user, $buildingId, 'ACTIVE');
 
         $notice = $_SESSION['residence_notice'] ?? '';
         unset($_SESSION['residence_notice']);
@@ -166,7 +166,7 @@ final class ServiceResidenceController
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
         $buildingId = Form::id($_GET['building_id'] ?? null);
-        $building = $buildingId === null ? null : (Building::visible($db, $user, $buildingId)[0] ?? null);
+        $building = $buildingId === null ? null : (BuildingController::visible($db, $user, $buildingId)[0] ?? null);
         if ($building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
@@ -177,7 +177,7 @@ final class ServiceResidenceController
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $checkDate)) {
             $checkDate = date('Y-m-d');
         }
-        $rows = Residence::r2List($db, $user, $buildingId, $floorId, $checkDate);
+        $rows = ResidenceController::r2List($db, $user, $buildingId, $floorId, $checkDate);
 
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="cu-tru-r2-' . $buildingId . '-' . $checkDate . '.csv"');
@@ -201,7 +201,7 @@ final class ServiceResidenceController
         fclose($out);
     }
 
-    // Nhận thay đổi phương tiện qua POST và để model so người ở với hợp đồng.
+    // Nhận thay đổi phương tiện qua POST và để controller so người ở với hợp đồng.
     public static function vehicles(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -225,7 +225,7 @@ final class ServiceResidenceController
                 if ($vehicleId === null) {
                     throw new DomainException('Mã phương tiện không hợp lệ.');
                 }
-                Residence::removeVehicle($db, $user, $buildingId, $vehicleId);
+                ResidenceController::removeVehicle($db, $user, $buildingId, $vehicleId);
                 $_SESSION['residence_notice'] = 'Đã ngừng đăng ký phương tiện.';
             } else {
                 $contractId = Form::id($_POST['contract_id'] ?? null);
@@ -233,7 +233,7 @@ final class ServiceResidenceController
                 if ($contractId === null || $tenantId === null) {
                     throw new DomainException('Chọn hợp đồng và cư dân sở hữu xe.');
                 }
-                Residence::addVehicle($db, $user, $buildingId, $contractId, $tenantId, [
+                ResidenceController::addVehicle($db, $user, $buildingId, $contractId, $tenantId, [
                     'vehicle_type' => Form::text($_POST, 'vehicle_type'),
                     'license_plate' => Form::text($_POST, 'license_plate'),
                     'brand_color' => Form::text($_POST, 'brand_color'),
@@ -249,7 +249,7 @@ final class ServiceResidenceController
         header('Location: ' . $redirect, true, 303);
     }
 
-    // Chuyển hồ sơ sang lưu trữ qua model sau khi kiểm tra yêu cầu từ biểu mẫu.
+    // Chuyển hồ sơ sang lưu trữ qua controller sau khi kiểm tra yêu cầu từ biểu mẫu.
     public static function archiveTenant(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -267,7 +267,7 @@ final class ServiceResidenceController
             return;
         }
         try {
-            Tenant::archive($db, $user, $buildingId, $tenantId);
+            TenantController::archive($db, $user, $buildingId, $tenantId);
             $_SESSION['resident_notice'] = 'Đã lưu trữ hồ sơ cư dân và khóa tài khoản liên kết (nếu có).';
         } catch (DomainException $e) {
             $_SESSION['resident_notice'] = $e->getMessage();

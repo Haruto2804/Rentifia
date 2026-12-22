@@ -4,7 +4,7 @@
 
 use App\Core\Config;
 use App\Core\Form;
-use App\Model\Feedback;
+use App\Controllers\Domain\FeedbackController;
 
 $fbUrl = Config::url('/manager/feedbacks.php');
 ?>
@@ -34,7 +34,7 @@ $fbUrl = Config::url('/manager/feedbacks.php');
             <label>Trạng thái
                 <select name="status">
                     <option value="">Tất cả</option>
-                    <?php foreach (Feedback::STATUSES as $k => $label): ?>
+                    <?php foreach (FeedbackController::STATUSES as $k => $label): ?>
                         <option value="<?= $escape($k) ?>"<?= $status === $k ? ' selected' : '' ?>><?= $escape($label) ?></option>
                     <?php endforeach; ?>
                 </select>
@@ -56,18 +56,18 @@ $fbUrl = Config::url('/manager/feedbacks.php');
                         <tr>
                             <td><?= $escape($fb['room_code']) ?></td>
                             <td><?= $escape($fb['tenant_name']) ?></td>
-                            <td><?= $escape(Feedback::TYPES[strtoupper($fb['type'] ?? '')] ?? $fb['type']) ?></td>
+                            <td><?= $escape(FeedbackController::TYPES[strtoupper($fb['type'] ?? '')] ?? $fb['type']) ?></td>
                             <td>
                                 <?= $escape($fb['content']) ?>
                                 <?php if (!empty($fb['invoice_code'])): ?><br><small>HĐơn: <?= $escape($fb['invoice_code']) ?></small><?php endif; ?>
                             </td>
-                            <td><?= $escape(Feedback::STATUSES[$st] ?? $st) ?></td>
+                            <td><?= $escape(FeedbackController::STATUSES[$st] ?? $st) ?></td>
                             <td>
                                 <form class="filter-form" method="post">
                                     <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
                                     <input type="hidden" name="feedback_id" value="<?= (int) $fb['id'] ?>">
                                     <select name="status">
-                                        <?php foreach (Feedback::STATUSES as $k => $label): ?>
+                                        <?php foreach (FeedbackController::STATUSES as $k => $label): ?>
                                             <option value="<?= $escape($k) ?>"<?= $st === $k ? ' selected' : '' ?>><?= $escape($label) ?></option>
                                         <?php endforeach; ?>
                                     </select>

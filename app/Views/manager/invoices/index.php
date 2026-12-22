@@ -4,7 +4,7 @@
 
 use App\Core\Config;
 use App\Core\Form;
-use App\Model\Invoice;
+use App\Controllers\Domain\InvoiceController;
 
 $invoicesUrl = Config::url('/manager/invoices/index.php');
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
@@ -37,7 +37,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
             <label>Trạng thái
                 <select name="status">
                     <option value="">Tất cả</option>
-                    <?php foreach (Invoice::STATUSES as $k => $label): ?>
+                    <?php foreach (InvoiceController::STATUSES as $k => $label): ?>
                         <option value="<?= $escape($k) ?>"<?= $status === $k ? ' selected' : '' ?>><?= $escape($label) ?></option>
                     <?php endforeach; ?>
                 </select>
@@ -189,7 +189,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                                 <td><?= $escape($formatMoney($inv['total_amount'])) ?></td>
                                 <td><?= $escape($formatMoney($inv['paid_amount'])) ?></td>
                                 <td><?= $escape($formatMoney((string) $rem)) ?></td>
-                                <td><?= $escape(Invoice::STATUSES[$st] ?? $st) ?></td>
+                                <td><?= $escape(InvoiceController::STATUSES[$st] ?? $st) ?></td>
                                 <td><a href="<?= $escape(Config::url('/manager/invoices/show.php?id=' . $inv['id'])) ?>">Chi tiết & Thu tiền</a></td>
                             </tr>
                         <?php endforeach; ?>

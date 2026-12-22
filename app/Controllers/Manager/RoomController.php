@@ -8,14 +8,14 @@ use App\Core\Config;
 use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
-use App\Model\Building;
-use App\Model\Room;
+use App\Controllers\Domain\BuildingController;
+use App\Controllers\Domain\RoomController as DomainRoomController;
 use DomainException;
 use PDOException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
-require_once __DIR__ . '/../../Models/Room.php';
+require_once __DIR__ . '/../Domain/RoomController.php';
 
 final class RoomController
 {
@@ -28,7 +28,7 @@ final class RoomController
         // Chọn tòa nhà trong phạm vi được quản lý.
         $requestedId = Form::id($_GET['building_id'] ?? null);
         $hasBuildingFilter = isset($_GET['building_id']);
-        $buildingContext = Building::resolveContext($db, $user, $requestedId, $hasBuildingFilter);
+        $buildingContext = BuildingController::resolveContext($db, $user, $requestedId, $hasBuildingFilter);
         $buildings = $buildingContext['buildings'];
         $buildingId = $buildingContext['building_id'];
         $building = $buildingContext['building'];
@@ -40,33 +40,33 @@ final class RoomController
 
         $floors = [];
         if ($buildingId !== null) {
-            $floors = Building::floors($db, $buildingId);
+            $floors = BuildingController::floors($db, $buildingId);
         }
 
         // Bỏ trống bộ lọc nghĩa là xem tất cả các tầng.
         $floorId = Form::id($_GET['floor_id'] ?? null);
         $floorFilter = Form::text($_GET, 'floor_id');
-        if ($floorFilter !== '' && !Room::hasFloor($floors, $floorId)) {
+        if ($floorFilter !== '' && !DomainRoomController::hasFloor($floors, $floorId)) {
             http_response_code(404);
             echo 'Không tìm thấy tầng thuộc tòa nhà.';
             return;
         }
 
         $status = Form::text($_GET, 'status');
-        if (!isset(Room::STATUSES[$status])) {
+        if (!isset(DomainRoomController::STATUSES[$status])) {
             $status = '';
         }
 
         $rooms = [];
         $activeContractsByRoom = [];
         if ($buildingId !== null) {
-            $rooms = Room::inBuilding($db, $buildingId, $floorId, $status);
-            $activeContractsByRoom = Room::latestContractIdsByRoom($db, $buildingId);
+            $rooms = DomainRoomController::inBuilding($db, $buildingId, $floorId, $status);
+            $activeContractsByRoom = DomainRoomController::latestContractIdsByRoom($db, $buildingId);
         }
 
         // Đếm phòng theo trạng thái và gom phòng theo tầng để hiển thị.
         $counts = [];
-        foreach (Room::STATUSES as $key => $label) {
+        foreach (DomainRoomController::STATUSES as $key => $label) {
             $counts[$key] = 0;
         }
         $groups = [];
@@ -87,7 +87,7 @@ final class RoomController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
-    // Giữ giá trị biểu mẫu khi có lỗi và gửi dữ liệu đã kiểm tra sang model Room.
+    // Giữ giá trị biểu mẫu khi có lỗi và gửi dữ liệu đã kiểm tra sang DomainRoomController.
     public static function edit(): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -95,7 +95,7 @@ final class RoomController
         $buildingId = Form::id($_GET['building_id'] ?? null);
         $building = null;
         if ($buildingId !== null) {
-            $buildings = Building::visible($db, $user, $buildingId);
+            $buildings = BuildingController::visible($db, $user, $buildingId);
             $building = $buildings[0] ?? null;
         }
         if ($building === null) {
@@ -108,7 +108,7 @@ final class RoomController
         // Chỉ lấy dữ liệu cũ khi sửa phòng.
         $room = null;
         if ($roomId !== null) {
-            $room = Room::findInBuilding($db, $buildingId, $roomId);
+            $room = DomainRoomController::findInBuilding($db, $buildingId, $roomId);
         }
         if (isset($_GET['id']) && $room === null) {
             http_response_code(404);
@@ -116,11 +116,11 @@ final class RoomController
             return;
         }
 
-        $floors = Building::floors($db, $buildingId);
+        $floors = BuildingController::floors($db, $buildingId);
         $requestedFloor = Form::id($_GET['floor_id'] ?? null);
         // Nếu chưa chọn tầng hợp lệ, gợi ý tầng đầu tiên cho phòng mới.
         $preferredFloor = $floors[0]['id'] ?? '';
-        if (Room::hasFloor($floors, $requestedFloor)) {
+        if (DomainRoomController::hasFloor($floors, $requestedFloor)) {
             $preferredFloor = $requestedFloor;
         }
 
@@ -152,7 +152,7 @@ final class RoomController
             $errors = self::validate($values, $floors, $floorId, $capacity);
             if (!$errors) {
                 try {
-                    Room::save($db, $user, $buildingId, $roomId, [
+                    DomainRoomController::save($db, $user, $buildingId, $roomId, [
                         'floor_id' => $floorId,
                         'room_code' => $values['room_code'],
                         'base_price' => $values['base_price'],
@@ -206,7 +206,7 @@ final class RoomController
         header('Location: ' . $destination, true, 303);
     }
 
-    // Xác nhận phòng và quyền Admin trước khi gọi quy tắc xóa phòng trong model.
+    // Xác nhận phòng và quyền Admin trước khi gọi quy tắc xóa phòng trong controller.
     public static function delete(): void
     {
         $admin = AuthMiddleware::requireRole('admin');
@@ -215,12 +215,12 @@ final class RoomController
         $id = Form::id($_GET['id'] ?? null);
         $building = null;
         if ($buildingId !== null) {
-            $buildings = Building::visible($db, $admin, $buildingId);
+            $buildings = BuildingController::visible($db, $admin, $buildingId);
             $building = $buildings[0] ?? null;
         }
         $room = null;
         if ($building !== null && $id !== null) {
-            $room = Room::findInBuilding($db, $buildingId, $id);
+            $room = DomainRoomController::findInBuilding($db, $buildingId, $id);
         }
         if ($room === null) {
             http_response_code(404);
@@ -238,7 +238,7 @@ final class RoomController
             }
 
             try {
-                Room::delete($db, $admin, $buildingId, $id);
+                DomainRoomController::delete($db, $admin, $buildingId, $id);
                 $_SESSION['room_notice'] = 'Đã xóa phòng.';
                 header('Location: ' . $cancelUrl, true, 303);
                 return;
@@ -260,7 +260,7 @@ final class RoomController
     private static function validate(array $values, array $floors, ?int $floorId, ?int $capacity): array
     {
         $errors = [];
-        if (!Room::hasFloor($floors, $floorId)) {
+        if (!DomainRoomController::hasFloor($floors, $floorId)) {
             $errors['floor_id'] = 'Chọn tầng thuộc tòa nhà đang quản lý.';
         }
         if ($values['room_code'] === '' || mb_strlen($values['room_code'], 'UTF-8') > 20) {

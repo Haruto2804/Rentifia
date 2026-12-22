@@ -1,6 +1,6 @@
 <?php
 
-// Nhận dữ liệu hợp đồng, chọn thao tác từ biểu mẫu và giao cho model xử lý ràng buộc thuê phòng.
+// Nhận dữ liệu hợp đồng, chọn thao tác từ biểu mẫu và giao cho controller xử lý ràng buộc thuê phòng.
 
 namespace App\Controllers\Manager;
 
@@ -8,19 +8,19 @@ use App\Core\Config;
 use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
-use App\Model\Building;
-use App\Model\Contract;
-use App\Model\Room;
-use App\Model\Tenant;
+use App\Controllers\Domain\BuildingController;
+use App\Controllers\Domain\ContractController as DomainContractController;
+use App\Controllers\Domain\RoomController;
+use App\Controllers\Domain\TenantController;
 use DomainException;
 use PDO;
 use PDOException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
-require_once __DIR__ . '/../../Models/Contract.php';
-require_once __DIR__ . '/../../Models/Service.php';
-require_once __DIR__ . '/../../Models/Residence.php';
+require_once __DIR__ . '/../Domain/ContractController.php';
+require_once __DIR__ . '/../Domain/ServiceController.php';
+require_once __DIR__ . '/../Domain/ResidenceController.php';
 
 final class ContractController
 {
@@ -29,7 +29,7 @@ final class ContractController
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildingContext = Building::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
         $buildings = $buildingContext['buildings'];
         $buildingId = $buildingContext['building_id'];
         $building = $buildingContext['building'];
@@ -40,8 +40,8 @@ final class ContractController
         }
 
         $status = strtoupper(Form::text($_GET, 'status'));
-        $status = isset(Contract::STATUSES[$status]) ? $status : '';
-        $contracts = $buildingId === null ? [] : Contract::inBuilding($db, $user, $buildingId, $status);
+        $status = isset(DomainContractController::STATUSES[$status]) ? $status : '';
+        $contracts = $buildingId === null ? [] : DomainContractController::inBuilding($db, $user, $buildingId, $status);
 
         $notice = $_SESSION['contract_notice'] ?? '';
         unset($_SESSION['contract_notice']);
@@ -57,7 +57,7 @@ final class ContractController
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
         $buildingId = Form::id($_GET['building_id'] ?? null);
-        $building = $buildingId === null ? null : (Building::visible($db, $user, $buildingId)[0] ?? null);
+        $building = $buildingId === null ? null : (BuildingController::visible($db, $user, $buildingId)[0] ?? null);
         if ($building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
@@ -65,12 +65,12 @@ final class ContractController
         }
 
         $rooms = array_values(array_filter(
-            Room::inBuilding($db, $buildingId),
+            RoomController::inBuilding($db, $buildingId),
             static fn (array $r): bool => in_array(strtoupper($r['status'] ?? ''), ['AVAILABLE', 'RESERVED'], true)
         ));
         $tenants = self::selectableTenants($db, $user, $buildingId);
         $buildingServices = array_values(array_filter(
-            \App\Model\Service::inBuilding($db, $user, $buildingId, true),
+            \App\Controllers\Domain\ServiceController::inBuilding($db, $user, $buildingId, true),
             static fn (array $s): bool => strtoupper($s['calc_type'] ?? '') !== 'METER'
         ));
         $lastMeterByRoom = [];
@@ -136,7 +136,7 @@ final class ContractController
                             'note' => $values['deposit_note'],
                         ];
                     }
-                    $contractId = Contract::create($db, $user, $buildingId, [
+                    $contractId = DomainContractController::create($db, $user, $buildingId, [
                         'room_id' => $roomId,
                         'representative_id' => $repId,
                         'contract_code' => $values['contract_code'],
@@ -154,7 +154,7 @@ final class ContractController
                             $sid = Form::id($sidRaw);
                             if ($sid !== null && is_array($svcInput) && !empty($svcInput['enabled'])) {
                                 $qty = Form::id($svcInput['quantity'] ?? 1) ?? 1;
-                                \App\Model\Service::registerForContract($db, $user, $buildingId, $contractId, $sid, $qty);
+                                \App\Controllers\Domain\ServiceController::registerForContract($db, $user, $buildingId, $contractId, $sid, $qty);
                             }
                         }
                     }
@@ -188,8 +188,8 @@ final class ContractController
         $db = Database::getConnection();
         $buildingId = Form::id($_GET['building_id'] ?? null);
         $id = Form::id($_GET['id'] ?? null);
-        $building = $buildingId === null ? null : (Building::visible($db, $user, $buildingId)[0] ?? null);
-        $contract = $building === null || $id === null ? null : (Contract::inBuilding($db, $user, $buildingId, '', $id)[0] ?? null);
+        $building = $buildingId === null ? null : (BuildingController::visible($db, $user, $buildingId)[0] ?? null);
+        $contract = $building === null || $id === null ? null : (DomainContractController::inBuilding($db, $user, $buildingId, '', $id)[0] ?? null);
         if ($contract === null) {
             http_response_code(404);
             echo 'Không tìm thấy hợp đồng trong phạm vi của bạn.';
@@ -206,21 +206,21 @@ final class ContractController
             $action = Form::text($_POST, 'action');
             try {
                 if ($action === 'activate') {
-                    Contract::activate($db, $user, $buildingId, $id);
+                    DomainContractController::activate($db, $user, $buildingId, $id);
                     $_SESSION['contract_notice'] = 'Đã kích hoạt hợp đồng và chuyển phòng sang Đang thuê.';
                 } elseif ($action === 'add_member') {
                     $tenantId = Form::id($_POST['tenant_id'] ?? null);
                     if ($tenantId === null) {
                         throw new DomainException('Chọn hồ sơ cư dân để thêm vào phòng.');
                     }
-                    Contract::addMember($db, $user, $buildingId, $id, $tenantId);
+                    DomainContractController::addMember($db, $user, $buildingId, $id, $tenantId);
                     $_SESSION['contract_notice'] = 'Đã thêm thành viên vào hợp đồng.';
                 } elseif ($action === 'remove_member') {
                     $tenantId = Form::id($_POST['tenant_id'] ?? null);
                     if ($tenantId === null) {
                         throw new DomainException('Mã cư dân không hợp lệ.');
                     }
-                    Contract::removeMember($db, $user, $buildingId, $id, $tenantId);
+                    DomainContractController::removeMember($db, $user, $buildingId, $id, $tenantId);
                     $_SESSION['contract_notice'] = 'Đã cập nhật rời phòng cho thành viên.';
                 } elseif ($action === 'renew') {
                     $newEndDate = Form::text($_POST, 'new_end_date');
@@ -231,7 +231,7 @@ final class ContractController
                     if ($newRentPrice !== '' && !self::isDecimal($newRentPrice)) {
                         throw new DomainException('Giá thuê mới không hợp lệ.');
                     }
-                    Contract::renew($db, $user, $buildingId, $id, $newEndDate, $newRentPrice === '' ? null : $newRentPrice);
+                    DomainContractController::renew($db, $user, $buildingId, $id, $newEndDate, $newRentPrice === '' ? null : $newRentPrice);
                     $_SESSION['contract_notice'] = 'Đã gia hạn hợp đồng.';
                 } elseif ($action === 'terminate') {
                     $terminatedAt = Form::text($_POST, 'terminated_at') ?: date('Y-m-d');
@@ -243,11 +243,11 @@ final class ContractController
                     if (!self::isDecimal($deduction)) {
                         throw new DomainException('Số tiền khấu trừ cọc không hợp lệ.');
                     }
-                    Contract::terminate($db, $user, $buildingId, $id, $terminatedAt, $deduction, $note);
+                    DomainContractController::terminate($db, $user, $buildingId, $id, $terminatedAt, $deduction, $note);
                     $archiveMsg = '';
                     if (!empty($_POST['archive_on_terminate'])) {
                         try {
-                            Tenant::archive($db, $user, $buildingId, (int) $contract['representative_id']);
+                            TenantController::archive($db, $user, $buildingId, (int) $contract['representative_id']);
                             $archiveMsg = ' Đã lưu trữ hồ sơ người đại diện và khóa tài khoản liên kết.';
                         } catch (DomainException $e) {
                             $archiveMsg = ' (' . $e->getMessage() . ')';
@@ -265,7 +265,7 @@ final class ContractController
                     if (!in_array($method, ['CASH', 'BANK_TRANSFER'], true)) {
                         throw new DomainException('Phương thức thanh toán không hợp lệ.');
                     }
-                    Contract::recordDeposit($db, $user, $buildingId, $id, [
+                    DomainContractController::recordDeposit($db, $user, $buildingId, $id, [
                         'amount' => $amount,
                         'payment_method' => $method,
                         'transaction_ref' => $txRef,
@@ -284,15 +284,15 @@ final class ContractController
             }
         }
 
-        $members = Contract::members($db, $id);
-        $deposits = Contract::deposits($db, $id);
-        $contractServices = \App\Model\Service::forContract($db, $id);
+        $members = DomainContractController::members($db, $id);
+        $deposits = DomainContractController::deposits($db, $id);
+        $contractServices = \App\Controllers\Domain\ServiceController::forContract($db, $id);
         $buildingServices = array_values(array_filter(
-            \App\Model\Service::inBuilding($db, $user, $buildingId, true),
+            \App\Controllers\Domain\ServiceController::inBuilding($db, $user, $buildingId, true),
             static fn (array $s): bool => strtoupper($s['calc_type'] ?? '') !== 'METER'
         ));
-        $vehicles = \App\Model\Residence::vehicles($db, $user, $buildingId, $id);
-        $occupantCount = count(Contract::activeOccupantIds($db, $id));
+        $vehicles = \App\Controllers\Domain\ResidenceController::vehicles($db, $user, $buildingId, $id);
+        $occupantCount = count(DomainContractController::activeOccupantIds($db, $id));
         $selectableTenants = self::selectableTenants($db, $user, $buildingId);
         $notice = $_SESSION['contract_notice'] ?? '';
         unset($_SESSION['contract_notice']);
@@ -322,7 +322,7 @@ final class ContractController
             return;
         }
         try {
-            Contract::setRoomOperationalStatus($db, $user, $buildingId, $roomId, $target);
+            DomainContractController::setRoomOperationalStatus($db, $user, $buildingId, $roomId, $target);
             $_SESSION['room_notice'] = 'Đã cập nhật trạng thái phòng.';
             header('Location: ' . Config::url('/manager/rooms/index.php?building_id=' . $buildingId), true, 303);
         } catch (DomainException $e) {
@@ -337,10 +337,10 @@ final class ContractController
         if (strtolower($user->getRole()) === 'admin') {
             return $db->query('SELECT id, full_name, cccd, phone FROM tenants ORDER BY full_name, id')->fetchAll();
         }
-        return Tenant::inBuilding($db, $user, $buildingId);
+        return TenantController::inBuilding($db, $user, $buildingId);
     }
 
-    // Trả lỗi biểu mẫu theo trường trước khi model kiểm tra lại quy tắc nghiệp vụ với MySQL.
+    // Trả lỗi biểu mẫu theo trường trước khi controller kiểm tra lại quy tắc nghiệp vụ với MySQL.
     private static function validateCreate(array $values, ?int $roomId, ?int $repId): array
     {
         $errors = [];

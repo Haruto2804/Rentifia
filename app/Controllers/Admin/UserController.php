@@ -12,12 +12,10 @@ use PDOException;
 class UserController
 {
     private ?PDO $conn = null;
-    private User $user;
 
     public function __construct()
     {
         $this->conn = Database::getConnection();
-        $this->user = new User();
     }
 
     // Trả các tài khoản dưới dạng đối tượng User, cùng kiểu dữ liệu với thao tác tìm một tài khoản.
@@ -180,17 +178,16 @@ class UserController
     // Chuyển hàng MySQL thành đối tượng User với đúng kiểu cho ID, trạng thái và vai trò.
     private function hydrateUser(array $data): User
     {
-        return new User(
-            (int) $data['id'],
-            (string) $data['username'],
-            (string) $data['password_hash'],
-            (string) $data['email'],
-            $data['role'] ?? 'tenant',
-            $data['reset_token'] ?? null,
-            (bool) ($data['is_active'] ?? true),
-            $data['created_at'] ?? null,
-            $data['updated_at'] ?? null
-        );
+        return (new User())
+            ->setId((int) $data['id'])
+            ->setUsername((string) $data['username'])
+            ->setPasswordHash((string) $data['password_hash'])
+            ->setEmail((string) $data['email'])
+            ->setRole($data['role'] ?? 'tenant')
+            ->setResetToken($data['reset_token'] ?? null)
+            ->setIsActive((bool) ($data['is_active'] ?? true))
+            ->setCreatedAt($data['created_at'] ?? null)
+            ->setUpdatedAt($data['updated_at'] ?? null);
     }
 }
 ?>

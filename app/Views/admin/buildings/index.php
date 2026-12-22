@@ -3,7 +3,7 @@
 // Dựng danh sách tòa nhà với số tầng, phòng và phân công đã đọc từ MySQL.
 
 use App\Core\Config;
-use App\Model\Building;
+use App\Controllers\Domain\BuildingController;
 ?>
 
 <p class="workspace-actions">
@@ -22,7 +22,7 @@ use App\Model\Building;
                 <h2><?= $escape($item['name'] ?? 'Tòa nhà') ?></h2>
                 <p><?= $escape($item['address'] ?? 'Chưa có địa chỉ') ?></p>
                 <p>Manager: <?= $escape($item['manager_name'] ?? 'Chưa phân công') ?></p>
-                <?php if (Building::hasOwnerBankAccount($item)): ?>
+                <?php if (BuildingController::hasOwnerBankAccount($item)): ?>
                     <p>Tài khoản chủ trọ · <?= $escape($item['bank_id']) ?> · đuôi <?= $escape(substr($item['bank_account_no'], -4)) ?></p>
                 <?php else: ?>
                     <p>Tài khoản chủ trọ cần bổ sung.</p>

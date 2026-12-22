@@ -4,22 +4,22 @@
 
 namespace App\Services;
 
-use App\Model\Invoice;
+use App\Controllers\Domain\InvoiceController;
 use Endroid\QrCode\Encoding\Encoding;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
 
-require_once __DIR__ . '/../Models/Invoice.php';
+require_once __DIR__ . '/../Controllers/Domain/InvoiceController.php';
 
 final class InvoiceVietQr
 {
     public static function png(array $invoice): ?string
     {
         // QR mang số tiền còn phải thu và tài khoản được công bố trên hóa đơn.
-        $amount = Invoice::amountToCollect($invoice);
+        $amount = InvoiceController::amountToCollect($invoice);
         $bankId = (string) ($invoice['bank_id'] ?? '');
         $accountNumber = (string) ($invoice['bank_account_no'] ?? '');
-        if ($amount === null || !Invoice::hasReceivingBankAccount($invoice)
+        if ($amount === null || !InvoiceController::hasReceivingBankAccount($invoice)
             || !preg_match('/^([1-9][0-9]{0,12})(?:\.00)?$/D', $amount, $amountParts)
             || !preg_match('/^[0-9]{6}$/D', $bankId)
             || !preg_match('/^[A-Za-z0-9]{4,19}$/D', $accountNumber)) {

@@ -7,10 +7,10 @@ namespace App\Controllers\Manager;
 use App\Core\Config;
 use App\Core\Database;
 use App\Middlewares\AuthMiddleware;
-use App\Model\Building;
+use App\Controllers\Domain\BuildingController;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
-require_once __DIR__ . '/../../Models/Building.php';
+require_once __DIR__ . '/../Domain/BuildingController.php';
 
 final class BuildingAccessController
 {
@@ -29,8 +29,8 @@ final class BuildingAccessController
 
         $role = strtolower($user->getRole());
         $db = Database::getConnection();
-        $buildings = Building::inventory($db, $user, $buildingId);
-        $floors = $buildingId !== null && $buildings ? Building::floors($db, $buildingId) : [];
+        $buildings = BuildingController::inventory($db, $user, $buildingId);
+        $floors = $buildingId !== null && $buildings ? BuildingController::floors($db, $buildingId) : [];
 
         $title = $role === 'manager' ? 'Tòa nhà được giao' : 'Danh sách tòa nhà';
         if ($buildingId !== null && !$buildings) {

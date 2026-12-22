@@ -1,154 +1,151 @@
 <?php
 
-// Lưu phản ánh của khách thuê và phản hồi xử lý từ nhân sự của tòa nhà.
-
 namespace App\Model;
-
-use DomainException;
-use PDO;
-use Throwable;
-
-require_once __DIR__ . '/Building.php';
-require_once __DIR__ . '/Tenant.php';
 
 final class Feedback
 {
-    public const TYPES = [
-        'MAINTENANCE' => 'Báo hỏng / Bảo trì',
-        'BILLING' => 'Thắc mắc hóa đơn / Thu tiền',
-        'GENERAL' => 'Góp ý chung',
-    ];
+    private ?int $id = null;
+    private ?int $tenant_id = null;
+    private ?int $room_id = null;
+    private ?int $invoice_id = null;
+    private ?string $type = null;
+    private ?string $content = null;
+    private ?string $attachment_url = null;
+    private ?string $status = null;
+    private ?string $manager_reply = null;
+    private ?int $handled_by = null;
+    private string $created_at = '';
+    private ?string $updated_at = null;
 
-    public const STATUSES = [
-        'PENDING' => 'Chờ xử lý',
-        'IN_PROGRESS' => 'Đang xử lý',
-        'RESOLVED' => 'Đã giải quyết',
-        'REJECTED' => 'Từ chối',
-    ];
-
-    // Ghép phản ánh với phòng và dùng đúng điều kiện về tòa nhà, trạng thái.
-    public static function inBuilding(PDO $db, User $user, int $buildingId, string $status = ''): array
+    public function getId(): ?int
     {
-        if (!Building::visible($db, $user, $buildingId)) {
-            return [];
-        }
-        $conditions = ['r.building_id = :building'];
-        $params = ['building' => $buildingId];
-        if ($status !== '') {
-            $conditions[] = 'UPPER(fb.status) = :status';
-            $params['status'] = strtoupper($status);
-        }
-        $statement = $db->prepare('SELECT fb.*, r.room_code, t.full_name AS tenant_name, i.invoice_code, u.username AS handler_name
-            FROM feedbacks fb
-            JOIN rooms r ON r.id = fb.room_id
-            JOIN tenants t ON t.id = fb.tenant_id
-            LEFT JOIN invoices i ON i.id = fb.invoice_id
-            LEFT JOIN users u ON u.id = fb.handled_by
-            WHERE ' . implode(' AND ', $conditions) . '
-            ORDER BY fb.id DESC');
-        $statement->execute($params);
-        return $statement->fetchAll();
+        return $this->id;
     }
 
-    // Chỉ lấy phản ánh được tạo từ hồ sơ gắn với tài khoản hiện tại.
-    public static function forAccount(PDO $db, int $userId): array
+    public function setId(?int $id): self
     {
-        $statement = $db->prepare('SELECT fb.*, r.room_code, b.name AS building_name, i.invoice_code
-            FROM feedbacks fb
-            JOIN tenants t ON t.id = fb.tenant_id
-            JOIN rooms r ON r.id = fb.room_id
-            JOIN floors f ON f.id = r.floor_id
-            JOIN buildings b ON b.id = f.building_id
-            LEFT JOIN invoices i ON i.id = fb.invoice_id
-            WHERE t.user_id = :user_id
-            ORDER BY fb.id DESC');
-        $statement->execute(['user_id' => $userId]);
-        return $statement->fetchAll();
+        $this->id = $id;
+        return $this;
     }
 
-    // Kiểm tra quan hệ cư trú và hóa đơn liên quan trước khi ghi phản ánh.
-    public static function createForTenant(PDO $db, User $tenantUser, int $roomId, ?int $invoiceId, string $type, string $content): int
+    public function getTenantId(): ?int
     {
-        $type = strtoupper(trim($type));
-        $content = trim($content);
-        if (!isset(self::TYPES[$type])) {
-            throw new DomainException('Loại phản ánh không hợp lệ.');
-        }
-        if ($content === '') {
-            throw new DomainException('Vui lòng nhập nội dung phản ánh.');
-        }
-
-        $profile = Tenant::forAccount($db, (int) $tenantUser->getId());
-        if ($profile === null) {
-            throw new DomainException('Tài khoản chưa liên kết hồ sơ cư dân.');
-        }
-        $tenantId = (int) $profile['id'];
-
-        $access = $db->prepare("SELECT c.id FROM contracts c
-            WHERE c.room_id = :room_id AND c.status = 'ACTIVE'
-              AND (c.representative_id = :t1 OR EXISTS (
-                  SELECT 1 FROM contract_members cm WHERE cm.contract_id = c.id AND cm.tenant_id = :t2 AND COALESCE(cm.is_active, 1) = 1
-              ))
-            LIMIT 1");
-        $access->execute(['room_id' => $roomId, 't1' => $tenantId, 't2' => $tenantId]);
-        $contractId = $access->fetchColumn();
-        if ($contractId === false) {
-            throw new DomainException('Bạn chỉ có thể gửi phản ánh cho phòng mình đang cư trú.');
-        }
-
-        if ($invoiceId !== null) {
-            $invCheck = $db->prepare('SELECT id FROM invoices WHERE id = :id AND contract_id = :cid LIMIT 1');
-            $invCheck->execute(['id' => $invoiceId, 'cid' => (int) $contractId]);
-            if (!$invCheck->fetchColumn()) {
-                throw new DomainException('Hóa đơn được chọn không thuộc hợp đồng của bạn.');
-            }
-        }
-
-        $statement = $db->prepare("INSERT INTO feedbacks (tenant_id, room_id, invoice_id, type, content, status)
-            VALUES (:tenant_id, :room_id, :invoice_id, :type, :content, 'PENDING')");
-        $statement->execute([
-            'tenant_id' => $tenantId,
-            'room_id' => $roomId,
-            'invoice_id' => $invoiceId,
-            'type' => $type,
-            'content' => $content,
-        ]);
-        return (int) $db->lastInsertId();
+        return $this->tenant_id;
     }
 
-    // Kiểm tra quyền tòa nhà và phản ánh tồn tại trước khi lưu nội dung trả lời.
-    public static function reply(PDO $db, User $user, int $buildingId, int $feedbackId, string $status, string $reply): void
+    public function setTenantId(?int $tenant_id): self
     {
-        $status = strtoupper(trim($status));
-        if (!isset(self::STATUSES[$status])) {
-            throw new DomainException('Trạng thái xử lý phản ánh không hợp lệ.');
-        }
+        $this->tenant_id = $tenant_id;
+        return $this;
+    }
 
-        $db->beginTransaction();
-        try {
-            if (!Building::visible($db, $user, $buildingId, true)) {
-                throw new DomainException('Tòa nhà không còn trong phạm vi quản lý.');
-            }
-            $statement = $db->prepare('UPDATE feedbacks fb
-                JOIN rooms r ON r.id = fb.room_id
-                SET fb.status = :status, fb.manager_reply = :reply, fb.handled_by = :handler
-                WHERE fb.id = :id AND r.building_id = :building');
-            $statement->execute([
-                'status' => $status,
-                'reply' => trim($reply) === '' ? null : trim($reply),
-                'handler' => $user->getId(),
-                'id' => $feedbackId,
-                'building' => $buildingId,
-            ]);
-            if ($statement->rowCount() === 0) {
-                throw new DomainException('Không tìm thấy phản ánh trong tòa nhà.');
-            }
-            $db->commit();
-        } catch (Throwable $failure) {
-            if ($db->inTransaction()) {
-                $db->rollBack();
-            }
-            throw $failure;
-        }
+    public function getRoomId(): ?int
+    {
+        return $this->room_id;
+    }
+
+    public function setRoomId(?int $room_id): self
+    {
+        $this->room_id = $room_id;
+        return $this;
+    }
+
+    public function getInvoiceId(): ?int
+    {
+        return $this->invoice_id;
+    }
+
+    public function setInvoiceId(?int $invoice_id): self
+    {
+        $this->invoice_id = $invoice_id;
+        return $this;
+    }
+
+    public function getType(): ?string
+    {
+        return $this->type;
+    }
+
+    public function setType(?string $type): self
+    {
+        $this->type = $type;
+        return $this;
+    }
+
+    public function getContent(): ?string
+    {
+        return $this->content;
+    }
+
+    public function setContent(?string $content): self
+    {
+        $this->content = $content;
+        return $this;
+    }
+
+    public function getAttachmentUrl(): ?string
+    {
+        return $this->attachment_url;
+    }
+
+    public function setAttachmentUrl(?string $attachment_url): self
+    {
+        $this->attachment_url = $attachment_url;
+        return $this;
+    }
+
+    public function getStatus(): ?string
+    {
+        return $this->status;
+    }
+
+    public function setStatus(?string $status): self
+    {
+        $this->status = $status;
+        return $this;
+    }
+
+    public function getManagerReply(): ?string
+    {
+        return $this->manager_reply;
+    }
+
+    public function setManagerReply(?string $manager_reply): self
+    {
+        $this->manager_reply = $manager_reply;
+        return $this;
+    }
+
+    public function getHandledBy(): ?int
+    {
+        return $this->handled_by;
+    }
+
+    public function setHandledBy(?int $handled_by): self
+    {
+        $this->handled_by = $handled_by;
+        return $this;
+    }
+
+    public function getCreatedAt(): string
+    {
+        return $this->created_at;
+    }
+
+    public function setCreatedAt(string $created_at): self
+    {
+        $this->created_at = $created_at;
+        return $this;
+    }
+
+    public function getUpdatedAt(): ?string
+    {
+        return $this->updated_at;
+    }
+
+    public function setUpdatedAt(?string $updated_at): self
+    {
+        $this->updated_at = $updated_at;
+        return $this;
     }
 }

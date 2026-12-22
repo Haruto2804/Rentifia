@@ -4,7 +4,7 @@
 
 use App\Core\Config;
 use App\Core\Form;
-use App\Model\Residence;
+use App\Controllers\Domain\ResidenceController;
 
 $resUrl = Config::url('/manager/residence/index.php');
 ?>
@@ -83,7 +83,7 @@ $resUrl = Config::url('/manager/residence/index.php');
                             <tr>
                                 <td><?= $escape($v['room_code']) ?></td>
                                 <td><?= $escape($v['full_name']) ?></td>
-                                <td><?= $escape(Residence::VEHICLE_TYPES[$v['vehicle_type']] ?? $v['vehicle_type']) ?></td>
+                                <td><?= $escape(ResidenceController::VEHICLE_TYPES[$v['vehicle_type']] ?? $v['vehicle_type']) ?></td>
                                 <td><?= $escape($v['license_plate']) ?></td>
                                 <td><?= $escape($v['brand_color'] ?? '—') ?></td>
                                 <td>
@@ -122,7 +122,7 @@ $resUrl = Config::url('/manager/residence/index.php');
                 </label>
                 <label>Loại phương tiện
                     <select name="vehicle_type">
-                        <?php foreach (Residence::VEHICLE_TYPES as $k => $label): ?>
+                        <?php foreach (ResidenceController::VEHICLE_TYPES as $k => $label): ?>
                             <option value="<?= $escape($k) ?>"><?= $escape($label) ?></option>
                         <?php endforeach; ?>
                     </select>

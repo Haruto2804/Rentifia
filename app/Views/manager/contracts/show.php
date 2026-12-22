@@ -4,7 +4,7 @@
 
 use App\Core\Config;
 use App\Core\Form;
-use App\Model\Contract;
+use App\Controllers\Domain\ContractController;
 
 $status = strtoupper($contract['status'] ?? '');
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
@@ -34,7 +34,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
         <dt>Giá thuê đã chốt</dt><dd><?= $escape($formatMoney($contract['agreed_rent_price'])) ?></dd>
         <dt>Tiền cọc</dt><dd><?= $escape($formatMoney($contract['deposit_amount'])) ?></dd>
         <dt>Chỉ số bàn giao</dt><dd>Điện: <?= (int) $contract['initial_electric_index'] ?> · Nước: <?= (int) $contract['initial_water_index'] ?></dd>
-        <dt>Trạng thái</dt><dd><?= $escape(Contract::STATUSES[$status] ?? $status) ?></dd>
+        <dt>Trạng thái</dt><dd><?= $escape(ContractController::STATUSES[$status] ?? $status) ?></dd>
         <?php if ($status === 'TERMINATED'): ?>
             <dt>Thanh lý</dt>
             <dd>Ngày <?= $escape((string) $contract['terminated_at']) ?> · Khấu trừ: <?= $escape($formatMoney($contract['deposit_deduction_amount'])) ?> · Hoàn cọc: <?= $escape($formatMoney($contract['deposit_refund_amount'])) ?><?= !empty($contract['termination_note']) ? ' · ' . $escape($contract['termination_note']) : '' ?></dd>

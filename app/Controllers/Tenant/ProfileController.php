@@ -8,13 +8,13 @@ use App\Core\Config;
 use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
-use App\Model\Tenant;
+use App\Controllers\Domain\TenantController;
 use DomainException;
 use PDOException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
-require_once __DIR__ . '/../../Models/Tenant.php';
+require_once __DIR__ . '/../Domain/TenantController.php';
 
 final class ProfileController
 {
@@ -24,7 +24,7 @@ final class ProfileController
         $user = AuthMiddleware::requireRole('tenant');
         $db = Database::getConnection();
         $userId = (int) $user->getId();
-        $profile = Tenant::forAccount($db, $userId);
+        $profile = TenantController::forAccount($db, $userId);
         $values = ['phone' => $profile['phone'] ?? '', 'email' => $profile['email'] ?? ''];
         $errors = [];
 
@@ -41,11 +41,11 @@ final class ProfileController
             }
 
             $values = ['phone' => Form::text($_POST, 'phone'), 'email' => Form::text($_POST, 'email')];
-            $phone = Tenant::normalizePhone($values['phone']);
-            $errors = Tenant::contactErrors($phone, $values['email']);
+            $phone = TenantController::normalizePhone($values['phone']);
+            $errors = TenantController::contactErrors($phone, $values['email']);
             if (!$errors) {
                 try {
-                    Tenant::saveContact($db, $userId, [
+                    TenantController::saveContact($db, $userId, [
                         'phone' => $phone === '' ? null : $phone,
                         'email' => $values['email'] === '' ? null : $values['email'],
                     ]);

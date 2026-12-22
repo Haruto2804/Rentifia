@@ -1,41 +1,22 @@
 <?php
 
-// Đối tượng User mang các thuộc tính tải từ bảng users. Các hàm set trả lại đối tượng để gán nối tiếp.
 namespace App\Model;
-use App\Core\Database;
-use DateTime;
-use PDO;
-class User
+
+final class User
 {
-    private ?int $id;
-    private string $username;
-    private string $password_hash;
-    private string $email;
-    private string $role;
-    private ?string $reset_token;
-    private bool $is_active;
-    private ?string $created_at;
-    private ?string $updated_at;
-
-    public function __construct(?int $id = null, string $username = '', string $password_hash = '', string $email = '', string $role = 'tenant', ?string $reset_token = null, bool $is_active = true, ?string $created_at = null, ?string $updated_at = null)
-    {
-        // Set provided properties
-        $this->id = $id;
-        $this->username = $username;
-        $this->password_hash = $password_hash;
-        $this->email = $email;
-        $this->role = $role;
-        $this->reset_token = $reset_token;
-        $this->is_active = $is_active;
-        $this->created_at = $created_at;
-        $this->updated_at = $updated_at;
-    }
-
-    // ================= GETTERS & SETTERS =================
+    private ?int $id = null;
+    private string $username = '';
+    private string $password_hash = '';
+    private string $email = '';
+    private string $role = 'tenant';
+    private ?string $reset_token = null;
+    private bool $is_active = true;
+    private ?string $created_at = null;
+    private ?string $updated_at = null;
 
     public function getId(): ?int
     {
-        return $this->id ?? null;
+        return $this->id;
     }
 
     public function setId(?int $id): self
@@ -44,9 +25,9 @@ class User
         return $this;
     }
 
-    public function getUsername(): ?string
+    public function getUsername(): string
     {
-        return $this->username ?? null;
+        return $this->username;
     }
 
     public function setUsername(string $username): self
@@ -55,9 +36,9 @@ class User
         return $this;
     }
 
-    public function getPasswordHash(): ?string
+    public function getPasswordHash(): string
     {
-        return $this->password_hash ?? null;
+        return $this->password_hash;
     }
 
     public function setPasswordHash(string $password_hash): self
@@ -66,9 +47,9 @@ class User
         return $this;
     }
 
-    public function getEmail(): ?string
+    public function getEmail(): string
     {
-        return $this->email ?? null;
+        return $this->email;
     }
 
     public function setEmail(string $email): self
@@ -79,7 +60,7 @@ class User
 
     public function getRole(): string
     {
-        return $this->role ?? 'tenant';
+        return $this->role;
     }
 
     public function setRole(string $role): self
@@ -90,7 +71,7 @@ class User
 
     public function getResetToken(): ?string
     {
-        return $this->reset_token ?? null;
+        return $this->reset_token;
     }
 
     public function setResetToken(?string $reset_token): self
@@ -101,7 +82,7 @@ class User
 
     public function getIsActive(): bool
     {
-        return $this->is_active ?? true;
+        return $this->is_active;
     }
 
     public function setIsActive(bool $is_active): self
@@ -112,7 +93,7 @@ class User
 
     public function getCreatedAt(): ?string
     {
-        return $this->created_at ?? null;
+        return $this->created_at;
     }
 
     public function setCreatedAt(?string $created_at): self
@@ -123,7 +104,7 @@ class User
 
     public function getUpdatedAt(): ?string
     {
-        return $this->updated_at ?? null;
+        return $this->updated_at;
     }
 
     public function setUpdatedAt(?string $updated_at): self
@@ -131,7 +112,4 @@ class User
         $this->updated_at = $updated_at;
         return $this;
     }
-
-
 }
-?>

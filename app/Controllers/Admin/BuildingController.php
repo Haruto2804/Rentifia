@@ -8,15 +8,15 @@ use App\Core\Config;
 use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
-use App\Model\Building;
-use App\Model\ManagerBankAccount;
-use App\Model\Service;
+use App\Controllers\Domain\BuildingController as DomainBuildingController;
+use App\Controllers\Domain\ManagerBankAccountController;
+use App\Controllers\Domain\ServiceController;
 use DomainException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
-require_once __DIR__ . '/../../Models/Building.php';
-require_once __DIR__ . '/../../Models/Service.php';
+require_once __DIR__ . '/../Domain/BuildingController.php';
+require_once __DIR__ . '/../Domain/ServiceController.php';
 
 final class BuildingController
 {
@@ -24,7 +24,7 @@ final class BuildingController
     public static function index(): void
     {
         $admin = AuthMiddleware::requireRole('admin');
-        $buildings = Building::inventory(Database::getConnection(), $admin);
+        $buildings = DomainBuildingController::inventory(Database::getConnection(), $admin);
         $notice = $_SESSION['building_list_notice'] ?? '';
         unset($_SESSION['building_list_notice']);
         $title = 'Tòa nhà và tầng';
@@ -39,16 +39,16 @@ final class BuildingController
         $admin = AuthMiddleware::requireRole('admin');
         $db = Database::getConnection();
         $id = Form::id($_GET['id'] ?? null);
-        $building = $id === null ? null : (Building::visible($db, $admin, $id)[0] ?? null);
+        $building = $id === null ? null : (DomainBuildingController::visible($db, $admin, $id)[0] ?? null);
         if (isset($_GET['id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà.';
             return;
         }
 
-        $floors = $id === null ? [] : Building::floors($db, $id);
-        $managers = Building::activeManagers($db);
-        $managerBankAccount = empty($building['manager_id']) ? null : ManagerBankAccount::current($db, (int) $building['manager_id']);
+        $floors = $id === null ? [] : DomainBuildingController::floors($db, $id);
+        $managers = DomainBuildingController::activeManagers($db);
+        $managerBankAccount = empty($building['manager_id']) ? null : ManagerBankAccountController::current($db, (int) $building['manager_id']);
         $values = [
             'name' => $building['name'] ?? '',
             'address' => $building['address'] ?? '',
@@ -99,7 +99,7 @@ final class BuildingController
             $errors = self::validate($values, $managerId, $floorNames, $newFloors, $removed);
             if (!$errors) {
                 try {
-                    $saved = Building::save($db, $admin, $id, [
+                    $saved = DomainBuildingController::save($db, $admin, $id, [
                         'name' => $values['name'],
                         'address' => $values['address'],
                         'manager_id' => $managerId,
@@ -114,7 +114,7 @@ final class BuildingController
                             ['name' => 'Internet & Rác', 'calc_type' => 'FIXED_ROOM', 'current_price' => '150000.00', 'unit' => 'Phòng/Tháng', 'is_active' => 1],
                             ['name' => 'Giữ xe máy', 'calc_type' => 'PER_UNIT', 'current_price' => '120000.00', 'unit' => 'Xe/Tháng', 'is_active' => 1],
                         ] as $svc) {
-                            Service::save($db, $admin, $saved, null, $svc);
+                            ServiceController::save($db, $admin, $saved, null, $svc);
                         }
                     }
                     $_SESSION['building_notice'] = 'Đã lưu tòa nhà và các tầng.';
@@ -135,13 +135,13 @@ final class BuildingController
         require __DIR__ . '/../../Views/layouts/workspace.php';
     }
 
-    // Hiện trang xác nhận trước khi gọi model kiểm tra tòa nhà còn phụ thuộc dữ liệu hay không.
+    // Hiện trang xác nhận trước khi gọi controller kiểm tra tòa nhà còn phụ thuộc dữ liệu hay không.
     public static function delete(): void
     {
         $admin = AuthMiddleware::requireRole('admin');
         $db = Database::getConnection();
         $id = Form::id($_GET['id'] ?? null);
-        $building = $id === null ? null : (Building::visible($db, $admin, $id)[0] ?? null);
+        $building = $id === null ? null : (DomainBuildingController::visible($db, $admin, $id)[0] ?? null);
         if ($building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà.';
@@ -158,7 +158,7 @@ final class BuildingController
             }
 
             try {
-                Building::delete($db, $admin, $id);
+                DomainBuildingController::delete($db, $admin, $id);
                 $_SESSION['building_list_notice'] = 'Đã xóa tòa nhà.';
                 header('Location: ' . $cancelUrl, true, 303);
                 return;

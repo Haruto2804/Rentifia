@@ -3,14 +3,14 @@
 // Hiển thị một hóa đơn đã kiểm tra quyền xem, số còn phải thu, VietQR và liên kết thử nếu phù hợp.
 
 use App\Core\Config;
-use App\Model\Invoice;
-use App\Model\Payment;
+use App\Controllers\Domain\InvoiceController;
+use App\Controllers\Domain\PaymentController;
 use App\Services\InvoiceVietQr;
 
-// View chỉ định dạng số liệu và chuẩn bị liên kết. Model quyết định hóa đơn còn được thu hay không.
-$formatMoney = [Invoice::class, 'formatVnd'];
+// View chỉ định dạng số liệu và chuẩn bị liên kết. controller quyết định hóa đơn còn được thu hay không.
+$formatMoney = [InvoiceController::class, 'formatVnd'];
 $status = strtoupper($invoice['status'] ?? '');
-$remaining = Invoice::amountToCollect($invoice);
+$remaining = InvoiceController::amountToCollect($invoice);
 ?>
 <p><a href="<?= $escape(Config::url('/tenant/invoices/index.php')) ?>">Về danh sách hóa đơn</a></p>
 
@@ -21,7 +21,7 @@ $remaining = Invoice::amountToCollect($invoice);
         <dt>Tổng phải thu</dt><dd><strong><?= $escape($formatMoney($invoice['total_amount'])) ?></strong></dd>
         <dt>Đã thanh toán</dt><dd><?= $escape($formatMoney($invoice['paid_amount'])) ?></dd>
         <dt>Còn phải thu</dt><dd><strong><?= $escape($formatMoney($remaining)) ?></strong></dd>
-        <dt>Trạng thái</dt><dd><?= $escape(Invoice::STATUSES[$status] ?? $status) ?></dd>
+        <dt>Trạng thái</dt><dd><?= $escape(InvoiceController::STATUSES[$status] ?? $status) ?></dd>
     </dl>
     <?php if (!empty($invoice['utility_reading_id'])): ?>
         <p class="workspace-actions">
@@ -29,9 +29,9 @@ $remaining = Invoice::amountToCollect($invoice);
             <a href="<?= $escape(Config::url('/manager/meters/image.php?id=' . $invoice['utility_reading_id'] . '&type=water')) ?>">Ảnh công tơ nước</a>
         </p>
     <?php endif; ?>
-    <?php if ($remaining !== null && Invoice::hasReceivingBankAccount($invoice)): ?>
+    <?php if ($remaining !== null && InvoiceController::hasReceivingBankAccount($invoice)): ?>
         <div class="panel" style="margin-top: 1rem; background: #f8fbf8;">
-            <h3><?= $escape(Invoice::receivingBankLabel($invoice)) ?></h3>
+            <h3><?= $escape(InvoiceController::receivingBankLabel($invoice)) ?></h3>
             <?php if ($paymentQr !== null): ?>
                 <img src="data:image/png;base64,<?= base64_encode($paymentQr) ?>" alt="Mã VietQR chuyển khoản số tiền còn phải thu" width="248" height="248" style="max-width:100%;height:auto;">
             <?php endif; ?>
@@ -81,7 +81,7 @@ $remaining = Invoice::amountToCollect($invoice);
                         <tr>
                             <td><?= $escape($p['receipt_code']) ?></td>
                             <td><?= $escape($formatMoney($p['amount_paid'])) ?></td>
-                            <td><?= $escape(Payment::METHODS[$p['payment_method']] ?? $p['payment_method']) ?></td>
+                            <td><?= $escape(PaymentController::METHODS[$p['payment_method']] ?? $p['payment_method']) ?></td>
                             <td><?= $escape((string) $p['paid_at']) ?></td>
                         </tr>
                     <?php endforeach; ?>

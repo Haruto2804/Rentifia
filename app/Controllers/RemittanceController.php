@@ -8,16 +8,16 @@ use App\Core\Config;
 use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
-use App\Model\Building;
-use App\Model\Remittance;
+use App\Controllers\Domain\BuildingController;
+use App\Controllers\Domain\RemittanceController as DomainRemittanceController;
 use DateTimeImmutable;
 use DateTimeZone;
 use DomainException;
 
 require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../Core/Form.php';
-require_once __DIR__ . '/../Models/Invoice.php';
-require_once __DIR__ . '/../Models/Remittance.php';
+require_once __DIR__ . '/Domain/InvoiceController.php';
+require_once __DIR__ . '/Domain/RemittanceController.php';
 
 final class RemittanceController
 {
@@ -39,11 +39,11 @@ final class RemittanceController
         $db = Database::getConnection();
         $url = Config::url('/' . $role . '/remittances.php');
         $buildingId = Form::id($_GET['building_id'] ?? null);
-        $visibleBuildings = Building::visible($db, $user);
+        $visibleBuildings = BuildingController::visible($db, $user);
         $byBuilding = array_column($visibleBuildings, 'name', 'id');
         if (!$isOwner) {
             // Quản lý có thể đối soát phần mình thu trong thời gian từng phụ trách tòa nhà.
-            $byBuilding += array_column(Remittance::balances($db, $user), 'building_name', 'building_id');
+            $byBuilding += array_column(DomainRemittanceController::balances($db, $user), 'building_name', 'building_id');
         }
         if (isset($_GET['building_id']) && $_GET['building_id'] !== '' && !isset($byBuilding[$buildingId])) {
             http_response_code(404);
@@ -68,7 +68,7 @@ final class RemittanceController
                     if ($id === null || !in_array($action, ['CONFIRMED', 'REJECTED'], true)) {
                         throw new DomainException('Chọn khoản nộp và kết quả đối soát.');
                     }
-                    Remittance::review($db, $user, $id, $action, Form::text($_POST, 'review_note'));
+                    DomainRemittanceController::review($db, $user, $id, $action, Form::text($_POST, 'review_note'));
                     $_SESSION['remittance_notice'] = $action === 'CONFIRMED' ? 'Đã xác nhận chủ trọ nhận tiền.' : 'Đã lưu kết quả từ chối khoản nộp.';
                 } else {
                     if ($action !== 'submit' || $buildingId === null) {
@@ -77,7 +77,7 @@ final class RemittanceController
                     foreach (array_keys($values) as $field) {
                         $values[$field] = Form::text($_POST, $field);
                     }
-                    Remittance::submit($db, $user, $buildingId, $values);
+                    DomainRemittanceController::submit($db, $user, $buildingId, $values);
                     $_SESSION['remittance_notice'] = 'Đã lưu báo chuyển tiền. Chủ trọ sẽ đối chiếu giao dịch trên sao kê.';
                 }
                 header('Location: ' . $url . ($query ? '?' . http_build_query($query) : ''), true, 303);
@@ -88,7 +88,7 @@ final class RemittanceController
             }
         }
 
-        $balances = Remittance::balances($db, $user, $buildingId);
+        $balances = DomainRemittanceController::balances($db, $user, $buildingId);
         $selected = $buildingId === null ? null : ($balances[0] ?? null);
         $ownerBankBuildings = [];
         if ($isOwner) {
@@ -97,8 +97,8 @@ final class RemittanceController
                 static fn (array $building): bool => (int) $building['id'] === $buildingId
             );
         }
-        $transfers = Remittance::history($db, $user, $buildingId, $page);
-        $receipts = Remittance::receipts($db, $user, $buildingId, $page);
+        $transfers = DomainRemittanceController::history($db, $user, $buildingId, $page);
+        $receipts = DomainRemittanceController::receipts($db, $user, $buildingId, $page);
         $notice = $_SESSION['remittance_notice'] ?? '';
         unset($_SESSION['remittance_notice']);
         $title = 'Đối soát tiền nộp chủ trọ';

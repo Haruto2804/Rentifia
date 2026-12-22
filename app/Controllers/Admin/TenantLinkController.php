@@ -8,13 +8,13 @@ use App\Core\Config;
 use App\Core\Database;
 use App\Core\Form;
 use App\Middlewares\AuthMiddleware;
-use App\Model\Tenant;
+use App\Controllers\Domain\TenantController;
 use DomainException;
 use PDOException;
 
 require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 require_once __DIR__ . '/../../Core/Form.php';
-require_once __DIR__ . '/../../Models/Tenant.php';
+require_once __DIR__ . '/../Domain/TenantController.php';
 
 final class TenantLinkController
 {
@@ -40,7 +40,7 @@ final class TenantLinkController
                 $errors[] = 'Chọn hồ sơ cư dân và tài khoản Tenant cần liên kết.';
             } else {
                 try {
-                    Tenant::linkAccount($db, $tenantId, $userId);
+                    TenantController::linkAccount($db, $tenantId, $userId);
                     $_SESSION['tenant_link_notice'] = 'Đã liên kết hồ sơ với tài khoản Tenant.';
                     header('Location: ' . $url, true, 303);
                     return;
