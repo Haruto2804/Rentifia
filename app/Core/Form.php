@@ -2,8 +2,6 @@
 
 // Đọc dữ liệu từ GET hoặc POST và kiểm tra mã chống giả mạo của biểu mẫu.
 
-namespace App\Core;
-
 final class Form
 {
     public static function text(array $input, string $name): string

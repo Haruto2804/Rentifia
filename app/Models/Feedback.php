@@ -1,7 +1,5 @@
 <?php
 
-namespace App\Model;
-
 final class Feedback
 {
     private ?int $id = null;

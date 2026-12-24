@@ -5,9 +5,7 @@
 // 1. Nạp Database, Model và Controller (Lùi 2 cấp từ app/Tests/User về app/)
 require_once __DIR__ . '/../../Core/Database.php';
 require_once __DIR__ . '/../../Models/User.php';
-require_once __DIR__ . '/../../Controllers/Admin/UserController.php';
-
-use App\Controllers\Admin\UserController;
+require_once __DIR__ . '/../../Controllers/UserController.php';
 
 $userController = new UserController();
 $message = null;
@@ -82,7 +80,7 @@ function getRoleBadgeClass($role)
             </div>
             <h1 class="text-2xl font-bold text-slate-900">Kiểm Thử Phương Thức deleteById()</h1>
             <p class="text-sm text-slate-500 mt-1">
-                Gọi qua <code class="bg-slate-100 px-1.5 py-0.5 rounded text-rose-600 font-mono">App\Controllers\Admin\UserController::deleteById(int $id)</code>
+                Gọi qua <code class="bg-slate-100 px-1.5 py-0.5 rounded text-rose-600 font-mono">UserController::deleteById(int $id)</code>
             </p>
         </div>
 

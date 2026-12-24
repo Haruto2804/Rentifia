@@ -1,13 +1,10 @@
 <?php
 
-use App\Controllers\Manager\OperationsController;
-use App\Core\Config;
-
 require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
-require_once __DIR__ . '/../../Controllers/Manager/OperationsController.php';
-$data = OperationsController::reports();
+require_once __DIR__ . '/../../Controllers/ReportController.php';
+$data = ReportController::index();
 if ($data === null) {
     return;
 }
@@ -17,7 +14,7 @@ require __DIR__ . '/../layouts/header.php';
 
 // Trình bày kết quả từ Report theo kỳ, tòa nhà, doanh thu, đã thu và dư nợ.
 
-$reportsUrl = Config::url('/manager/reports.php');
+$reportsUrl = url('/manager/reports.php');
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
 $totals = $report['totals'];
 ?>

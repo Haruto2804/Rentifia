@@ -1,7 +1,5 @@
 <?php
 
-namespace App\Model;
-
 final class Contract
 {
     private ?int $id = null;

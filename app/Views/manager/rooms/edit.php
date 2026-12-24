@@ -1,12 +1,9 @@
 <?php
 
-use App\Controllers\Manager\RoomController;
-use App\Core\Form;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/RoomController.php';
+require_once __DIR__ . '/../../../Controllers/RoomController.php';
 $data = RoomController::edit();
 if ($data === null) {
     return;

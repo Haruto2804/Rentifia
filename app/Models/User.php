@@ -1,7 +1,5 @@
 <?php
 
-namespace App\Model;
-
 final class User
 {
     private ?int $id = null;

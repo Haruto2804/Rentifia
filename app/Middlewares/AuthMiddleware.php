@@ -2,13 +2,7 @@
 
 // Đọc lại tài khoản từ session và kiểm tra vai trò trước khi controller thực hiện nghiệp vụ.
 
-namespace App\Middlewares;
-
-use App\Controllers\Admin\UserController;
-use App\Core\Config;
-use App\Model\User;
-
-require_once __DIR__ . '/../Controllers/Admin/UserController.php';
+require_once __DIR__ . '/../Controllers/UserController.php';
 
 class AuthMiddleware
 {

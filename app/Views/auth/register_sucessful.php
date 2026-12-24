@@ -3,16 +3,9 @@
 require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
-// Hiển thị kết quả đăng ký và đường dẫn để Tenant đăng nhập bằng tài khoản vừa tạo.
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-$registeredUsername = $_SESSION['registered_username'] ?? $_GET['username'] ?? '';
-$successMessage = $_SESSION['flash_success'] ?? 'Tài khoản của bạn đã được khởi tạo thành công!';
-
-// Xoá flash data sau khi hiển thị
-unset($_SESSION['registered_username'], $_SESSION['flash_success']);
+require_once __DIR__ . '/../../Controllers/AuthController.php';
+$data = AuthController::registrationSuccess();
+extract($data, EXTR_SKIP);
 ?>
 <!DOCTYPE html>
 <html lang="vi">

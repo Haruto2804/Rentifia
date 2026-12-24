@@ -1,15 +1,10 @@
 <?php
 
-use App\Controllers\Manager\ServiceResidenceController;
-use App\Core\Config;
-use App\Core\Form;
-use App\Controllers\Domain\ServiceController;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/ServiceResidenceController.php';
-$data = ServiceResidenceController::services();
+require_once __DIR__ . '/../../../Controllers/ServiceController.php';
+$data = ServiceController::index();
 if ($data === null) {
     return;
 }
@@ -19,7 +14,7 @@ require __DIR__ . '/../../layouts/header.php';
 
 // Hiển thị bảng giá dịch vụ của tòa và biểu mẫu nhập loại tính, đơn giá và đơn vị.
 
-$servicesUrl = Config::url('/manager/services/index.php');
+$servicesUrl = url('/manager/services/index.php');
 ?>
 <?php if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
@@ -46,7 +41,7 @@ $servicesUrl = Config::url('/manager/services/index.php');
             </label>
             <button class="secondary-button" type="submit">Chọn tòa nhà</button>
         </form>
-        <a href="<?= $escape(Config::url('/manager/contracts/index.php?building_id=' . $buildingId)) ?>">Về hợp đồng</a>
+        <a href="<?= $escape(url('/manager/contracts/index.php?building_id=' . $buildingId)) ?>">Về hợp đồng</a>
     </section>
 
     <section class="panel" style="margin-top: 1rem;">

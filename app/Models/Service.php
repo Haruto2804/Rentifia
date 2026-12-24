@@ -1,7 +1,5 @@
 <?php
 
-namespace App\Model;
-
 final class Service
 {
     private ?int $id = null;

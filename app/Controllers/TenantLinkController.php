@@ -1,20 +1,10 @@
 <?php
 
-// Admin ghép hồ sơ cư dân với tài khoản Tenant để lần đăng nhập sau mở đúng dữ liệu người thuê.
-
-namespace App\Controllers\Admin;
-
-use App\Core\Config;
-use App\Core\Database;
-use App\Core\Form;
-use App\Middlewares\AuthMiddleware;
-use App\Controllers\Domain\TenantController;
-use DomainException;
-use PDOException;
-
-require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
-require_once __DIR__ . '/../../Core/Form.php';
-require_once __DIR__ . '/../Domain/TenantController.php';
+require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../Core/Database.php';
+require_once __DIR__ . '/../Core/Config.php';
+require_once __DIR__ . '/../Core/Form.php';
+require_once __DIR__ . '/TenantController.php';
 
 final class TenantLinkController
 {

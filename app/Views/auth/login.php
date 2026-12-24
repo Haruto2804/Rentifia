@@ -3,32 +3,10 @@
 require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-// Hiển thị biểu mẫu đăng nhập. AuthController xử lý cả xác thực và chuyển hướng sau khi gửi.
-// 1. Phải bật session thì mới đọc được $_SESSION
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-use App\Controllers\Auth\AuthController;
-
-require_once __DIR__ . '/../../Controllers/Auth/AuthController.php';
-
-$errorMessage   = $_SESSION['flash_error'] ?? '';
-$successMessage = $_SESSION['flash_success'] ?? '';
-unset($_SESSION['flash_error'], $_SESSION['flash_success']);
-
-if (($_GET['action'] ?? '') === 'logout') {
-    AuthController::logout();
-}
-
-require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
-\App\Middlewares\AuthMiddleware::requireGuest();
-
-if ($_SERVER['REQUEST_METHOD'] == 'POST' && ($_POST['action'] ?? '') === 'login') {
-    (new AuthController())->login();
-}
+require_once __DIR__ . '/../../Controllers/AuthController.php';
+$data = AuthController::loginPage();
+extract($data, EXTR_SKIP);
 ?>
-
 
 <!DOCTYPE html>
 <html lang="vi">
@@ -136,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && ($_POST['action'] ?? '') === 'login'
                     <div>
                         <label for="username" class="sr-only">Tên đăng nhập hoặc Email</label>
                         <input type="text" name="username" id="username" required
-                            value="<?= htmlspecialchars($_POST['username'] ?? '') ?>"
+                            value="<?= htmlspecialchars($username) ?>"
                             placeholder="Tên đăng nhập hoặc Email..."
                             class="w-full px-5 py-4 bg-slate-100/80 border-0 rounded-2xl text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/20 transition-all">
                     </div>
@@ -173,7 +151,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && ($_POST['action'] ?? '') === 'login'
                         </div>
                     </div>
                     <!-- Quên mật khẩu link -->
-
 
                     <!-- Nút Đăng nhập -->
                     <div class="pt-2">

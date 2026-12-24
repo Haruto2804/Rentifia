@@ -1,20 +1,13 @@
 <?php
 
-// Theo dõi luồng đăng nhập, đăng ký bằng OTP và đăng xuất. Session nối các bước giữa nhiều yêu cầu
-// HTTP.
-namespace App\Controllers\Auth;
+require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../Core/Config.php';
+require_once __DIR__ . '/../Core/Form.php';
+require_once __DIR__ . '/../Models/User.php';
+require_once __DIR__ . '/../Services/MailService.php';
+require_once __DIR__ . '/UserController.php';
 
-use App\Controllers\Admin\UserController;
-use App\Core\Config;
-use App\Middlewares\AuthMiddleware;
-use App\Model\User;
-use App\Services\MailService;
-require_once(__DIR__ . "/../Admin/UserController.php");
-require_once(__DIR__ . "/../../Middlewares/AuthMiddleware.php");
-require_once(__DIR__ . "/../../Models/User.php");
-require_once(__DIR__ . "/../../Services/MailService.php");
-use PDOException;
-class AuthController
+final class AuthController
 {
     private UserController $userController;
     public function __construct()
@@ -22,6 +15,74 @@ class AuthController
 
         $this->userController = new UserController();
     }
+
+    public static function loginPage(): array
+    {
+        if (($_GET['action'] ?? '') === 'logout') {
+            self::logout();
+        }
+        AuthMiddleware::requireGuest();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login') {
+            (new self())->login();
+        }
+
+        $username = Form::text($_POST, 'username');
+        $errorMessage = $_SESSION['flash_error'] ?? '';
+        $successMessage = $_SESSION['flash_success'] ?? '';
+        unset($_SESSION['flash_error'], $_SESSION['flash_success']);
+        return compact('username', 'errorMessage', 'successMessage');
+    }
+
+    public static function registerPage(): array
+    {
+        AuthMiddleware::requireGuest();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'register') {
+            (new self())->initiateRegister();
+        }
+
+        $errorMessage = $_SESSION['flash_error'] ?? '';
+        $successMessage = $_SESSION['flash_success'] ?? '';
+        $oldInput = $_SESSION['old_input'] ?? [];
+        unset($_SESSION['flash_error'], $_SESSION['flash_success'], $_SESSION['old_input']);
+        return compact('errorMessage', 'successMessage', 'oldInput');
+    }
+
+    public static function otpPage(): array
+    {
+        AuthMiddleware::requireGuest();
+        if (empty($_SESSION['pending_register']) || empty($_SESSION['register_otp'])) {
+            header('Location: ' . Config::url('/auth/register.php'));
+            exit;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $action = $_POST['action'] ?? '';
+            if ($action === 'verify_otp') {
+                (new self())->verifyOtp();
+            } elseif ($action === 'resend_otp') {
+                (new self())->resendOtp();
+            }
+        }
+
+        $pendingEmail = $_SESSION['pending_register']['email'] ?? '';
+        $pendingUsername = $_SESSION['pending_register']['username'] ?? '';
+        $errorMessage = $_SESSION['flash_error'] ?? '';
+        $infoMessage = $_SESSION['flash_info'] ?? '';
+        unset($_SESSION['flash_error'], $_SESSION['flash_info']);
+        return compact('pendingEmail', 'pendingUsername', 'errorMessage', 'infoMessage');
+    }
+
+    public static function registrationSuccess(): array
+    {
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        $registeredUsername = $_SESSION['registered_username'] ?? Form::text($_GET, 'username');
+        $successMessage = $_SESSION['flash_success'] ?? 'Tài khoản của bạn đã được khởi tạo thành công!';
+        unset($_SESSION['registered_username'], $_SESSION['flash_success']);
+        return compact('registeredUsername', 'successMessage');
+    }
+
     // Tìm tài khoản rồi kiểm tra trạng thái, mật khẩu đã băm và trang đích theo vai trò.
     public function login()
     {
@@ -401,4 +462,3 @@ class AuthController
         exit();
     }
 }
-?>

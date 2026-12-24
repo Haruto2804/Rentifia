@@ -8,34 +8,19 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/../../Core/Database.php';
-require_once __DIR__ . '/../../Controllers/Admin/UserController.php';
-require_once __DIR__ . '/../../Controllers/Domain/BuildingController.php';
-require_once __DIR__ . '/../../Controllers/Domain/RoomController.php';
-require_once __DIR__ . '/../../Controllers/Domain/TenantController.php';
-require_once __DIR__ . '/../../Controllers/Domain/ContractController.php';
-require_once __DIR__ . '/../../Controllers/Domain/ServiceController.php';
-require_once __DIR__ . '/../../Controllers/Domain/ResidenceController.php';
-require_once __DIR__ . '/../../Controllers/Domain/UtilityReadingController.php';
-require_once __DIR__ . '/../../Controllers/Domain/InvoiceController.php';
-require_once __DIR__ . '/../../Controllers/Domain/PaymentController.php';
-require_once __DIR__ . '/../../Controllers/Domain/RemittanceController.php';
-require_once __DIR__ . '/../../Controllers/Domain/FeedbackController.php';
-require_once __DIR__ . '/../../Controllers/Domain/ReportController.php';
-
-use App\Controllers\Admin\UserController;
-use App\Core\Database;
-use App\Controllers\Domain\BuildingController;
-use App\Controllers\Domain\ContractController;
-use App\Controllers\Domain\FeedbackController;
-use App\Controllers\Domain\InvoiceController;
-use App\Controllers\Domain\PaymentController;
-use App\Controllers\Domain\RemittanceController;
-use App\Controllers\Domain\ReportController;
-use App\Controllers\Domain\ResidenceController;
-use App\Controllers\Domain\RoomController;
-use App\Controllers\Domain\ServiceController;
-use App\Controllers\Domain\TenantController;
-use App\Controllers\Domain\UtilityReadingController;
+require_once __DIR__ . '/../../Controllers/UserController.php';
+require_once __DIR__ . '/../../Controllers/BuildingController.php';
+require_once __DIR__ . '/../../Controllers/RoomController.php';
+require_once __DIR__ . '/../../Controllers/TenantController.php';
+require_once __DIR__ . '/../../Controllers/ContractController.php';
+require_once __DIR__ . '/../../Controllers/ServiceController.php';
+require_once __DIR__ . '/../../Controllers/ResidenceController.php';
+require_once __DIR__ . '/../../Controllers/UtilityReadingController.php';
+require_once __DIR__ . '/../../Controllers/InvoiceController.php';
+require_once __DIR__ . '/../../Controllers/PaymentController.php';
+require_once __DIR__ . '/../../Controllers/RemittanceController.php';
+require_once __DIR__ . '/../../Controllers/FeedbackController.php';
+require_once __DIR__ . '/../../Controllers/ReportController.php';
 
 $db = Database::getConnection();
 // Ngày vào ở ghép do MySQL ghi. Cố định đồng hồ chỉ cho kết nối kiểm thử theo ngày dùng để tra R2.

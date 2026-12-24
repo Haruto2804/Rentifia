@@ -2,14 +2,11 @@
 
 // Tạo ảnh VietQR từ thông tin hóa đơn.
 
-namespace App\Services;
-
-use App\Controllers\Domain\InvoiceController;
 use Endroid\QrCode\Encoding\Encoding;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
 
-require_once __DIR__ . '/../Controllers/Domain/InvoiceController.php';
+require_once __DIR__ . '/../Controllers/InvoiceController.php';
 
 final class InvoiceVietQr
 {

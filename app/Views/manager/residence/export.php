@@ -1,9 +1,7 @@
 <?php
 
-use App\Controllers\Manager\ServiceResidenceController;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/ServiceResidenceController.php';
-ServiceResidenceController::exportR2();
+require_once __DIR__ . '/../../../Controllers/ResidenceController.php';
+ResidenceController::exportR2();

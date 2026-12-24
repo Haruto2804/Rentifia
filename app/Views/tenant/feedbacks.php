@@ -1,14 +1,10 @@
 <?php
 
-use App\Controllers\Tenant\PortalController;
-use App\Core\Form;
-use App\Controllers\Domain\FeedbackController;
-
 require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../Controllers/Tenant/PortalController.php';
-$data = PortalController::feedbacks();
+require_once __DIR__ . '/../../Controllers/FeedbackController.php';
+$data = FeedbackController::tenantFeedbacks();
 if ($data === null) {
     return;
 }

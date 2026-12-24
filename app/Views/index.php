@@ -3,24 +3,14 @@
 require_once __DIR__ . '/../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
-// Điểm vào trang chủ. Môi trường local hoặc test dùng trang nội bộ trước khi tới giao diện công khai.
+require_once __DIR__ . '/../Controllers/HomeController.php';
+$data = HomeController::index();
+extract($data, EXTR_SKIP);
 
-use App\Core\Config;
-use App\Middlewares\AuthMiddleware;
-
-require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
-
-$user = AuthMiddleware::currentUser();
-$isLoggedIn = $user !== null;
-$currentUsername = $user?->getUsername() ?? '';
-$currentRole = strtolower($user?->getRole() ?? 'guest');
-$dashboardUrl = AuthMiddleware::dashboardUrl($user?->getRole() ?? '') ?? Config::url('/auth/login.php');
-
-if (in_array(Config::get('APP_ENV'), ['local', 'test'], true)) {
+if ($internal) {
     require __DIR__ . '/home/internal.php';
     return;
 }
-
 ?>
 <!DOCTYPE html>
 <html lang="vi" class="scroll-smooth dark">

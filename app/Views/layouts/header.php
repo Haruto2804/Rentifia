@@ -2,8 +2,6 @@
 
 // Bố cục chung cho các màn hình theo vai trò.
 
-use App\Core\Config;
-
 // Escape dữ liệu trước khi chèn vào HTML để chữ người dùng nhập được hiển thị như văn bản.
 $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 $role = strtolower((string) ($_SESSION['role'] ?? ''));
@@ -54,16 +52,16 @@ if (in_array($role, ['admin', 'manager'], true)) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $escape($title) ?> | Rentifia</title>
-    <link rel="stylesheet" href="<?= $escape(Config::url('/assets/css/workspace.css')) ?>">
+    <link rel="stylesheet" href="<?= $escape(url('/assets/css/workspace.css')) ?>">
 </head>
 <body>
     <header class="site-header">
-        <a class="brand" href="<?= $escape(Config::url()) ?>">Rentifia</a>
+        <a class="brand" href="<?= $escape(url()) ?>">Rentifia</a>
         <div class="header-links">
             <?php if ($currentPath !== $dashboardUrl): ?>
                 <a href="<?= $escape($dashboardUrl) ?>">Về bảng điều khiển</a>
             <?php endif; ?>
-            <a href="<?= $escape(Config::url('/auth/logout.php')) ?>">Đăng xuất</a>
+            <a href="<?= $escape(url('/auth/logout.php')) ?>">Đăng xuất</a>
         </div>
     </header>
     <?php if ($navLinks): ?>
@@ -79,7 +77,7 @@ if (in_array($role, ['admin', 'manager'], true)) {
                     }
                     $isActive = str_contains($currentPath, $prefix);
                 ?>
-                    <a class="<?= $isActive ? 'is-active' : '' ?>" href="<?= $escape(Config::url($href)) ?>"><?= $escape($label) ?></a>
+                    <a class="<?= $isActive ? 'is-active' : '' ?>" href="<?= $escape(url($href)) ?>"><?= $escape($label) ?></a>
                 <?php endforeach; ?>
             </div>
         </nav>

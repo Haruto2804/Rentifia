@@ -1,7 +1,5 @@
 <?php
 
-namespace App\Model;
-
 final class Residence
 {
     private int $contract_id = 0;

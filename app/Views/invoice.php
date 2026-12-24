@@ -1,15 +1,10 @@
 <?php
 
-use App\Controllers\Guest\PublicInvoiceController;
-use App\Core\Config;
-use App\Controllers\Domain\InvoiceController;
-use App\Services\InvoiceVietQr;
-
 require_once __DIR__ . '/../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
-require_once __DIR__ . '/../Controllers/Guest/PublicInvoiceController.php';
-$data = PublicInvoiceController::show();
+require_once __DIR__ . '/../Controllers/InvoiceController.php';
+$data = InvoiceController::publicInvoice();
 if ($data === null) {
     return;
 }
@@ -17,7 +12,6 @@ extract($data, EXTR_SKIP);
 
 // Phiếu chỉ đọc từ token công khai. View hiển thị số tiền và ảnh VietQR do controller chuẩn bị.
 
-$formatMoney = [InvoiceController::class, 'formatVnd'];
 $status = strtoupper($invoice['status'] ?? '');
 $remaining = InvoiceController::amountToCollect($invoice);
 ?>
@@ -27,7 +21,7 @@ $remaining = InvoiceController::amountToCollect($invoice);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Hóa đơn <?= $escape($invoice['invoice_code']) ?> | Rentifia</title>
-    <link rel="stylesheet" href="<?= $escape(Config::url('/assets/css/workspace.css')) ?>">
+    <link rel="stylesheet" href="<?= $escape(url('/assets/css/workspace.css')) ?>">
 </head>
 <body>
     <header class="site-header">
@@ -41,9 +35,9 @@ $remaining = InvoiceController::amountToCollect($invoice);
                 <dt>Tòa nhà / Phòng</dt><dd><?= $escape($invoice['building_name']) ?> · <?= $escape($invoice['room_code']) ?></dd>
                 <dt>Người đại diện</dt><dd><?= $escape($invoice['representative_name']) ?></dd>
                 <dt>Kỳ</dt><dd>Tháng <?= (int) $invoice['billing_month'] ?>/<?= (int) $invoice['billing_year'] ?> · Hạn: <?= $escape((string) ($invoice['due_date'] ?? '—')) ?></dd>
-                <dt>Tổng phải thu</dt><dd><strong><?= $escape($formatMoney($invoice['total_amount'])) ?></strong></dd>
-                <dt>Đã thanh toán</dt><dd><?= $escape($formatMoney($invoice['paid_amount'])) ?></dd>
-                <dt>Còn phải thu</dt><dd><strong><?= $escape($formatMoney($remaining)) ?></strong></dd>
+                <dt>Tổng phải thu</dt><dd><strong><?= $escape(formatVnd($invoice['total_amount'])) ?></strong></dd>
+                <dt>Đã thanh toán</dt><dd><?= $escape(formatVnd($invoice['paid_amount'])) ?></dd>
+                <dt>Còn phải thu</dt><dd><strong><?= $escape(formatVnd($remaining)) ?></strong></dd>
                 <dt>Trạng thái</dt><dd><?= $escape(InvoiceController::STATUSES[$status] ?? $status) ?></dd>
             </dl>
         </section>
@@ -59,8 +53,8 @@ $remaining = InvoiceController::amountToCollect($invoice);
                                 <td><?= $escape((string) ($d['old_index'] ?? '—')) ?></td>
                                 <td><?= $escape((string) ($d['new_index'] ?? '—')) ?></td>
                                 <td><?= $escape((string) $d['quantity']) ?></td>
-                                <td><?= $escape($formatMoney($d['unit_price_snapshot'])) ?></td>
-                                <td><?= $escape($formatMoney($d['subtotal'])) ?></td>
+                                <td><?= $escape(formatVnd($d['unit_price_snapshot'])) ?></td>
+                                <td><?= $escape(formatVnd($d['subtotal'])) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

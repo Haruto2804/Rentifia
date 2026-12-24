@@ -1,9 +1,7 @@
 <?php
 
-use App\Controllers\Manager\ServiceResidenceController;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['POST']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/ServiceResidenceController.php';
-ServiceResidenceController::archiveTenant();
+require_once __DIR__ . '/../../../Controllers/TenantController.php';
+TenantController::archiveTenant();

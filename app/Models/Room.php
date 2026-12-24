@@ -1,7 +1,5 @@
 <?php
 
-namespace App\Model;
-
 final class Room
 {
     private ?int $id = null;

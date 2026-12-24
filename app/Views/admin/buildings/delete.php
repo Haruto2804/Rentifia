@@ -1,12 +1,10 @@
 <?php
 
-use App\Controllers\Admin\BuildingController;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../../Controllers/Admin/BuildingController.php';
-$data = BuildingController::delete();
+require_once __DIR__ . '/../../../Controllers/BuildingController.php';
+$data = BuildingController::confirmDelete();
 if ($data === null) {
     return;
 }

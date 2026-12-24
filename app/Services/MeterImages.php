@@ -2,12 +2,6 @@
 
 // Lưu ảnh công tơ ngoài giao diện công khai. Controller xác minh quyền trước khi yêu cầu gửi ảnh.
 
-namespace App\Services;
-
-use finfo;
-use InvalidArgumentException;
-use RuntimeException;
-
 final class MeterImages
 {
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];

@@ -2,8 +2,6 @@
 
 // Cung cấp cấu hình, đường dẫn gốc và URL dùng chung cho các màn hình PHP.
 
-namespace App\Core;
-
 final class Config
 {
     private static ?array $fileValues = null;

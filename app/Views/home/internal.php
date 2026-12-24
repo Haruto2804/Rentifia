@@ -2,8 +2,6 @@
 
 // Cổng vào WAMP và đường dẫn tới tác vụ dành cho tài khoản đang đăng nhập.
 
-use App\Core\Config;
-
 $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $roles = [
     'admin' => ['Chủ trọ', 'Quản lý tòa nhà, tài khoản nhận tiền và đối soát phiếu thu.'],
@@ -17,16 +15,16 @@ $roles = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rentifia | Cổng quản lý nhà trọ</title>
-    <link rel="stylesheet" href="<?= $escape(Config::url('/assets/css/workspace.css')) ?>">
-    <link rel="stylesheet" href="<?= $escape(Config::url('/assets/css/internal-home.css')) ?>">
+    <link rel="stylesheet" href="<?= $escape(url('/assets/css/workspace.css')) ?>">
+    <link rel="stylesheet" href="<?= $escape(url('/assets/css/internal-home.css')) ?>">
 </head>
 <body>
     <header class="site-header home-header">
-        <a class="brand" href="<?= $escape(Config::url()) ?>">Rentifia</a>
+        <a class="brand" href="<?= $escape(url()) ?>">Rentifia</a>
         <?php if ($isLoggedIn): ?>
             <div class="home-account">
                 <span><?= $escape($currentUsername) ?></span>
-                <a href="<?= $escape(Config::url('/auth/logout.php')) ?>">Đăng xuất</a>
+                <a href="<?= $escape(url('/auth/logout.php')) ?>">Đăng xuất</a>
             </div>
         <?php endif; ?>
     </header>
@@ -45,7 +43,7 @@ $roles = [
                 </a>
             </div>
             <div class="home-photo">
-                <img src="<?= $escape(Config::url('/assets/images/login_banner.jpg')) ?>" alt="" width="896" height="1200">
+                <img src="<?= $escape(url('/assets/images/login_banner.jpg')) ?>" alt="" width="896" height="1200">
             </div>
         </section>
 

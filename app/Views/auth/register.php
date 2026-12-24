@@ -3,31 +3,9 @@
 require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-// Thu thông tin đăng ký Tenant và chuyển sang xác thực email sau khi controller chấp nhận dữ liệu.
-
-use App\Controllers\Auth\AuthController;
-require_once(__DIR__ . "/../../Controllers/Auth/AuthController.php");
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
-\App\Middlewares\AuthMiddleware::requireGuest();
-
-$errorMessage = $_SESSION['flash_error'] ?? '';
-unset($_SESSION['flash_error']);
-
-$successMessage = $_SESSION['flash_success'] ?? '';
-unset($_SESSION['flash_success']);
-
-$oldInput = $_SESSION['old_input'] ?? [];
-unset($_SESSION['old_input']);
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'register') {
-    $authController = new AuthController();
-    $authController->initiateRegister();
-}
+require_once __DIR__ . '/../../Controllers/AuthController.php';
+$data = AuthController::registerPage();
+extract($data, EXTR_SKIP);
 ?>
 <!DOCTYPE html>
 <html lang="vi">

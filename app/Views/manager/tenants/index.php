@@ -1,13 +1,9 @@
 <?php
 
-use App\Controllers\Manager\TenantController;
-use App\Core\Config;
-use App\Core\Form;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/TenantController.php';
+require_once __DIR__ . '/../../../Controllers/TenantController.php';
 $data = TenantController::index();
 if ($data === null) {
     return;
@@ -27,7 +23,7 @@ require __DIR__ . '/../../layouts/header.php';
     <p class="panel">Bạn chưa có tòa nhà trong phạm vi quản lý.</p>
 <?php else: ?>
     <div class="workspace-actions">
-        <form class="filter-form" method="get" action="<?= $escape(Config::url('/manager/tenants/index.php')) ?>">
+        <form class="filter-form" method="get" action="<?= $escape(url('/manager/tenants/index.php')) ?>">
             <label>Tòa nhà
                 <select name="building_id">
                     <?php foreach ($buildings as $item): ?>
@@ -39,8 +35,8 @@ require __DIR__ . '/../../layouts/header.php';
             </label>
             <button type="submit" class="secondary-button">Chọn tòa nhà</button>
         </form>
-        <a class="workspace-button" href="<?= $escape(Config::url('/manager/tenants/edit.php?building_id=' . $buildingId)) ?>">Thêm hồ sơ</a>
-        <a class="secondary-button" href="<?= $escape(Config::url('/manager/residence/index.php?building_id=' . $buildingId)) ?>">Danh sách cư trú (R2)</a>
+        <a class="workspace-button" href="<?= $escape(url('/manager/tenants/edit.php?building_id=' . $buildingId)) ?>">Thêm hồ sơ</a>
+        <a class="secondary-button" href="<?= $escape(url('/manager/residence/index.php?building_id=' . $buildingId)) ?>">Danh sách cư trú (R2)</a>
     </div>
 
     <?php if (!$residents): ?>
@@ -57,9 +53,9 @@ require __DIR__ . '/../../layouts/header.php';
                             <td><?= $escape($resident['phone'] ?? 'Chưa nhập') ?></td>
                             <td><?= $resident['user_id'] === null ? 'Chưa liên kết' : 'Đã liên kết' ?></td>
                             <td class="workspace-actions">
-                                <a href="<?= $escape(Config::url('/manager/tenants/edit.php?building_id=' . $buildingId . '&id=' . $resident['id'])) ?>">Sửa hồ sơ</a>
+                                <a href="<?= $escape(url('/manager/tenants/edit.php?building_id=' . $buildingId . '&id=' . $resident['id'])) ?>">Sửa hồ sơ</a>
                                 <?php if (empty($activeTenantIds[(int) $resident['id']])): ?>
-                                    <form method="post" action="<?= $escape(Config::url('/manager/tenants/archive.php')) ?>" style="display:inline;">
+                                    <form method="post" action="<?= $escape(url('/manager/tenants/archive.php')) ?>" style="display:inline;">
                                         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
                                         <input type="hidden" name="building_id" value="<?= $buildingId ?>">
                                         <input type="hidden" name="tenant_id" value="<?= (int) $resident['id'] ?>">

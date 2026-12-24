@@ -1,15 +1,10 @@
 <?php
 
-use App\Controllers\Manager\OperationsController;
-use App\Core\Config;
-use App\Core\Form;
-use App\Controllers\Domain\FeedbackController;
-
 require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../Controllers/Manager/OperationsController.php';
-$data = OperationsController::feedbacks();
+require_once __DIR__ . '/../../Controllers/FeedbackController.php';
+$data = FeedbackController::index();
 if ($data === null) {
     return;
 }
@@ -19,7 +14,7 @@ require __DIR__ . '/../layouts/header.php';
 
 // Quản lý xem phản ánh theo tòa và gửi câu trả lời hoặc trạng thái qua biểu mẫu.
 
-$fbUrl = Config::url('/manager/feedbacks.php');
+$fbUrl = url('/manager/feedbacks.php');
 ?>
 <?php if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>

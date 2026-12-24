@@ -1,7 +1,5 @@
 <?php
 
-namespace App\Model;
-
 final class Remittance
 {
     private ?int $id = null;

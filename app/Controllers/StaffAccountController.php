@@ -1,14 +1,9 @@
 <?php
 
-// Admin cấp tài khoản làm việc cho chủ trọ và quản lý tòa nhà.
-
-namespace App\Controllers\Admin;
-
-use App\Core\Config;
-use App\Middlewares\AuthMiddleware;
-use App\Model\User;
-
-require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../Core/Config.php';
+require_once __DIR__ . '/../Models/User.php';
+require_once __DIR__ . '/UserController.php';
 
 final class StaffAccountController
 {

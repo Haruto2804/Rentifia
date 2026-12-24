@@ -1,14 +1,10 @@
 <?php
 
-use App\Controllers\Tenant\PortalController;
-use App\Core\Config;
-use App\Controllers\Domain\InvoiceController;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
-require_once __DIR__ . '/../../../Controllers/Tenant/PortalController.php';
-$data = PortalController::invoices();
+require_once __DIR__ . '/../../../Controllers/InvoiceController.php';
+$data = InvoiceController::tenantInvoices();
 if ($data === null) {
     return;
 }
@@ -39,7 +35,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                         <td><?= $escape($formatMoney($inv['paid_amount'])) ?></td>
                         <td><?= $escape($formatMoney((string) $rem)) ?></td>
                         <td><?= $escape(InvoiceController::STATUSES[$st] ?? $st) ?></td>
-                        <td><a href="<?= $escape(Config::url('/tenant/invoices/show.php?id=' . $inv['id'])) ?>">Xem chi tiết</a></td>
+                        <td><a href="<?= $escape(url('/tenant/invoices/show.php?id=' . $inv['id'])) ?>">Xem chi tiết</a></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>

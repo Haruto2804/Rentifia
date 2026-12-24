@@ -1,13 +1,9 @@
 <?php
 
-use App\Controllers\Manager\TenantController;
-use App\Core\Config;
-use App\Core\Form;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/TenantController.php';
+require_once __DIR__ . '/../../../Controllers/TenantController.php';
 $data = TenantController::edit();
 if ($data === null) {
     return;
@@ -54,7 +50,7 @@ $fields = [
             <input id="<?= $escape($field) ?>" name="<?= $escape($field) ?>" type="file" accept="image/jpeg,image/png,image/webp">
             <?php if (isset($errors[$field])): ?><p class="field-error" role="alert"><?= $escape($errors[$field]) ?></p><?php endif; ?>
             <?php if (!empty($resident[$field . '_key'])): ?>
-                <p><a href="<?= $escape(Config::url('/manager/tenants/document.php?building_id=' . $buildingId . '&id=' . $id . '&side=' . $side)) ?>">
+                <p><a href="<?= $escape(url('/manager/tenants/document.php?building_id=' . $buildingId . '&id=' . $id . '&side=' . $side)) ?>">
                     Xem ảnh <?= $escape(mb_strtolower($label, 'UTF-8')) ?>
                 </a></p>
             <?php endif; ?>

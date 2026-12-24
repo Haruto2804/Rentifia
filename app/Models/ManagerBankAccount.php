@@ -1,7 +1,5 @@
 <?php
 
-namespace App\Model;
-
 final class ManagerBankAccount
 {
     private ?int $id = null;

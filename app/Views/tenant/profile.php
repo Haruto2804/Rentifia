@@ -1,13 +1,10 @@
 <?php
 
-use App\Controllers\Tenant\ProfileController;
-use App\Core\Form;
-
 require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../Controllers/Tenant/ProfileController.php';
-$data = ProfileController::show();
+require_once __DIR__ . '/../../Controllers/TenantController.php';
+$data = TenantController::profile();
 if ($data === null) {
     return;
 }

@@ -1,18 +1,262 @@
 <?php
 
-// Quản lý thông tin cư dân và quan hệ giữa hồ sơ với tài khoản người thuê.
-
-namespace App\Controllers\Domain;
-
-use App\Model\User;
-use DomainException;
-use PDO;
-use Throwable;
-
+require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../Core/Database.php';
+require_once __DIR__ . '/../Core/Config.php';
+require_once __DIR__ . '/../Core/Form.php';
+require_once __DIR__ . '/../Models/User.php';
+require_once __DIR__ . '/../Services/TenantDocuments.php';
 require_once __DIR__ . '/BuildingController.php';
 
 final class TenantController
 {
+    // Chuyển hồ sơ sang lưu trữ qua controller sau khi kiểm tra yêu cầu từ biểu mẫu.
+    public static function archiveTenant(): void
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !Form::hasValidToken()) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực.';
+            return;
+        }
+        $db = Database::getConnection();
+        $buildingId = Form::id($_POST['building_id'] ?? null);
+        $tenantId = Form::id($_POST['tenant_id'] ?? null);
+        if ($buildingId === null || $tenantId === null) {
+            http_response_code(422);
+            echo 'Thiếu thông tin cư dân.';
+            return;
+        }
+        try {
+            self::archive($db, $user, $buildingId, $tenantId);
+            $_SESSION['resident_notice'] = 'Đã lưu trữ hồ sơ cư dân và khóa tài khoản liên kết (nếu có).';
+        } catch (DomainException $e) {
+            $_SESSION['resident_notice'] = $e->getMessage();
+        }
+        header('Location: ' . Config::url('/manager/tenants/index.php?building_id=' . $buildingId), true, 303);
+    }
+
+    // Chọn tòa nhà và đọc danh sách hồ sơ mà tài khoản hiện tại có quyền xem.
+    public static function index(): ?array
+    {
+        $manager = AuthMiddleware::requireRole('manager');
+        $db = Database::getConnection();
+        $buildingContext = BuildingController::resolveContext($db, $manager, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildings = $buildingContext['buildings'];
+        $buildingId = $buildingContext['building_id'];
+        $building = $buildingContext['building'];
+        if (isset($_GET['building_id']) && $building === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return null;
+        }
+
+        $residents = $buildingId === null ? [] : self::inBuilding($db, $manager, $buildingId);
+        $activeTenantIds = [];
+        if ($buildingId !== null && $residents) {
+            $activeRows = $db->query("SELECT c.representative_id FROM contracts c WHERE c.status IN ('ACTIVE', 'DRAFT')
+                UNION
+                SELECT cm.tenant_id FROM contract_members cm JOIN contracts c ON c.id = cm.contract_id
+                WHERE COALESCE(cm.is_active, 1) = 1 AND c.status IN ('ACTIVE', 'DRAFT')")->fetchAll(PDO::FETCH_COLUMN);
+            $activeTenantIds = array_flip(array_map('intval', $activeRows));
+        }
+        $notice = $_SESSION['resident_notice'] ?? '';
+        unset($_SESSION['resident_notice']);
+        $title = 'Hồ sơ cư dân';
+        $dashboardUrl = AuthMiddleware::dashboardUrl('manager');
+        return compact(
+            'buildings', 'buildingId', 'building', 'residents', 'activeTenantIds',
+            'notice', 'title', 'dashboardUrl',
+        );
+    }
+
+    // Kiểm tra dữ liệu liên hệ và xử lý tệp tải lên trước khi lưu thông tin hồ sơ.
+    public static function edit(): ?array
+    {
+        $manager = AuthMiddleware::requireRole('manager');
+        $db = Database::getConnection();
+        $buildingId = Form::id($_GET['building_id'] ?? null);
+        $building = $buildingId === null ? null : (BuildingController::visible($db, $manager, $buildingId)[0] ?? null);
+        if ($building === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return null;
+        }
+
+        $id = Form::id($_GET['id'] ?? null);
+        $resident = $id === null ? null : (self::inBuilding($db, $manager, $buildingId, $id)[0] ?? null);
+        if (isset($_GET['id']) && $resident === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy hồ sơ trong phạm vi của bạn.';
+            return null;
+        }
+
+        $values = [];
+        foreach (['full_name', 'cccd', 'phone', 'email', 'hometown'] as $field) {
+            $values[$field] = $resident[$field] ?? '';
+        }
+        $listUrl = Config::url('/manager/tenants/index.php?building_id=' . $buildingId);
+        $errors = [];
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!Form::hasValidToken()) {
+                http_response_code(403);
+                echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
+                return null;
+            }
+
+            foreach (array_keys($values) as $field) {
+                $values[$field] = Form::text($_POST, $field);
+            }
+
+            $phone = self::normalizePhone($values['phone']);
+            $errors = self::validate($values, $phone);
+            if (!$errors) {
+                // Lưu ảnh mới trước. controller trả khóa ảnh nào cần dọn sau khi cập nhật thành công.
+                $documents = [];
+                $stored = false;
+                try {
+                    foreach (['front', 'back'] as $side) {
+                        $key = TenantDocuments::upload($_FILES['cccd_' . $side] ?? null);
+                        if ($key !== null) {
+                            $documents[$side] = $key;
+                        }
+                    }
+
+                    // Chuyển dữ liệu đã kiểm tra sang controller để lưu đúng hồ sơ trong tòa hiện tại.
+                    $result = self::saveForManager($db, $manager, $buildingId, $id, [
+                        'full_name' => $values['full_name'],
+                        'cccd' => $values['cccd'],
+                        'phone' => $phone === '' ? null : $phone,
+                        'email' => $values['email'] === '' ? null : $values['email'],
+                        'hometown' => $values['hometown'] === '' ? null : $values['hometown'],
+                    ], $documents);
+                    $stored = true;
+                    foreach ($result['replaced'] as $old) {
+                        TenantDocuments::remove($old);
+                    }
+                    $_SESSION['resident_notice'] = 'Đã lưu hồ sơ cư dân.';
+                    header('Location: ' . $listUrl, true, 303);
+                    return null;
+                } catch (InvalidArgumentException $failure) {
+                    $errors['cccd_' . $side] = $failure->getMessage();
+                } catch (DomainException $failure) {
+                    $errors['details'] = $failure->getMessage();
+                } catch (PDOException $failure) {
+                    if ((int) ($failure->errorInfo[1] ?? 0) !== 1062) {
+                        throw $failure;
+                    }
+                    $field = str_contains($failure->getMessage(), 'cccd') ? 'cccd' : 'phone';
+                    $errors[$field] = $field === 'cccd'
+                        ? 'CCCD đã có trong một hồ sơ khác.'
+                        : 'Số điện thoại đã có trong một hồ sơ khác.';
+                } finally {
+                    if (!$stored) {
+                        foreach ($documents as $key) {
+                            TenantDocuments::remove($key);
+                        }
+                    }
+                }
+            }
+            http_response_code(422);
+        }
+
+        $title = $id === null ? 'Thêm hồ sơ cư dân' : 'Sửa hồ sơ cư dân';
+        $dashboardUrl = AuthMiddleware::dashboardUrl('manager');
+        return compact(
+            'buildingId', 'building', 'id', 'resident', 'values',
+            'listUrl', 'errors', 'title', 'dashboardUrl',
+        );
+    }
+
+    // Dùng ID hồ sơ và loại ảnh để chọn đúng tệp sau khi đã kiểm tra quyền.
+    public static function document(): void
+    {
+        $manager = AuthMiddleware::requireRole('manager');
+        $buildingId = Form::id($_GET['building_id'] ?? null);
+        $id = Form::id($_GET['id'] ?? null);
+        $side = Form::text($_GET, 'side');
+        if ($buildingId !== null && $id !== null && in_array($side, ['front', 'back'], true)) {
+            $resident = self::inBuilding(Database::getConnection(), $manager, $buildingId, $id)[0] ?? null;
+            if (TenantDocuments::send($resident['cccd_' . $side . '_key'] ?? null)) {
+                return;
+            }
+        }
+        http_response_code(404);
+        echo 'Không tìm thấy ảnh giấy tờ trong phạm vi của bạn.';
+    }
+
+    // Kiểm tra họ tên, CCCD và liên hệ để trả lỗi thân thiện ngay trong biểu mẫu.
+    private static function validate(array $values, string $phone): array
+    {
+        $errors = self::contactErrors($phone, $values['email']);
+        if ($values['full_name'] === '' || mb_strlen($values['full_name'], 'UTF-8') > 100) {
+            $errors['full_name'] = 'Nhập họ và tên, tối đa 100 ký tự.';
+        }
+        if (!preg_match('/^[0-9]{12}$/D', $values['cccd'])) {
+            $errors['cccd'] = 'CCCD phải gồm đúng 12 chữ số.';
+        }
+        if (mb_strlen($values['hometown'], 'UTF-8') > 100) {
+            $errors['hometown'] = 'Quê quán tối đa 100 ký tự.';
+        }
+        return $errors;
+    }
+
+    // Tìm hồ sơ theo ID tài khoản thay vì nhận ID hồ sơ từ biểu mẫu.
+    public static function profile(): ?array
+    {
+        $user = AuthMiddleware::requireRole('tenant');
+        $db = Database::getConnection();
+        $userId = (int) $user->getId();
+        $profile = self::forAccount($db, $userId);
+        $values = ['phone' => $profile['phone'] ?? '', 'email' => $profile['email'] ?? ''];
+        $errors = [];
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!Form::hasValidToken()) {
+                http_response_code(403);
+                echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
+                return null;
+            }
+            if ($profile === null) {
+                http_response_code(404);
+                echo 'Chưa có hồ sơ liên kết với tài khoản.';
+                return null;
+            }
+
+            $values = ['phone' => Form::text($_POST, 'phone'), 'email' => Form::text($_POST, 'email')];
+            $phone = self::normalizePhone($values['phone']);
+            $errors = self::contactErrors($phone, $values['email']);
+            if (!$errors) {
+                try {
+                    self::saveContact($db, $userId, [
+                        'phone' => $phone === '' ? null : $phone,
+                        'email' => $values['email'] === '' ? null : $values['email'],
+                    ]);
+                    $_SESSION['contact_notice'] = 'Đã cập nhật thông tin liên hệ.';
+                    header('Location: ' . Config::url('/tenant/profile.php'), true, 303);
+                    return null;
+                } catch (DomainException $failure) {
+                    $errors['details'] = $failure->getMessage();
+                } catch (PDOException $failure) {
+                    if ((int) ($failure->errorInfo[1] ?? 0) !== 1062) {
+                        throw $failure;
+                    }
+                    $errors['phone'] = 'Số điện thoại đã có trong một hồ sơ khác.';
+                }
+            }
+            http_response_code(422);
+        }
+
+        $notice = $_SESSION['contact_notice'] ?? '';
+        unset($_SESSION['contact_notice']);
+        $title = 'Hồ sơ của tôi';
+        $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
+        return compact(
+            'profile', 'values', 'errors', 'notice', 'title',
+            'dashboardUrl',
+        );
+    }
+
     // Lấy hồ sơ gắn với tòa qua tiếp nhận hoặc hợp đồng, theo phạm vi quản lý.
     public static function inBuilding(PDO $db, User $manager, int $buildingId, ?int $tenantId = null, bool $includeArchived = false): array
     {

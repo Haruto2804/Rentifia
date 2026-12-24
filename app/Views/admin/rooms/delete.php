@@ -1,12 +1,10 @@
 <?php
 
-use App\Controllers\Manager\RoomController;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/RoomController.php';
-$data = RoomController::delete();
+require_once __DIR__ . '/../../../Controllers/RoomController.php';
+$data = RoomController::confirmDelete();
 if ($data === null) {
     return;
 }

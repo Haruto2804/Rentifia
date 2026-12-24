@@ -68,7 +68,7 @@ Tại các đô thị lớn như TP.HCM, phần lớn các chủ trọ và đơn
 ```text
 Rentifia/
 ├── app/
-│   ├── Controllers/      # Kiểm tra quyền, xử lý yêu cầu và truy vấn MySQL trong Domain
+│   ├── Controllers/      # Mỗi chức năng một Controller, kiểm tra quyền và truy vấn MySQL
 │   ├── Core/             # Cấu hình, kết nối MySQL và xử lý biểu mẫu
 │   ├── Middlewares/      # Bộ lọc xác thực và phân quyền RBAC
 │   ├── Models/           # Các lớp dữ liệu như User, Room, Contract và Invoice
@@ -83,7 +83,7 @@ Rentifia/
 
 ## 5. Chạy Rentifia trên WAMP
 
-Mở [/Rentifia/app/Views/manager/rooms/edit.php](app/Views/manager/rooms/edit.php) với tham số building_id. View kiểm tra phương thức HTTP và gọi RoomController::edit(). Controller kiểm tra quyền, đọc hoặc lưu dữ liệu qua tầng nghiệp vụ rồi trả về mảng cho View. Khi chuyển hướng hoặc báo lỗi HTTP, Controller trả null để View dừng. URL ngắn /Rentifia/manager/rooms/edit.php cũng mở cùng tệp nhờ .htaccess.
+Mở [/Rentifia/app/Views/manager/rooms/edit.php](app/Views/manager/rooms/edit.php) với tham số building_id. View kiểm tra phương thức HTTP và gọi RoomController::edit(). Controller kiểm tra quyền, đọc hoặc lưu dữ liệu bằng PDO trong cùng tệp rồi trả về mảng cho View. Khi chuyển hướng hoặc báo lỗi HTTP, Controller trả null để View dừng. URL ngắn /Rentifia/manager/rooms/edit.php cũng mở cùng tệp nhờ .htaccess.
 
 Trên WAMP, bật mod_rewrite và AllowOverride All cho thư mục ứng dụng. Giữ APP_URL trỏ đến thư mục Rentifia. Các liên kết hóa đơn cũ dạng `/invoice?token=...` hoặc `/invoice/<token>` vẫn mở được khi dùng .htaccess ở thư mục gốc dự án.
 

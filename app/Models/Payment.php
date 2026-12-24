@@ -1,7 +1,5 @@
 <?php
 
-namespace App\Model;
-
 final class Payment
 {
     private ?int $id = null;

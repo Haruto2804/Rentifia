@@ -1,14 +1,9 @@
 <?php
 
-use App\Controllers\Manager\ContractController;
-use App\Core\Config;
-use App\Core\Form;
-use App\Controllers\Domain\ContractController as DomainContractController;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/ContractController.php';
+require_once __DIR__ . '/../../../Controllers/ContractController.php';
 $data = ContractController::show();
 if ($data === null) {
     return;
@@ -24,8 +19,8 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
 ?>
 <p class="workspace-actions">
     <a href="<?= $escape($listUrl) ?>">Về danh sách hợp đồng</a>
-    <a href="<?= $escape(Config::url('/manager/rooms/index.php?building_id=' . $buildingId)) ?>">Sơ đồ phòng</a>
-    <a href="<?= $escape(Config::url('/manager/meters/index.php?building_id=' . $buildingId)) ?>">Chốt điện nước</a>
+    <a href="<?= $escape(url('/manager/rooms/index.php?building_id=' . $buildingId)) ?>">Sơ đồ phòng</a>
+    <a href="<?= $escape(url('/manager/meters/index.php?building_id=' . $buildingId)) ?>">Chốt điện nước</a>
 </p>
 
 <?php if ($notice !== ''): ?>
@@ -47,7 +42,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
         <dt>Giá thuê đã chốt</dt><dd><?= $escape($formatMoney($contract['agreed_rent_price'])) ?></dd>
         <dt>Tiền cọc</dt><dd><?= $escape($formatMoney($contract['deposit_amount'])) ?></dd>
         <dt>Chỉ số bàn giao</dt><dd>Điện: <?= (int) $contract['initial_electric_index'] ?> · Nước: <?= (int) $contract['initial_water_index'] ?></dd>
-        <dt>Trạng thái</dt><dd><?= $escape(DomainContractController::STATUSES[$status] ?? $status) ?></dd>
+        <dt>Trạng thái</dt><dd><?= $escape(ContractController::STATUSES[$status] ?? $status) ?></dd>
         <?php if ($status === 'TERMINATED'): ?>
             <dt>Thanh lý</dt>
             <dd>Ngày <?= $escape((string) $contract['terminated_at']) ?> · Khấu trừ: <?= $escape($formatMoney($contract['deposit_deduction_amount'])) ?> · Hoàn cọc: <?= $escape($formatMoney($contract['deposit_refund_amount'])) ?><?= !empty($contract['termination_note']) ? ' · ' . $escape($contract['termination_note']) : '' ?></dd>
@@ -124,7 +119,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                             <td><?= $escape($cs['unit']) ?></td>
                             <td>
                                 <?php if (in_array($status, ['ACTIVE', 'DRAFT'], true)): ?>
-                                    <form method="post" action="<?= $escape(Config::url('/manager/contracts/services.php')) ?>">
+                                    <form method="post" action="<?= $escape(url('/manager/contracts/services.php')) ?>">
                                         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
                                         <input type="hidden" name="building_id" value="<?= $buildingId ?>">
                                         <input type="hidden" name="contract_id" value="<?= $id ?>">
@@ -144,7 +139,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
     <?php endif; ?>
 
     <?php if (in_array($status, ['ACTIVE', 'DRAFT'], true) && $buildingServices): ?>
-        <form class="filter-form" method="post" action="<?= $escape(Config::url('/manager/contracts/services.php')) ?>" style="margin-top: .75rem;">
+        <form class="filter-form" method="post" action="<?= $escape(url('/manager/contracts/services.php')) ?>" style="margin-top: .75rem;">
             <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
             <input type="hidden" name="building_id" value="<?= $buildingId ?>">
             <input type="hidden" name="contract_id" value="<?= $id ?>">

@@ -2,8 +2,7 @@
 
 // Thiết lập cấu hình PHP và phạm vi cookie trước khi định tuyến mỗi yêu cầu.
 
-use App\Core\Config;
-
+require_once __DIR__ . '/../app/Core/format.php';
 require_once __DIR__ . '/../app/Core/Config.php';
 
 // Đưa lỗi vào nhật ký máy chủ và chỉ chấp nhận ID phiên đã được máy chủ cấp.
@@ -21,6 +20,11 @@ session_set_cookie_params([
 
 // Trang đăng nhập và trang chủ dùng đường dẫn này để tải ảnh, CSS và liên kết.
 $basePath = Config::basePath() . '/app/Views';
+
+function url(string $path = '/'): string
+{
+    return Config::url($path);
+}
 
 set_exception_handler(function (Throwable $error): void {
     error_log('Rentifia: ' . $error->getMessage());

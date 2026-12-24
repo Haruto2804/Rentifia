@@ -1,15 +1,10 @@
 <?php
 
-use App\Controllers\Manager\MeterController;
-use App\Core\Config;
-use App\Core\Form;
-use App\Services\MeterImages;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/MeterController.php';
-$data = MeterController::adjust();
+require_once __DIR__ . '/../../../Controllers/UtilityReadingController.php';
+$data = UtilityReadingController::adjustForm();
 if ($data === null) {
     return;
 }
@@ -36,13 +31,13 @@ require __DIR__ . '/../../layouts/header.php';
         <label>Chỉ số điện mới <input name="electric_new" type="number" min="<?= (int) $reading['electric_old'] ?>" required value="<?= $escape($values['electric_new']) ?>"></label>
         <label>Ảnh công tơ điện mới (tùy chọn) <input name="electric_image" type="file" accept="image/jpeg,image/png,image/webp"></label>
         <?php if (MeterImages::isLocalKey($reading['electric_image_url'] ?? null)): ?>
-            <p><a href="<?= $escape(Config::url('/manager/meters/image.php?id=' . $reading['id'] . '&type=electric')) ?>">Xem ảnh điện hiện tại</a></p>
+            <p><a href="<?= $escape(url('/manager/meters/image.php?id=' . $reading['id'] . '&type=electric')) ?>">Xem ảnh điện hiện tại</a></p>
         <?php endif; ?>
 
         <label>Chỉ số nước mới <input name="water_new" type="number" min="<?= (int) $reading['water_old'] ?>" required value="<?= $escape($values['water_new']) ?>"></label>
         <label>Ảnh công tơ nước mới (tùy chọn) <input name="water_image" type="file" accept="image/jpeg,image/png,image/webp"></label>
         <?php if (MeterImages::isLocalKey($reading['water_image_url'] ?? null)): ?>
-            <p><a href="<?= $escape(Config::url('/manager/meters/image.php?id=' . $reading['id'] . '&type=water')) ?>">Xem ảnh nước hiện tại</a></p>
+            <p><a href="<?= $escape(url('/manager/meters/image.php?id=' . $reading['id'] . '&type=water')) ?>">Xem ảnh nước hiện tại</a></p>
         <?php endif; ?>
 
         <label>Lý do hiệu chỉnh (bắt buộc) <input name="adjustment_reason" required maxlength="255" value="<?= $escape($values['adjustment_reason']) ?>"></label>

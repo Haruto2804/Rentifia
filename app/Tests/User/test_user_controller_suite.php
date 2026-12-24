@@ -4,11 +4,7 @@
 
 require_once __DIR__ . '/../../Core/Database.php';
 require_once __DIR__ . '/../../Models/User.php';
-require_once __DIR__ . '/../../Controllers/Admin/UserController.php';
-
-use App\Core\Database;
-use App\Model\User;
-use App\Controllers\Admin\UserController;
+require_once __DIR__ . '/../../Controllers/UserController.php';
 
 $startTime = microtime(true);
 $db = Database::getConnection();
@@ -58,7 +54,7 @@ $groupName = 'findById(int $id) - Tìm người dùng theo ID';
 $firstId = !empty($allUsers) ? (int) $allUsers[0]['id'] : 1;
 $foundUser = $controller->findById($firstId);
 
-record_test($groupName, 'findById() trả về đối tượng thể hiện của App\Model\User', $foundUser instanceof User, 'Đối tượng trả về phải là instance của App\Model\User');
+record_test($groupName, 'findById() trả về đối tượng thể hiện của User', $foundUser instanceof User, 'Đối tượng trả về phải là instance của User');
 record_test($groupName, 'Getter getId() khớp chính xác với ID được truyền vào (#' . $firstId . ')', $foundUser && $foundUser->getId() === $firstId, 'ID lấy qua getter phải khớp');
 record_test($groupName, 'Getter getUsername() và getEmail() có dữ liệu hợp lệ', $foundUser && !empty($foundUser->getUsername()) && !empty($foundUser->getEmail()), 'Username và Email không được để trống');
 
@@ -72,7 +68,7 @@ $groupName = 'findByUsername(string $username) - Tìm theo tên đăng nhập';
 $targetUsername = $foundUser ? $foundUser->getUsername() : ($allUsers[0]['username'] ?? '');
 $userByUsername = $controller->findByUsername($targetUsername);
 
-record_test($groupName, 'findByUsername("' . htmlspecialchars($targetUsername) . '") trả về đối tượng User', $userByUsername instanceof User, 'Đối tượng trả về phải là instance của App\Model\User');
+record_test($groupName, 'findByUsername("' . htmlspecialchars($targetUsername) . '") trả về đối tượng User', $userByUsername instanceof User, 'Đối tượng trả về phải là instance của User');
 record_test($groupName, 'Getter getUsername() khớp chính xác với chuỗi tìm kiếm', $userByUsername && $userByUsername->getUsername() === $targetUsername, 'Username lấy từ getter phải khớp');
 
 $notFoundByUsername = $controller->findByUsername('__non_existent_username_' . time() . '__');
@@ -210,7 +206,7 @@ if (PHP_SAPI === 'cli' && empty($_SERVER['HTTP_HOST'])) {
                         </span>
                     </h1>
                     <p class="text-xs text-slate-400">
-                        Kiểm thử tự động toàn diện <code class="text-emerald-400">App\Controllers\Admin\UserController</code>
+                        Kiểm thử tự động toàn diện <code class="text-emerald-400">UserController</code>
                     </p>
                 </div>
             </div>

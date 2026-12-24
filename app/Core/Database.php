@@ -2,10 +2,6 @@
 
 // Kết nối MySQL bằng PDO. Model nhận kết nối này để truy vấn và mở giao dịch nghiệp vụ.
 
-namespace App\Core;
-
-use PDO;
-
 require_once __DIR__ . '/Config.php';
 
 class Database

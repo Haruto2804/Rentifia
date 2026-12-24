@@ -1,7 +1,5 @@
 <?php
 
-use App\Controllers\DashboardController;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 

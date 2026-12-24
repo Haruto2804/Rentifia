@@ -1,17 +1,9 @@
 <?php
 
-use App\Controllers\Manager\InvoiceController;
-use App\Core\Config;
-use App\Core\Form;
-use App\Controllers\Domain\InvoiceController as DomainInvoiceController;
-use App\Controllers\Domain\PaymentController;
-use App\Services\InvoiceVietQr;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/InvoiceController.php';
-require_once __DIR__ . '/../../../Controllers/Domain/PaymentController.php';
+require_once __DIR__ . '/../../../Controllers/InvoiceController.php';
 $data = InvoiceController::show();
 if ($data === null) {
     return;
@@ -22,11 +14,10 @@ require __DIR__ . '/../../layouts/header.php';
 
 // Hiển thị khoản phải thu, QR, lịch sử phiếu và biểu mẫu thu tiền hoặc gửi thông báo.
 
-$formatMoney = [DomainInvoiceController::class, 'formatVnd'];
 $status = strtoupper($invoice['status'] ?? '');
 $remaining = $invoice['remaining_amount'];
-$usesOwnerBank = DomainInvoiceController::usesOwnerBankAccount($invoice);
-$canRecordTransfer = !$usesOwnerBank || DomainInvoiceController::hasReceivingBankAccount($invoice);
+$usesOwnerBank = InvoiceController::usesOwnerBankAccount($invoice);
+$canRecordTransfer = !$usesOwnerBank || InvoiceController::hasReceivingBankAccount($invoice);
 ?>
 <div class="workspace-actions">
     <a href="<?= $escape($listUrl) ?>">Về danh sách hóa đơn</a>
@@ -53,22 +44,22 @@ $canRecordTransfer = !$usesOwnerBank || DomainInvoiceController::hasReceivingBan
         <dt>Email</dt><dd><?= $escape($invoice['representative_email'] ?: 'Chưa nhập') ?></dd>
         <dt>Số điện thoại</dt><dd><?= $escape($invoice['representative_phone'] ?: 'Chưa nhập') ?></dd>
         <dt>Kỳ hóa đơn</dt><dd>Tháng <?= (int) $invoice['billing_month'] ?>/<?= (int) $invoice['billing_year'] ?> (Hạn: <?= $escape((string) ($invoice['due_date'] ?? '—')) ?>)</dd>
-        <dt>Tổng phải thu</dt><dd><strong><?= $escape($formatMoney($invoice['total_amount'])) ?></strong></dd>
-        <dt>Đã thu</dt><dd><?= $escape($formatMoney($invoice['paid_amount'])) ?></dd>
-        <dt>Còn phải thu</dt><dd><strong><?= $escape($formatMoney($invoice['remaining_amount'])) ?></strong></dd>
-        <dt>Trạng thái</dt><dd><?= $escape(DomainInvoiceController::STATUSES[$status] ?? $status) ?></dd>
-        <?php if (DomainInvoiceController::amountToCollect($invoice) !== null && DomainInvoiceController::hasReceivingBankAccount($invoice)): ?>
-            <dt><?= $escape(DomainInvoiceController::receivingBankLabel($invoice)) ?></dt><dd><?= $escape($invoice['bank_id']) ?> · <?= $escape($invoice['bank_account_no']) ?> · <?= $escape($invoice['bank_account_name'] ?? '') ?></dd>
+        <dt>Tổng phải thu</dt><dd><strong><?= $escape(formatVnd($invoice['total_amount'])) ?></strong></dd>
+        <dt>Đã thu</dt><dd><?= $escape(formatVnd($invoice['paid_amount'])) ?></dd>
+        <dt>Còn phải thu</dt><dd><strong><?= $escape(formatVnd($invoice['remaining_amount'])) ?></strong></dd>
+        <dt>Trạng thái</dt><dd><?= $escape(InvoiceController::STATUSES[$status] ?? $status) ?></dd>
+        <?php if (InvoiceController::amountToCollect($invoice) !== null && InvoiceController::hasReceivingBankAccount($invoice)): ?>
+            <dt><?= $escape(InvoiceController::receivingBankLabel($invoice)) ?></dt><dd><?= $escape($invoice['bank_id']) ?> · <?= $escape($invoice['bank_account_no']) ?> · <?= $escape($invoice['bank_account_name'] ?? '') ?></dd>
             <dt>Nội dung chuyển khoản</dt><dd><?= $escape(InvoiceVietQr::transferMemo($invoice)) ?></dd>
-        <?php elseif (DomainInvoiceController::amountToCollect($invoice) !== null): ?>
+        <?php elseif (InvoiceController::amountToCollect($invoice) !== null): ?>
             <dt>Tài khoản nhận chuyển khoản</dt>
             <dd>
                 <?php if ($usesOwnerBank): ?>
                     Admin cần cấu hình tài khoản chủ trọ để phát mã VietQR.
-                    <?php if ($role === 'admin'): ?><a href="<?= $escape(Config::url('/admin/buildings/edit.php?id=' . (int) $invoice['building_id'] . '#tai-khoan-chu-tro')) ?>">Mở cấu hình</a><?php endif; ?>
+                    <?php if ($role === 'admin'): ?><a href="<?= $escape(url('/admin/buildings/edit.php?id=' . (int) $invoice['building_id'] . '#tai-khoan-chu-tro')) ?>">Mở cấu hình</a><?php endif; ?>
                 <?php else: ?>
                     Quản lý phụ trách cần cấu hình tài khoản nhận tiền của hóa đơn này.
-                    <?php if ($role === 'manager'): ?><a href="<?= $escape(Config::url('/manager/bank-account.php')) ?>">Mở cấu hình</a><?php endif; ?>
+                    <?php if ($role === 'manager'): ?><a href="<?= $escape(url('/manager/bank-account.php')) ?>">Mở cấu hình</a><?php endif; ?>
                 <?php endif; ?>
             </dd>
         <?php endif; ?>
@@ -87,14 +78,14 @@ $canRecordTransfer = !$usesOwnerBank || DomainInvoiceController::hasReceivingBan
                         <td><?= $escape((string) ($d['old_index'] ?? '—')) ?></td>
                         <td><?= $escape((string) ($d['new_index'] ?? '—')) ?></td>
                         <td><?= $escape((string) $d['quantity']) ?></td>
-                        <td><?= $escape($formatMoney($d['unit_price_snapshot'])) ?></td>
-                        <td><?= $escape($formatMoney($d['subtotal'])) ?></td>
+                        <td><?= $escape(formatVnd($d['unit_price_snapshot'])) ?></td>
+                        <td><?= $escape(formatVnd($d['subtotal'])) ?></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
         </table>
     </div>
-    <p>Nợ chuyển kỳ: <?= $escape($formatMoney($invoice['previous_debt'])) ?> · Giảm trừ: <?= $escape($formatMoney($invoice['discount_or_deduction'])) ?></p>
+    <p>Nợ chuyển kỳ: <?= $escape(formatVnd($invoice['previous_debt'])) ?> · Giảm trừ: <?= $escape(formatVnd($invoice['discount_or_deduction'])) ?></p>
 </section>
 
 <section class="panel" style="margin-top: 1rem;">
@@ -107,8 +98,8 @@ $canRecordTransfer = !$usesOwnerBank || DomainInvoiceController::hasReceivingBan
                     <?php foreach ($payments as $p): ?>
                         <tr>
                             <td><?= $escape($p['receipt_code']) ?></td>
-                            <td><?= $escape($formatMoney($p['amount_paid'])) ?></td>
-                            <td><?= $escape(PaymentController::METHODS[$p['payment_method']] ?? $p['payment_method']) ?></td>
+                            <td><?= $escape(formatVnd($p['amount_paid'])) ?></td>
+                            <td><?= $escape($paymentMethods[$p['payment_method']] ?? $p['payment_method']) ?></td>
                             <td><?= $escape($p['transaction_ref'] ?? '—') ?></td>
                             <td><?= $escape((string) $p['paid_at']) ?></td>
                             <td><?= $escape(match ($p['recipient_role']) {
@@ -127,11 +118,11 @@ $canRecordTransfer = !$usesOwnerBank || DomainInvoiceController::hasReceivingBan
         <p>Chưa có phiếu thu nào.</p>
     <?php endif; ?>
 
-    <?php if (DomainInvoiceController::amountToCollect($invoice) !== null): ?>
-        <form class="management-form" method="post" action="<?= $escape(Config::url('/manager/payments/record.php')) ?>" style="margin-top: .75rem;">
+    <?php if (InvoiceController::amountToCollect($invoice) !== null): ?>
+        <form class="management-form" method="post" action="<?= $escape(url('/manager/payments/record.php')) ?>" style="margin-top: .75rem;">
             <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
             <input type="hidden" name="invoice_id" value="<?= (int) $invoice['id'] ?>">
-            <label>Số tiền thu (tối đa <?= $escape($formatMoney($invoice['remaining_amount'])) ?>)
+            <label>Số tiền thu (tối đa <?= $escape(formatVnd($invoice['remaining_amount'])) ?>)
                 <input id="pay-amount" name="amount_paid" required inputmode="decimal" value="<?= $escape($invoice['remaining_amount']) ?>">
             </label>
             <div class="workspace-actions">
@@ -151,7 +142,7 @@ $canRecordTransfer = !$usesOwnerBank || DomainInvoiceController::hasReceivingBan
             <?php elseif ($role === 'manager'): ?>
                 <p>Chưa đủ thông tin tài khoản chủ trọ để xác nhận chuyển khoản.</p>
             <?php endif; ?>
-            <?php if (DomainInvoiceController::hasDifferentPreviousBankAccount($invoice)): ?>
+            <?php if (InvoiceController::hasDifferentPreviousBankAccount($invoice)): ?>
                 <label>Tài khoản thực nhận theo sao kê (với chuyển khoản)
                     <select name="bank_destination">
                         <option value="">Chọn tài khoản thực nhận</option>

@@ -1,15 +1,9 @@
 <?php
 
-// Đọc và ghi bảng users qua PDO. Các trang gọi AuthMiddleware để kiểm tra quyền trước khi vào đây.
-namespace App\Controllers\Admin;
+require_once __DIR__ . '/../Core/Database.php';
+require_once __DIR__ . '/../Models/User.php';
 
-require_once __DIR__ . '/../../Core/Database.php';
-require_once __DIR__ . '/../../Models/User.php';
-use App\Core\Database;
-use App\Model\User;
-use PDO;
-use PDOException;
-class UserController
+final class UserController
 {
     private ?PDO $conn = null;
 
@@ -190,4 +184,3 @@ class UserController
             ->setUpdatedAt($data['updated_at'] ?? null);
     }
 }
-?>

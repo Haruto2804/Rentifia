@@ -1,14 +1,9 @@
 <?php
 
-use App\Controllers\Manager\RoomController;
-use App\Core\Config;
-use App\Core\Form;
-use App\Controllers\Domain\RoomController as DomainRoomController;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/RoomController.php';
+require_once __DIR__ . '/../../../Controllers/RoomController.php';
 $data = RoomController::index();
 if ($data === null) {
     return;
@@ -19,7 +14,7 @@ require __DIR__ . '/../../layouts/header.php';
 
 // Vẽ lưới phòng theo tầng từ dữ liệu controller, dùng trạng thái để lọc và gắn nhãn.
 
-$roomsUrl = Config::url('/manager/rooms/index.php');
+$roomsUrl = url('/manager/rooms/index.php');
 $formatPrice = static function (string $price): string {
     [$whole, $fraction] = array_pad(explode('.', $price, 2), 2, '');
     return preg_replace('/\B(?=(\d{3})+(?!\d))/', '.', $whole)
@@ -60,7 +55,7 @@ $formatPrice = static function (string $price): string {
             <label>Trạng thái
                 <select name="status">
                     <option value="">Tất cả trạng thái</option>
-                    <?php foreach (DomainRoomController::STATUSES as $key => $label): ?>
+                    <?php foreach (RoomController::STATUSES as $key => $label): ?>
                         <option value="<?= $escape($key) ?>"<?= $status === $key ? ' selected' : '' ?>><?= $escape($label) ?></option>
                     <?php endforeach; ?>
                 </select>
@@ -70,11 +65,11 @@ $formatPrice = static function (string $price): string {
     </section>
 
     <div class="workspace-actions room-toolbar">
-        <p><?= count($rooms) ?> phòng hiển thị<?php foreach (DomainRoomController::STATUSES as $key => $label): ?>
+        <p><?= count($rooms) ?> phòng hiển thị<?php foreach (RoomController::STATUSES as $key => $label): ?>
             · <?= $escape($label) ?> <?= $counts[$key] ?><?php endforeach; ?>
         </p>
         <?php if ($floors): ?>
-            <a class="workspace-button" href="<?= $escape(Config::url('/manager/rooms/edit.php?building_id=' . $buildingId . ($floorId === null ? '' : '&floor_id=' . $floorId))) ?>">Thêm phòng</a>
+            <a class="workspace-button" href="<?= $escape(url('/manager/rooms/edit.php?building_id=' . $buildingId . ($floorId === null ? '' : '&floor_id=' . $floorId))) ?>">Thêm phòng</a>
         <?php endif; ?>
     </div>
     <?php if (!$floors): ?>
@@ -88,22 +83,22 @@ $formatPrice = static function (string $price): string {
             <ul class="building-list">
                 <?php foreach ($floorRooms as $room):
                     $roomStatus = strtoupper($room['status'] ?? '');
-                    $statusClass = isset(DomainRoomController::STATUSES[$roomStatus]) ? strtolower($roomStatus) : 'unknown';
+                    $statusClass = isset(RoomController::STATUSES[$roomStatus]) ? strtolower($roomStatus) : 'unknown';
                 ?>
                     <li class="panel room-card">
                         <h3><?= $escape($room['room_code'] ?? 'Chưa có mã phòng') ?></h3>
-                        <p class="room-status <?= $escape($statusClass) ?>"><?= $escape(DomainRoomController::STATUSES[$roomStatus] ?? 'Chưa xác định') ?></p>
+                        <p class="room-status <?= $escape($statusClass) ?>"><?= $escape(RoomController::STATUSES[$roomStatus] ?? 'Chưa xác định') ?></p>
                         <p><?= $room['base_price'] === null ? 'Chưa niêm yết giá' : $escape($formatPrice($room['base_price'])) ?></p>
                         <p>Sức chứa <?= $escape((string) ($room['max_occupants'] ?? 'chưa cập nhật')) ?></p>
                         <div class="workspace-actions">
-                            <a href="<?= $escape(Config::url('/manager/rooms/edit.php?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Sửa phòng</a>
+                            <a href="<?= $escape(url('/manager/rooms/edit.php?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Sửa phòng</a>
                             <?php if (!empty($activeContractsByRoom[(int) $room['id']])): ?>
-                                <a href="<?= $escape(Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $activeContractsByRoom[(int) $room['id']])) ?>">Xem hợp đồng</a>
+                                <a href="<?= $escape(url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $activeContractsByRoom[(int) $room['id']])) ?>">Xem hợp đồng</a>
                             <?php elseif (in_array($roomStatus, ['AVAILABLE', 'RESERVED'], true)): ?>
-                                <a href="<?= $escape(Config::url('/manager/contracts/create.php?building_id=' . $buildingId . '&room_id=' . $room['id'])) ?>">Lập hợp đồng</a>
+                                <a href="<?= $escape(url('/manager/contracts/create.php?building_id=' . $buildingId . '&room_id=' . $room['id'])) ?>">Lập hợp đồng</a>
                             <?php endif; ?>
                             <?php if (in_array($roomStatus, ['AVAILABLE', 'MAINTENANCE'], true)): ?>
-                                <form method="post" action="<?= $escape(Config::url('/manager/rooms/status.php')) ?>" style="display:inline;">
+                                <form method="post" action="<?= $escape(url('/manager/rooms/status.php')) ?>" style="display:inline;">
                                     <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
                                     <input type="hidden" name="building_id" value="<?= $buildingId ?>">
                                     <input type="hidden" name="room_id" value="<?= (int) $room['id'] ?>">
@@ -112,7 +107,7 @@ $formatPrice = static function (string $price): string {
                                 </form>
                             <?php endif; ?>
                             <?php if ($canDeleteRooms): ?>
-                                <a class="danger-link" href="<?= $escape(Config::url('/admin/rooms/delete.php?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Xóa phòng</a>
+                                <a class="danger-link" href="<?= $escape(url('/admin/rooms/delete.php?building_id=' . $buildingId . '&id=' . $room['id'])) ?>">Xóa phòng</a>
                             <?php endif; ?>
                         </div>
                     </li>
@@ -120,6 +115,6 @@ $formatPrice = static function (string $price): string {
             </ul>
         </section>
     <?php endforeach; ?>
-    <script src="<?= $escape(Config::url('/assets/js/room-filters.js')) ?>" defer></script>
+    <script src="<?= $escape(url('/assets/js/room-filters.js')) ?>" defer></script>
 <?php endif; ?>
 <?php require __DIR__ . '/../../layouts/footer.php'; ?>

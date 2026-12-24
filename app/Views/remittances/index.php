@@ -3,16 +3,7 @@
 // Dùng cho cả Manager báo nộp và Admin đối chiếu. Các khối thao tác dựa trên vai trò controller cung
 // cấp.
 
-use App\Core\Config;
-use App\Core\Form;
-use App\Controllers\Domain\BuildingController;
-use App\Controllers\Domain\InvoiceController;
-use App\Controllers\Domain\PaymentController;
-require_once __DIR__ . '/../../Controllers/Domain/PaymentController.php';
 
-use App\Controllers\Domain\RemittanceController;
-
-$money = [InvoiceController::class, 'formatVnd'];
 $total = $balances[0] ?? [];
 $csrf = Form::token();
 $hasMore = count($transfers) > RemittanceController::PAGE_SIZE || count($receipts) > RemittanceController::PAGE_SIZE;
@@ -46,7 +37,7 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
                     <table class="workspace-table">
                         <thead><tr><th>Tòa nhà</th><th>Tài khoản nhận</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                         <tbody>
-                            <?php foreach ($ownerBankBuildings as $building): $ready = BuildingController::hasOwnerBankAccount($building); ?>
+                            <?php foreach ($ownerBankBuildings as $building): $ready = $building['has_owner_bank_account']; ?>
                                 <tr>
                                     <th scope="row"><?= $escape($building['name'] ?? 'Tòa nhà #' . $building['id']) ?></th>
                                     <td>
@@ -57,7 +48,7 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
                                         <?php endif; ?>
                                     </td>
                                     <td><?= $ready ? 'Đã cấu hình' : 'Cần bổ sung' ?></td>
-                                    <td><a href="<?= $escape(Config::url('/admin/buildings/edit.php?id=' . (int) $building['id'] . '#tai-khoan-chu-tro')) ?>"><?= $ready ? 'Sửa tài khoản' : 'Cấu hình tài khoản' ?></a></td>
+                                    <td><a href="<?= $escape(url('/admin/buildings/edit.php?id=' . (int) $building['id'] . '#tai-khoan-chu-tro')) ?>"><?= $ready ? 'Sửa tài khoản' : 'Cấu hình tài khoản' ?></a></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
@@ -68,10 +59,10 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
     <?php endif; ?>
 
     <dl class="dashboard-stats" aria-label="Tổng hợp tiền quản lý đã thu">
-        <div class="panel"><dt>Quản lý đã thu</dt><dd><strong><?= $escape($money($total['total_collected'] ?? null)) ?></strong></dd></div>
-        <div class="panel"><dt>Đang chờ chủ trọ xác nhận</dt><dd><strong><?= $escape($money($total['total_pending'] ?? null)) ?></strong></dd></div>
-        <div class="panel"><dt>Chủ trọ xác nhận đã nhận</dt><dd><strong><?= $escape($money($total['total_confirmed'] ?? null)) ?></strong></dd></div>
-        <div class="panel dashboard-highlight"><dt>Còn cần chuyển</dt><dd><strong><?= $escape($money($total['total_available'] ?? null)) ?></strong></dd></div>
+        <div class="panel"><dt>Quản lý đã thu</dt><dd><strong><?= $escape(formatVnd($total['total_collected'] ?? null)) ?></strong></dd></div>
+        <div class="panel"><dt>Đang chờ chủ trọ xác nhận</dt><dd><strong><?= $escape(formatVnd($total['total_pending'] ?? null)) ?></strong></dd></div>
+        <div class="panel"><dt>Chủ trọ xác nhận đã nhận</dt><dd><strong><?= $escape(formatVnd($total['total_confirmed'] ?? null)) ?></strong></dd></div>
+        <div class="panel dashboard-highlight"><dt>Còn cần chuyển</dt><dd><strong><?= $escape(formatVnd($total['total_available'] ?? null)) ?></strong></dd></div>
     </dl>
 
     <section class="panel">
@@ -87,10 +78,10 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
                             <tr>
                                 <th scope="row"><?= $escape($balance['building_name']) ?></th>
                                 <td><?= $escape($balance['manager_name']) ?></td>
-                                <td><?= $escape($money($balance['collected'])) ?></td>
-                                <td><?= $escape($money($balance['pending'])) ?></td>
-                                <td><?= $escape($money($balance['confirmed'])) ?></td>
-                                <td><?= $escape($money($balance['available'])) ?></td>
+                                <td><?= $escape(formatVnd($balance['collected'])) ?></td>
+                                <td><?= $escape(formatVnd($balance['pending'])) ?></td>
+                                <td><?= $escape(formatVnd($balance['confirmed'])) ?></td>
+                                <td><?= $escape(formatVnd($balance['available'])) ?></td>
                                 <?php if (!$isOwner): ?>
                                     <td>
                                         <?php if ($balance['available'] > 0): ?>
@@ -109,12 +100,12 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
     <?php if (!$isOwner && $selected !== null && $selected['available'] > 0): ?>
         <section class="panel" id="bao-chuyen">
             <h2>Báo đã chuyển tiền · <?= $escape($selected['building_name']) ?></h2>
-            <?php if (!BuildingController::hasOwnerBankAccount($selected)): ?>
+            <?php if (!$hasOwnerBankAccount): ?>
                 <p>Admin cần bổ sung tài khoản nhận tiền của chủ trọ cho tòa nhà này trước khi bạn báo chuyển.</p>
             <?php else: ?>
                 <dl>
                     <dt>Tài khoản nhận của chủ trọ</dt><dd><?= $escape($selected['bank_id']) ?> · <strong><?= $escape($selected['bank_account_no']) ?></strong> · <?= $escape($selected['bank_account_name']) ?></dd>
-                    <dt>Còn cần chuyển</dt><dd><?= $escape($money($selected['available'])) ?></dd>
+                    <dt>Còn cần chuyển</dt><dd><?= $escape(formatVnd($selected['available'])) ?></dd>
                 </dl>
                 <p>Sau khi chuyển khoản qua ngân hàng, nhập số tiền, ngày chuyển và mã giao dịch trên sao kê.</p>
                 <form class="management-form" method="post">
@@ -147,7 +138,7 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
                                 <td><?= $escape($transfer['building_name']) ?><br><?= $escape($transfer['manager_name']) ?>
                                     <?php if ($transfer['manager_note']): ?><p><?= $escape($transfer['manager_note']) ?></p><?php endif; ?>
                                 </td>
-                                <td><?= $escape($money($transfer['amount'])) ?></td>
+                                <td><?= $escape(formatVnd($transfer['amount'])) ?></td>
                                 <td><?= $escape($transfer['owner_bank_id']) ?> · <?= $escape($transfer['owner_bank_account_no']) ?><br><?= $escape($transfer['owner_bank_account_name'] ?? '') ?></td>
                                 <td>
                                     <strong><?= $escape(RemittanceController::STATUSES[$transfer['status']]) ?></strong>
@@ -187,8 +178,8 @@ $pageUrl = static fn (int $number): string => $url . '?' . http_build_query($que
                             <tr>
                                 <th scope="row"><?= $escape((string) $receipt['receipt_code']) ?><br><small><?= $escape((string) $receipt['invoice_code']) ?></small></th>
                                 <td><?= $escape($receipt['building_name']) ?></td>
-                                <td><?= $escape($money($receipt['amount_paid'])) ?></td>
-                                <td><?= $escape(PaymentController::METHODS[$receipt['payment_method']] ?? (string) $receipt['payment_method']) ?>
+                                <td><?= $escape(formatVnd($receipt['amount_paid'])) ?></td>
+                                <td><?= $escape($paymentMethods[$receipt['payment_method']] ?? (string) $receipt['payment_method']) ?>
                                     <?php if ($receipt['transaction_ref']): ?><br><?= $escape($receipt['transaction_ref']) ?><?php endif; ?>
                                 </td>
                                 <td><?= $escape(match ($receipt['recipient_role']) {

@@ -5,9 +5,7 @@
 // 1. Nạp Database, Model và Controller
 require_once __DIR__ . '/../../Core/Database.php';
 require_once __DIR__ . '/../../Models/User.php';
-require_once __DIR__ . '/../../Controllers/Admin/UserController.php';
-
-use App\Controllers\Admin\UserController;
+require_once __DIR__ . '/../../Controllers/UserController.php';
 
 $searchUsername = isset($_GET['username']) && trim($_GET['username']) !== '' ? trim($_GET['username']) : null;
 $user = null;
@@ -66,7 +64,7 @@ function getRoleBadgeClass($role)
             <h1 class="text-2xl font-bold text-slate-900">Kiểm Thử Phương Thức findByUsername()</h1>
             <p class="text-sm text-slate-500 mt-1">
                 Gọi qua <code
-                    class="bg-slate-100 px-1.5 py-0.5 rounded text-teal-700 font-mono">App\Controllers\Admin\UserController::findByUsername(string $username)</code>
+                    class="bg-slate-100 px-1.5 py-0.5 rounded text-teal-700 font-mono">UserController::findByUsername(string $username)</code>
             </p>
         </div>
 

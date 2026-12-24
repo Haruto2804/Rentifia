@@ -3,43 +3,9 @@
 require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-// Hiện trạng thái phiên đăng ký và biểu mẫu xác thực hoặc gửi lại OTP.
-
-use App\Controllers\Auth\AuthController;
-require_once(__DIR__ . "/../../Controllers/Auth/AuthController.php");
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
-\App\Middlewares\AuthMiddleware::requireGuest();
-
-// Nếu không có phiên đăng ký đang chờ, chuyển hướng về trang đăng ký
-if (empty($_SESSION['pending_register']) || empty($_SESSION['register_otp'])) {
-    header('Location: ' . $basePath . '/auth/register.php');
-    exit();
-}
-
-$pendingEmail = $_SESSION['pending_register']['email'] ?? '';
-$pendingUsername = $_SESSION['pending_register']['username'] ?? '';
-
-$errorMessage = $_SESSION['flash_error'] ?? '';
-unset($_SESSION['flash_error']);
-
-$infoMessage = $_SESSION['flash_info'] ?? '';
-unset($_SESSION['flash_info']);
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = $_POST['action'] ?? '';
-    $authController = new AuthController();
-
-    if ($action === 'verify_otp') {
-        $authController->verifyOtp();
-    } elseif ($action === 'resend_otp') {
-        $authController->resendOtp();
-    }
-}
+require_once __DIR__ . '/../../Controllers/AuthController.php';
+$data = AuthController::otpPage();
+extract($data, EXTR_SKIP);
 ?>
 <!DOCTYPE html>
 <html lang="vi">

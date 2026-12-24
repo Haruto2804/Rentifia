@@ -1,11 +1,9 @@
 <?php
 
-use App\Controllers\Admin\StaffAccountController;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../../Controllers/Admin/StaffAccountController.php';
+require_once __DIR__ . '/../../../Controllers/StaffAccountController.php';
 $data = StaffAccountController::index();
 if ($data === null) {
     return;
@@ -14,7 +12,7 @@ extract($data, EXTR_SKIP);
 
 require __DIR__ . '/../../layouts/header.php';
 ?>
-<p><a href="<?= $escape(\App\Core\Config::url('/admin/tenant-links/index.php')) ?>">Liên kết tài khoản cư dân</a></p>
+<p><a href="<?= $escape(url('/admin/tenant-links/index.php')) ?>">Liên kết tài khoản cư dân</a></p>
 <?php /* Form cấp tài khoản hiển thị giá trị còn hợp lệ và báo lỗi ở trường cần sửa. */ if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
 <?php endif; ?>

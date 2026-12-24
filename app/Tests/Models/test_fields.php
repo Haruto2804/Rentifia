@@ -11,7 +11,7 @@ $samples = ['int' => 42, 'string' => 'Dữ liệu mẫu', 'bool' => true, 'array
 $count = 0;
 foreach (glob(__DIR__ . '/../../Models/*.php') as $file) {
     require_once $file;
-    $class = new ReflectionClass('App\\Model\\' . basename($file, '.php'));
+    $class = new ReflectionClass(basename($file, '.php'));
     $model = $class->newInstance();
     $fields = $class->getProperties();
     if (!$fields || count($class->getMethods()) !== 2 * count($fields)) {

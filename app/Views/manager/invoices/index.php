@@ -1,14 +1,9 @@
 <?php
 
-use App\Controllers\Manager\InvoiceController;
-use App\Core\Config;
-use App\Core\Form;
-use App\Controllers\Domain\InvoiceController as DomainInvoiceController;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/InvoiceController.php';
+require_once __DIR__ . '/../../../Controllers/InvoiceController.php';
 $data = InvoiceController::index();
 if ($data === null) {
     return;
@@ -19,7 +14,7 @@ require __DIR__ . '/../../layouts/header.php';
 
 // Hiển thị bản tính nháp và hóa đơn đã phát hành theo tòa và kỳ trước khi quản lý thao tác.
 
-$invoicesUrl = Config::url('/manager/invoices/index.php');
+$invoicesUrl = url('/manager/invoices/index.php');
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
 ?>
 <?php if ($notice !== ''): ?>
@@ -50,13 +45,13 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
             <label>Trạng thái
                 <select name="status">
                     <option value="">Tất cả</option>
-                    <?php foreach (DomainInvoiceController::STATUSES as $k => $label): ?>
+                    <?php foreach (InvoiceController::STATUSES as $k => $label): ?>
                         <option value="<?= $escape($k) ?>"<?= $status === $k ? ' selected' : '' ?>><?= $escape($label) ?></option>
                     <?php endforeach; ?>
                 </select>
             </label>
             <button class="secondary-button" type="submit">Lọc</button>
-            <a class="secondary-button" href="<?= $escape(Config::url("/manager/invoices/index.php?building_id={$buildingId}&period=all" . ($status !== '' ? '&status=' . $status : ''))) ?>">Xem tất cả kỳ</a>
+            <a class="secondary-button" href="<?= $escape(url("/manager/invoices/index.php?building_id={$buildingId}&period=all" . ($status !== '' ? '&status=' . $status : ''))) ?>">Xem tất cả kỳ</a>
         </form>
 
         <form class="filter-form" method="post">
@@ -202,8 +197,8 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                                 <td><?= $escape($formatMoney($inv['total_amount'])) ?></td>
                                 <td><?= $escape($formatMoney($inv['paid_amount'])) ?></td>
                                 <td><?= $escape($formatMoney((string) $rem)) ?></td>
-                                <td><?= $escape(DomainInvoiceController::STATUSES[$st] ?? $st) ?></td>
-                                <td><a href="<?= $escape(Config::url('/manager/invoices/show.php?id=' . $inv['id'])) ?>">Chi tiết & Thu tiền</a></td>
+                                <td><?= $escape(InvoiceController::STATUSES[$st] ?? $st) ?></td>
+                                <td><a href="<?= $escape(url('/manager/invoices/show.php?id=' . $inv['id'])) ?>">Chi tiết & Thu tiền</a></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

@@ -1,7 +1,5 @@
 <?php
 
-use App\Controllers\RemittanceController;
-
 require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 

@@ -1,26 +1,14 @@
 <?php
 
-// Chuẩn bị số liệu và đường dẫn theo vai trò cho bảng điều hành Rentifia.
-
-namespace App\Controllers;
-
-use App\Core\Database;
-use App\Core\Form;
-use App\Middlewares\AuthMiddleware;
-use App\Controllers\Domain\BuildingController;
-use App\Controllers\Domain\ContractController;
-use App\Controllers\Domain\InvoiceController;
-use App\Controllers\Domain\RemittanceController;
-use App\Controllers\Domain\ReportController;
-use App\Controllers\Domain\TenantController;
-
 require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../Core/Database.php';
 require_once __DIR__ . '/../Core/Form.php';
-require_once __DIR__ . '/Domain/ContractController.php';
-require_once __DIR__ . '/Domain/InvoiceController.php';
-require_once __DIR__ . '/Domain/RemittanceController.php';
-require_once __DIR__ . '/Domain/ReportController.php';
-require_once __DIR__ . '/Domain/TenantController.php';
+require_once __DIR__ . '/BuildingController.php';
+require_once __DIR__ . '/ContractController.php';
+require_once __DIR__ . '/InvoiceController.php';
+require_once __DIR__ . '/RemittanceController.php';
+require_once __DIR__ . '/ReportController.php';
+require_once __DIR__ . '/TenantController.php';
 
 final class DashboardController
 {
@@ -59,7 +47,9 @@ final class DashboardController
         $remittanceTotals = RemittanceController::balances($db, $user, $buildingId)[0] ?? [];
         $ownerReceipts = strtolower($user->getRole()) === 'admin' ? RemittanceController::ownerReceipts($db, $user, $buildingId) : null;
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
+        $invoiceStatuses = InvoiceController::STATUSES;
         return compact(
+            'invoiceStatuses',
             'title', 'buildings', 'buildingId', 'report', 'recentInvoices',
             'remittanceTotals', 'ownerReceipts', 'dashboardUrl',
         );
@@ -74,12 +64,17 @@ final class DashboardController
         $profile = TenantController::forAccount($db, $userId);
         $invoices = InvoiceController::forAccount($db, $userId);
         $contracts = ContractController::forAccount($db, $userId);
-        $openInvoices = array_values(array_filter($invoices, static fn (array $invoice): bool => InvoiceController::amountToCollect($invoice) !== null));
+        foreach ($invoices as $i => $invoice) {
+            $invoices[$i]['amount_due'] = InvoiceController::amountToCollect($invoice);
+        }
+        $openInvoices = array_values(array_filter($invoices, static fn (array $invoice): bool => $invoice['amount_due'] !== null));
         $activeContracts = array_filter($contracts, static fn (array $contract): bool => strtoupper((string) $contract['status']) === 'ACTIVE');
 
         $title = 'Bảng điều khiển khách thuê';
         $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
+        $invoiceStatuses = InvoiceController::STATUSES;
         return compact(
+            'invoiceStatuses',
             'profile', 'invoices', 'openInvoices', 'activeContracts', 'title',
             'dashboardUrl',
         );

@@ -1,13 +1,9 @@
 <?php
 
-use App\Controllers\Admin\BuildingController;
-use App\Core\Config;
-use App\Core\Form;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../../Controllers/Admin/BuildingController.php';
+require_once __DIR__ . '/../../../Controllers/BuildingController.php';
 $data = BuildingController::edit();
 if ($data === null) {
     return;
@@ -18,14 +14,14 @@ require __DIR__ . '/../../layouts/header.php';
 
 // Biểu mẫu lấy dữ liệu từ BuildingController. Tên input được giữ giống tên trường dùng khi POST.
 
-$listUrl = Config::url('/admin/buildings/index.php');
+$listUrl = url('/admin/buildings/index.php');
 ?>
 <p class="workspace-actions">
     <a href="<?= $escape($listUrl) ?>">Về danh sách tòa nhà</a>
     <?php if ($id !== null): ?>
-        <a href="<?= $escape(Config::url('/manager/rooms/index.php?building_id=' . $id)) ?>">Xem phòng</a>
+        <a href="<?= $escape(url('/manager/rooms/index.php?building_id=' . $id)) ?>">Xem phòng</a>
         <?php if ($floors): ?>
-            <a href="<?= $escape(Config::url('/manager/rooms/edit.php?building_id=' . $id)) ?>">Thêm phòng</a>
+            <a href="<?= $escape(url('/manager/rooms/edit.php?building_id=' . $id)) ?>">Thêm phòng</a>
         <?php endif; ?>
     <?php endif; ?>
 </p>
@@ -103,5 +99,5 @@ $listUrl = Config::url('/admin/buildings/index.php');
         <input name="new_floors[]" maxlength="50">
     </label>
 </template>
-<script src="<?= $escape(Config::url('/assets/js/building-form.js')) ?>" defer></script>
+<script src="<?= $escape(url('/assets/js/building-form.js')) ?>" defer></script>
 <?php require __DIR__ . '/../../layouts/footer.php'; ?>

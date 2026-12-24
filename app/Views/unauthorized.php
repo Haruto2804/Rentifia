@@ -3,19 +3,9 @@
 require_once __DIR__ . '/../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
-// Trang thông báo thiếu quyền. AuthMiddleware chuyển yêu cầu đến đây khi vai trò không phù hợp.
-
-use App\Core\Config;
-use App\Middlewares\AuthMiddleware;
-
-require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
-
-$user = AuthMiddleware::currentUser();
-$isLoggedIn = $user !== null;
-$currentUsername = $user?->getUsername() ?? '';
-$dashboardUrl = AuthMiddleware::dashboardUrl($user?->getRole() ?? '') ?? Config::url('/auth/login.php');
-
-http_response_code($isLoggedIn ? 403 : 401);
+require_once __DIR__ . '/../Controllers/HomeController.php';
+$data = HomeController::unauthorized();
+extract($data, EXTR_SKIP);
 ?>
 <!DOCTYPE html>
 <html lang="vi">

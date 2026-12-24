@@ -1,12 +1,9 @@
 <?php
 
-use App\Controllers\Admin\TenantLinkController;
-use App\Core\Form;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../../Controllers/Admin/TenantLinkController.php';
+require_once __DIR__ . '/../../../Controllers/TenantLinkController.php';
 $data = TenantLinkController::index();
 if ($data === null) {
     return;

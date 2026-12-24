@@ -1,16 +1,43 @@
 <?php
 
-// Tổng hợp số phòng, doanh thu hóa đơn, tiền thực thu và công nợ theo bộ lọc.
-
-namespace App\Controllers\Domain;
-
-use App\Model\User;
-use PDO;
-
+require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../Core/Database.php';
+require_once __DIR__ . '/../Core/Form.php';
+require_once __DIR__ . '/../Models/User.php';
 require_once __DIR__ . '/BuildingController.php';
 
 final class ReportController
 {
+    // Dùng bộ lọc kỳ và tòa nhà để lấy số liệu vận hành từ ReportController.
+    public static function index(): ?array
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        $db = Database::getConnection();
+        $buildings = BuildingController::visible($db, $user);
+        $buildingId = isset($_GET['building_id']) && $_GET['building_id'] !== ''
+            ? Form::id($_GET['building_id'])
+            : null;
+        if (isset($_GET['building_id']) && $_GET['building_id'] !== '' && ($buildingId === null || !BuildingController::visible($db, $user, $buildingId))) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return null;
+        }
+
+        $year = isset($_GET['year']) && $_GET['year'] !== '' ? Form::id($_GET['year']) : null;
+        $month = isset($_GET['month']) && $_GET['month'] !== '' ? Form::id($_GET['month']) : null;
+        if ($month !== null && ($month < 1 || $month > 12)) {
+            $month = null;
+        }
+
+        $report = self::summary($db, $user, $buildingId, $year, $month);
+        $title = 'Báo cáo vận hành & công nợ';
+        $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
+        return compact(
+            'buildings', 'buildingId', 'year', 'month', 'report',
+            'title', 'dashboardUrl',
+        );
+    }
+
     // Xác định các tòa người dùng được phép xem trước khi cộng số liệu theo kỳ.
     public static function summary(PDO $db, User $user, ?int $buildingId = null, ?int $year = null, ?int $month = null): array
     {

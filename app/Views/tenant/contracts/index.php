@@ -1,13 +1,10 @@
 <?php
 
-use App\Controllers\Tenant\PortalController;
-use App\Controllers\Domain\ContractController;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
-require_once __DIR__ . '/../../../Controllers/Tenant/PortalController.php';
-$data = PortalController::contracts();
+require_once __DIR__ . '/../../../Controllers/ContractController.php';
+$data = ContractController::tenantContracts();
 if ($data === null) {
     return;
 }

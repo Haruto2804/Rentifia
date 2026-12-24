@@ -1,14 +1,10 @@
 <?php
 
-use App\Controllers\Manager\ContractController;
-use App\Core\Config;
-use App\Core\Form;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/ContractController.php';
-$data = ContractController::create();
+require_once __DIR__ . '/../../../Controllers/ContractController.php';
+$data = ContractController::createForm();
 if ($data === null) {
     return;
 }
@@ -29,7 +25,7 @@ require __DIR__ . '/../../layouts/header.php';
 <?php if (!$rooms): ?>
     <p class="panel">Không còn phòng Trống hoặc Đã đặt cọc để lập hợp đồng mới.</p>
 <?php elseif (!$tenants): ?>
-    <p class="panel">Chưa có hồ sơ cư dân hợp lệ trong tòa nhà. <a href="<?= $escape(Config::url('/manager/tenants/edit.php?building_id=' . $buildingId)) ?>">Thêm hồ sơ cư dân</a></p>
+    <p class="panel">Chưa có hồ sơ cư dân hợp lệ trong tòa nhà. <a href="<?= $escape(url('/manager/tenants/edit.php?building_id=' . $buildingId)) ?>">Thêm hồ sơ cư dân</a></p>
 <?php else: ?>
     <form class="panel management-form" method="post">
         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">

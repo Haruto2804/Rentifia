@@ -1,16 +1,20 @@
 Options -Indexes -MultiViews
 RewriteEngine On
 
-# Trang chủ và liên kết hóa đơn đã gửi trước khi đổi sang file PHP.
+# Mở trực tiếp View và tài nguyên, không qua tệp điều hướng.
+RewriteRule ^app/Views/(admin|manager|tenant|auth)/[a-z0-9_/-]+\.php$ - [END]
+RewriteRule ^app/Views/(index|invoice|unauthorized)\.php$ - [END]
+RewriteRule ^(?:app/Views/|public/)?(assets/[a-zA-Z0-9_/-]+\.(?:css|js|png|jpe?g|svg|gif|webp|ico|woff2?))$ app/Views/$1 [END]
+
+# Trang chủ, dấu trang và liên kết hóa đơn đã gửi.
 RewriteRule ^$ app/Views/index.php [END]
+RewriteRule ^(?:public/)?((?:admin|manager|tenant|auth)/[a-z0-9_/-]+\.php|(?:index|invoice|unauthorized)\.php)$ app/Views/$1 [END]
 RewriteRule ^(?:public/)?invoice$ app/Views/invoice.php [END]
 RewriteRule ^(?:public/)?invoice/([a-f0-9]{48})$ app/Views/invoice.php?token=$1 [END]
 
-# Cho phép xem hai sơ đồ Archify trên máy chạy WAMP.
+# Chỉ cho phép xem sơ đồ trên máy WAMP.
 RewriteCond %{REMOTE_ADDR} ^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$
 RewriteRule ^docs/archify/(kien-truc|hoa-don)\.html$ - [END]
 
-# Chỉ mở các màn hình và tài nguyên. Giữ URL ngắn và liên kết cũ.
-RewriteRule ^(?:app/Views/|public/)?(assets/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.(?:css|js|png|jpe?g|svg|gif|webp|ico|woff2?))$ app/Views/$1 [END,NC]
-RewriteRule ^(?:app/Views/|public/)?((?:(?:admin|manager|tenant|auth)/(?:[a-z0-9_-]+/)*[a-z0-9_-]+|index|unauthorized|invoice)\.php)$ app/Views/$1 [END]
+# Chặn mọi tệp khác, kể cả .env, Controller, bản sao CSDL và ảnh giấy tờ.
 RewriteRule ^ - [R=404,L]

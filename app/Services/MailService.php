@@ -2,15 +2,12 @@
 
 // Đóng gói cấu hình SMTP để các controller gửi OTP và thông báo hóa đơn qua một nơi.
 
-namespace App\Services;
-
-use App\Core\Config;
-use App\Controllers\Domain\InvoiceController;
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
+require_once __DIR__ . '/../Core/format.php';
 require_once __DIR__ . '/../Core/Config.php';
-require_once __DIR__ . '/../Controllers/Domain/InvoiceController.php';
+require_once __DIR__ . '/../Controllers/InvoiceController.php';
 require_once __DIR__ . '/InvoiceVietQr.php';
 require_once __DIR__ . '/PHPMailer/Exception.php';
 require_once __DIR__ . '/PHPMailer/PHPMailer.php';
@@ -129,9 +126,9 @@ class MailService
             $room = (string) ($invoice['room_code'] ?? '');
             $building = (string) ($invoice['building_name'] ?? 'Rentifia');
             $period = sprintf('%02d/%d', (int) ($invoice['billing_month'] ?? 0), (int) ($invoice['billing_year'] ?? 0));
-            $total = InvoiceController::formatVnd($invoice['total_amount'] ?? null);
+            $total = formatVnd($invoice['total_amount'] ?? null);
             $amount = InvoiceController::amountToCollect($invoice);
-            $remaining = InvoiceController::formatVnd($amount);
+            $remaining = formatVnd($amount);
             $due = (string) ($invoice['due_date'] ?? '—');
 
             $bankHtml = '';

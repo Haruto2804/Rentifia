@@ -2,12 +2,6 @@
 
 // Quản lý tệp giấy tờ cư dân. Quyền truy cập hồ sơ được xác định ở controller.
 
-namespace App\Services;
-
-use finfo;
-use InvalidArgumentException;
-use RuntimeException;
-
 final class TenantDocuments
 {
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];

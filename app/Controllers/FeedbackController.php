@@ -1,19 +1,119 @@
 <?php
 
-// Lưu phản ánh của khách thuê và phản hồi xử lý từ nhân sự của tòa nhà.
-
-namespace App\Controllers\Domain;
-
-use App\Model\User;
-use DomainException;
-use PDO;
-use Throwable;
-
+require_once __DIR__ . '/../Middlewares/AuthMiddleware.php';
+require_once __DIR__ . '/../Core/Database.php';
+require_once __DIR__ . '/../Core/Config.php';
+require_once __DIR__ . '/../Core/Form.php';
+require_once __DIR__ . '/../Models/User.php';
 require_once __DIR__ . '/BuildingController.php';
+require_once __DIR__ . '/ContractController.php';
+require_once __DIR__ . '/InvoiceController.php';
 require_once __DIR__ . '/TenantController.php';
 
 final class FeedbackController
 {
+    // Quản lý trả lời và chuyển trạng thái phản ánh theo đúng tòa nhà được giao.
+    public static function index(): ?array
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        $db = Database::getConnection();
+        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildings = $buildingContext['buildings'];
+        $buildingId = $buildingContext['building_id'];
+        $building = $buildingContext['building'];
+        if (isset($_GET['building_id']) && $building === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return null;
+        }
+
+        $errors = [];
+        if ($building !== null && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!Form::hasValidToken()) {
+                http_response_code(403);
+                echo 'Phiên biểu mẫu đã hết hiệu lực.';
+                return null;
+            }
+            $feedbackId = Form::id($_POST['feedback_id'] ?? null);
+            $status = Form::text($_POST, 'status');
+            $reply = Form::text($_POST, 'manager_reply');
+            if ($feedbackId === null) {
+                $errors[] = 'Thiếu mã phản ánh.';
+            } else {
+                try {
+                    self::reply($db, $user, $buildingId, $feedbackId, $status, $reply);
+                    $_SESSION['feedback_notice'] = 'Đã cập nhật phản hồi cho cư dân.';
+                    header('Location: ' . Config::url('/manager/feedbacks.php?building_id=' . $buildingId), true, 303);
+                    return null;
+                } catch (DomainException $e) {
+                    $errors[] = $e->getMessage();
+                }
+            }
+            http_response_code(422);
+        }
+
+        $status = strtoupper(Form::text($_GET, 'status'));
+        $status = isset(self::STATUSES[$status]) ? $status : '';
+        $feedbacks = $buildingId === null ? [] : self::inBuilding($db, $user, $buildingId, $status);
+        $notice = $_SESSION['feedback_notice'] ?? '';
+        unset($_SESSION['feedback_notice']);
+
+        $title = 'Phản ánh & sự cố theo phòng';
+        $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
+        return compact(
+            'buildings', 'buildingId', 'building', 'errors', 'status',
+            'feedbacks', 'notice', 'title', 'dashboardUrl',
+        );
+    }
+
+    // Tách gửi phản ánh từ POST khỏi xem lịch sử của người thuê trên GET.
+    public static function tenantFeedbacks(): ?array
+    {
+        $user = AuthMiddleware::requireRole('tenant');
+        $db = Database::getConnection();
+        $contracts = array_values(array_filter(
+            ContractController::forAccount($db, (int) $user->getId()),
+            static fn (array $c): bool => strtoupper($c['status'] ?? '') === 'ACTIVE'
+        ));
+        $invoices = InvoiceController::forAccount($db, (int) $user->getId());
+        $errors = [];
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!Form::hasValidToken()) {
+                http_response_code(403);
+                echo 'Phiên biểu mẫu đã hết hiệu lực.';
+                return null;
+            }
+            $roomId = Form::id($_POST['room_id'] ?? null);
+            $invoiceId = Form::id($_POST['invoice_id'] ?? null);
+            $type = Form::text($_POST, 'type');
+            $content = Form::text($_POST, 'content');
+            if ($roomId === null) {
+                $errors[] = 'Chọn phòng cần gửi phản ánh.';
+            } else {
+                try {
+                    self::createForTenant($db, $user, $roomId, $invoiceId, $type, $content);
+                    $_SESSION['tenant_fb_notice'] = 'Đã gửi phản ánh tới ban quản lý.';
+                    header('Location: ' . Config::url('/tenant/feedbacks.php'), true, 303);
+                    return null;
+                } catch (DomainException $e) {
+                    $errors[] = $e->getMessage();
+                }
+            }
+            http_response_code(422);
+        }
+
+        $feedbacks = self::forAccount($db, (int) $user->getId());
+        $notice = $_SESSION['tenant_fb_notice'] ?? '';
+        unset($_SESSION['tenant_fb_notice']);
+        $title = 'Phản ánh & báo hỏng';
+        $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
+        return compact(
+            'contracts', 'invoices', 'errors', 'feedbacks', 'notice',
+            'title', 'dashboardUrl',
+        );
+    }
+
     public const TYPES = [
         'MAINTENANCE' => 'Báo hỏng / Bảo trì',
         'BILLING' => 'Thắc mắc hóa đơn / Thu tiền',

@@ -1,7 +1,5 @@
 <?php
 
-namespace App\Model;
-
 final class UtilityReading
 {
     private ?int $id = null;

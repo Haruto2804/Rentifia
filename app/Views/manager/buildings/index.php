@@ -1,13 +1,10 @@
 <?php
 
-use App\Controllers\Manager\BuildingAccessController;
-use App\Core\Config;
-
 require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
-require_once __DIR__ . '/../../../Controllers/Manager/BuildingAccessController.php';
-$data = BuildingAccessController::index();
+require_once __DIR__ . '/../../../Controllers/BuildingController.php';
+$data = BuildingController::assigned();
 if ($data === null) {
     return;
 }
@@ -33,9 +30,9 @@ require __DIR__ . '/../../layouts/header.php';
                     <?php if ($buildingId === null): ?>
                         <a href="<?= $escape($buildingsUrl . '?id=' . $building['id']) ?>">Xem các tầng</a>
                     <?php endif; ?>
-                    <a href="<?= $escape(Config::url('/manager/rooms/index.php?building_id=' . $building['id'])) ?>">Xem phòng</a>
+                    <a href="<?= $escape(url('/manager/rooms/index.php?building_id=' . $building['id'])) ?>">Xem phòng</a>
                     <?php if ((int) $building['floor_count'] > 0): ?>
-                        <a href="<?= $escape(Config::url('/manager/rooms/edit.php?building_id=' . $building['id'])) ?>">Thêm phòng</a>
+                        <a href="<?= $escape(url('/manager/rooms/edit.php?building_id=' . $building['id'])) ?>">Thêm phòng</a>
                     <?php endif; ?>
                 </div>
             </li>
@@ -49,7 +46,7 @@ require __DIR__ . '/../../layouts/header.php';
             <ul>
                 <?php foreach ($floors as $floor): ?>
                     <li>
-                        <a href="<?= $escape(Config::url('/manager/rooms/index.php?building_id=' . $buildingId . '&floor_id=' . $floor['id'])) ?>">
+                        <a href="<?= $escape(url('/manager/rooms/index.php?building_id=' . $buildingId . '&floor_id=' . $floor['id'])) ?>">
                             <?= $escape($floor['name'] ?? 'Tầng') ?>
                         </a>
                     </li>
