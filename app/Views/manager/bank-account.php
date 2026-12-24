@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../Controllers/ManagerBankAccountController.php';
-$data = ManagerBankAccountController::show();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = ManagerBankAccountController::saveAccount($_POST);
+} else {
+    $data = ManagerBankAccountController::show();
+}
 if ($data === null) {
     return;
 }
@@ -20,6 +25,7 @@ require __DIR__ . '/../layouts/header.php';
 
 <section class="panel">
     <p>Tài khoản này dùng cho hóa đơn cũ còn phải thu đang thiếu tài khoản quản lý. Các hóa đơn mới dùng tài khoản chủ trọ của tòa nhà.</p>
+    <!-- Gửi POST về chính trang này, giữ nguyên tham số trên URL. -->
     <form class="management-form" method="post">
         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
         <label for="manager-bank-id">Mã BIN ngân hàng</label>

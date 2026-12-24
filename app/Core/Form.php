@@ -32,11 +32,11 @@ final class Form
         return $_SESSION['management_csrf'];
     }
 
-    public static function hasValidToken(): bool
+    public static function hasValidToken(array $post): bool
     {
         // So mã trên máy chủ với trường ẩn do biểu mẫu POST gửi lên.
         $sessionToken = self::token();
-        $submittedToken = self::text($_POST, 'csrf_token');
+        $submittedToken = self::text($post, 'csrf_token');
         return hash_equals($sessionToken, $submittedToken);
     }
 }

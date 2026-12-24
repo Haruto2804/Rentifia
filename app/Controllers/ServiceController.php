@@ -11,65 +11,89 @@ require_once __DIR__ . '/ContractController.php';
 final class ServiceController
 {
     // Mở danh mục dịch vụ và kiểm tra biểu mẫu trước khi tạo hoặc sửa đơn giá.
-    public static function index(): ?array
+    public static function index(array $get): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        return self::loadPage($user, $get);
+    }
+
+    public static function saveService(array $get, array $post): ?array
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        if (!Form::hasValidToken($post)) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực.';
+            return null;
+        }
+
+        $data = self::loadPage($user, $get);
+        if ($data === null) {
+            return null;
+        }
+        if ($data['building'] === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return null;
+        }
         $db = Database::getConnection();
-        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildingId = $data['buildingId'];
+        $errors = $data['errors'];
+
+        $serviceId = Form::id($post['service_id'] ?? null);
+        $name = Form::text($post, 'name');
+        $calcType = strtoupper(Form::text($post, 'calc_type'));
+        $price = Form::text($post, 'current_price');
+        $unit = Form::text($post, 'unit');
+        $isActive = isset($post['is_active']) ? 1 : 0;
+
+        if ($name === '' || mb_strlen($name, 'UTF-8') > 100) {
+            $errors[] = 'Nhập tên dịch vụ (tối đa 100 ký tự).';
+        }
+        if (!isset(self::CALC_TYPES[$calcType])) {
+            $errors[] = 'Chọn cách tính giá hợp lệ.';
+        }
+        if (!preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,2})?$/D', $price)) {
+            $errors[] = 'Đơn giá dịch vụ không hợp lệ.';
+        }
+        if ($unit === '' || mb_strlen($unit, 'UTF-8') > 20) {
+            $errors[] = 'Nhập đơn vị tính (tối đa 20 ký tự).';
+        }
+
+        if (!$errors) {
+            try {
+                self::save($db, $user, $buildingId, $serviceId, [
+                    'name' => $name,
+                    'calc_type' => $calcType,
+                    'current_price' => $price,
+                    'unit' => $unit,
+                    'is_active' => $isActive,
+                ]);
+                $_SESSION['service_notice'] = $serviceId === null ? 'Đã thêm dịch vụ tòa nhà.' : 'Đã cập nhật đơn giá dịch vụ.';
+                header('Location: ' . Config::url('/manager/services/index.php?building_id=' . $buildingId), true, 303);
+                return null;
+            } catch (DomainException $e) {
+                $errors[] = $e->getMessage();
+            }
+        }
+        http_response_code(422);
+        $data['errors'] = $errors;
+        return $data;
+    }
+
+    private static function loadPage(User $user, array $get): ?array
+    {
+        $db = Database::getConnection();
+        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($get['building_id'] ?? null), isset($get['building_id']));
         $buildings = $buildingContext['buildings'];
         $buildingId = $buildingContext['building_id'];
         $building = $buildingContext['building'];
-        if (isset($_GET['building_id']) && $building === null) {
+        if (isset($get['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
             return null;
         }
 
         $errors = [];
-        if ($building !== null && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            if (!Form::hasValidToken()) {
-                http_response_code(403);
-                echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return null;
-            }
-            $serviceId = Form::id($_POST['service_id'] ?? null);
-            $name = Form::text($_POST, 'name');
-            $calcType = strtoupper(Form::text($_POST, 'calc_type'));
-            $price = Form::text($_POST, 'current_price');
-            $unit = Form::text($_POST, 'unit');
-            $isActive = isset($_POST['is_active']) ? 1 : 0;
-
-            if ($name === '' || mb_strlen($name, 'UTF-8') > 100) {
-                $errors[] = 'Nhập tên dịch vụ (tối đa 100 ký tự).';
-            }
-            if (!isset(self::CALC_TYPES[$calcType])) {
-                $errors[] = 'Chọn cách tính giá hợp lệ.';
-            }
-            if (!preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,2})?$/D', $price)) {
-                $errors[] = 'Đơn giá dịch vụ không hợp lệ.';
-            }
-            if ($unit === '' || mb_strlen($unit, 'UTF-8') > 20) {
-                $errors[] = 'Nhập đơn vị tính (tối đa 20 ký tự).';
-            }
-
-            if (!$errors) {
-                try {
-                    self::save($db, $user, $buildingId, $serviceId, [
-                        'name' => $name,
-                        'calc_type' => $calcType,
-                        'current_price' => $price,
-                        'unit' => $unit,
-                        'is_active' => $isActive,
-                    ]);
-                    $_SESSION['service_notice'] = $serviceId === null ? 'Đã thêm dịch vụ tòa nhà.' : 'Đã cập nhật đơn giá dịch vụ.';
-                    header('Location: ' . Config::url('/manager/services/index.php?building_id=' . $buildingId), true, 303);
-                    return null;
-                } catch (DomainException $e) {
-                    $errors[] = $e->getMessage();
-                }
-            }
-            http_response_code(422);
-        }
 
         $services = $buildingId === null ? [] : self::inBuilding($db, $user, $buildingId);
         $notice = $_SESSION['service_notice'] ?? '';
@@ -83,19 +107,19 @@ final class ServiceController
     }
 
     // Tách đăng ký và xóa dịch vụ theo hợp đồng, sau khi xác nhận phạm vi thao tác.
-    public static function contractServices(): void
+    public static function contractServices(array $post): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !Form::hasValidToken()) {
+        if (!Form::hasValidToken($post)) {
             http_response_code(403);
             echo 'Phiên biểu mẫu đã hết hiệu lực.';
             return;
         }
         $db = Database::getConnection();
-        $buildingId = Form::id($_POST['building_id'] ?? null);
-        $contractId = Form::id($_POST['contract_id'] ?? null);
-        $serviceId = Form::id($_POST['service_id'] ?? null);
-        $action = Form::text($_POST, 'action');
+        $buildingId = Form::id($post['building_id'] ?? null);
+        $contractId = Form::id($post['contract_id'] ?? null);
+        $serviceId = Form::id($post['service_id'] ?? null);
+        $action = Form::text($post, 'action');
         if ($buildingId === null || $contractId === null || $serviceId === null) {
             http_response_code(422);
             echo 'Thiếu thông tin hợp đồng hoặc dịch vụ.';
@@ -106,7 +130,7 @@ final class ServiceController
                 self::removeFromContract($db, $user, $buildingId, $contractId, $serviceId);
                 $_SESSION['contract_notice'] = 'Đã hủy đăng ký dịch vụ khỏi hợp đồng.';
             } else {
-                $qty = Form::id($_POST['quantity'] ?? 1) ?? 1;
+                $qty = Form::id($post['quantity'] ?? 1) ?? 1;
                 self::registerForContract($db, $user, $buildingId, $contractId, $serviceId, $qty);
                 $_SESSION['contract_notice'] = 'Đã cập nhật dịch vụ cho hợp đồng.';
             }

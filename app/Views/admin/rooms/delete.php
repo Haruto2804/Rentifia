@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/RoomController.php';
-$data = RoomController::confirmDelete();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = RoomController::deleteRoom($_GET, $_POST);
+} else {
+    $data = RoomController::confirmDelete($_GET);
+}
 if ($data === null) {
     return;
 }

@@ -16,30 +16,33 @@ final class AuthController
         $this->userController = new UserController();
     }
 
-    public static function loginPage(): array
+    public static function loginPage(array $get): array
     {
-        if (($_GET['action'] ?? '') === 'logout') {
+        if (($get['action'] ?? '') === 'logout') {
             self::logout();
         }
         AuthMiddleware::requireGuest();
-        if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login') {
-            (new self())->login();
-        }
-
-        $username = Form::text($_POST, 'username');
+        $username = '';
         $errorMessage = $_SESSION['flash_error'] ?? '';
         $successMessage = $_SESSION['flash_success'] ?? '';
         unset($_SESSION['flash_error'], $_SESSION['flash_success']);
         return compact('username', 'errorMessage', 'successMessage');
     }
 
+    public static function submitLogin(array $post): array
+    {
+        AuthMiddleware::requireGuest();
+        if (($post['action'] ?? '') === 'login') {
+            (new self())->login($post);
+        }
+        $data = self::loginPage([]);
+        $data['username'] = Form::text($post, 'username');
+        return $data;
+    }
+
     public static function registerPage(): array
     {
         AuthMiddleware::requireGuest();
-        if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'register') {
-            (new self())->initiateRegister();
-        }
-
         $errorMessage = $_SESSION['flash_error'] ?? '';
         $successMessage = $_SESSION['flash_success'] ?? '';
         $oldInput = $_SESSION['old_input'] ?? [];
@@ -47,23 +50,39 @@ final class AuthController
         return compact('errorMessage', 'successMessage', 'oldInput');
     }
 
-    public static function otpPage(): array
+    public static function submitRegistration(array $post): array
+    {
+        AuthMiddleware::requireGuest();
+        if (($post['action'] ?? '') === 'register') {
+            (new self())->initiateRegister($post);
+        }
+        return self::registerPage();
+    }
+
+    private static function requirePendingRegistration(): void
     {
         AuthMiddleware::requireGuest();
         if (empty($_SESSION['pending_register']) || empty($_SESSION['register_otp'])) {
             header('Location: ' . Config::url('/auth/register.php'));
             exit;
         }
+    }
 
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $action = $_POST['action'] ?? '';
-            if ($action === 'verify_otp') {
-                (new self())->verifyOtp();
-            } elseif ($action === 'resend_otp') {
-                (new self())->resendOtp();
-            }
+    public static function submitOtp(array $post): array
+    {
+        self::requirePendingRegistration();
+        $action = $post['action'] ?? '';
+        if ($action === 'verify_otp') {
+            (new self())->verifyOtp($post);
+        } elseif ($action === 'resend_otp') {
+            (new self())->resendOtp($post);
         }
+        return self::otpPage();
+    }
 
+    public static function otpPage(): array
+    {
+        self::requirePendingRegistration();
         $pendingEmail = $_SESSION['pending_register']['email'] ?? '';
         $pendingUsername = $_SESSION['pending_register']['username'] ?? '';
         $errorMessage = $_SESSION['flash_error'] ?? '';
@@ -72,27 +91,27 @@ final class AuthController
         return compact('pendingEmail', 'pendingUsername', 'errorMessage', 'infoMessage');
     }
 
-    public static function registrationSuccess(): array
+    public static function registrationSuccess(array $get): array
     {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
-        $registeredUsername = $_SESSION['registered_username'] ?? Form::text($_GET, 'username');
+        $registeredUsername = $_SESSION['registered_username'] ?? Form::text($get, 'username');
         $successMessage = $_SESSION['flash_success'] ?? 'Tài khoản của bạn đã được khởi tạo thành công!';
         unset($_SESSION['registered_username'], $_SESSION['flash_success']);
         return compact('registeredUsername', 'successMessage');
     }
 
     // Tìm tài khoản rồi kiểm tra trạng thái, mật khẩu đã băm và trang đích theo vai trò.
-    public function login()
+    public function login(array $post)
     {
 
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
 
-        $username = trim($_POST['username'] ?? '');
-        $password = trim($_POST['password'] ?? '');
+        $username = Form::text($post, 'username');
+        $password = Form::text($post, 'password');
         if (!$username || !$password) {
             $_SESSION['flash_error'] = "Username và Password không được để trống!!";
             header('Location: ' . Config::url('/auth/login.php'));
@@ -148,16 +167,16 @@ final class AuthController
     /**
      * BƯỚC 1: Kiểm tra tính hợp lệ của Form đăng ký, sinh OTP và chuyển sang trang nhập OTP
      */
-    public function initiateRegister(): void
+    public function initiateRegister(array $post): void
     {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
 
-        $username = trim($_POST['username'] ?? '');
-        $email = trim($_POST['email'] ?? '');
-        $password = trim($_POST['password'] ?? '');
-        $confirmPassword = trim($_POST['confirm_password'] ?? '');
+        $username = Form::text($post, 'username');
+        $email = Form::text($post, 'email');
+        $password = Form::text($post, 'password');
+        $confirmPassword = Form::text($post, 'confirm_password');
 
         // Lưu lại thông tin cũ để người dùng không phải nhập lại nếu lỗi
         $_SESSION['old_input'] = [
@@ -263,7 +282,7 @@ final class AuthController
     /**
      * BƯỚC 2: Kiểm tra mã OTP và hoàn tất lưu tài khoản vào CSDL
      */
-    public function verifyOtp(): void
+    public function verifyOtp(array $post): void
     {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
@@ -275,7 +294,7 @@ final class AuthController
             exit();
         }
 
-        $otpInput = trim($_POST['otp'] ?? '');
+        $otpInput = Form::text($post, 'otp');
 
         if (!$otpInput || strlen($otpInput) !== 6) {
             $_SESSION['flash_error'] = "Vui lòng nhập đầy đủ mã OTP gồm 6 chữ số!";
@@ -358,13 +377,13 @@ final class AuthController
     /**
      * API gửi lại mã OTP (hỗ trợ cả AJAX JSON hoặc Form submit)
      */
-    public function resendOtp(): void
+    public function resendOtp(array $post): void
     {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
 
-        $isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) || (isset($_POST['format']) && $_POST['format'] === 'json');
+        $isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) || (isset($post['format']) && $post['format'] === 'json');
 
         if (empty($_SESSION['pending_register']['email'])) {
             if ($isAjax) {
@@ -427,9 +446,9 @@ final class AuthController
     }
 
     // Giữ hàm registerAccount làm bí danh để tương thích
-    public function registerAccount(): bool
+    public function registerAccount(array $post): bool
     {
-        $this->initiateRegister();
+        $this->initiateRegister($post);
         return true;
     }
 

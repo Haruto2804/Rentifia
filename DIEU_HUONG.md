@@ -1,18 +1,15 @@
 # Tìm chức năng trong Rentifia
 
-Ví dụ trên WAMP, mở /Rentifia/app/Views/manager/rooms/edit.php?building_id=1 để thêm phòng ở tòa nhà 1 nếu tài khoản được phép quản lý. Khi sửa, đường dẫn có thêm tham số id của phòng.
+## Theo dõi một lần sửa tòa nhà
 
-Mỗi trang nằm trong app/Views và nạp đúng một Controller bằng require_once. Ví dụ, [danh sách tòa nhà](app/Views/admin/buildings/index.php) gọi [BuildingController::index()](app/Controllers/BuildingController.php). Trong cùng tệp Controller, index() kiểm tra quyền Admin rồi gọi self::inventory() để đọc MySQL bằng PDO. self:: có nghĩa là gọi hàm trong chính lớp này.
+Mở [edit.php](app/Views/admin/buildings/edit.php) với URL ví dụ `http://localhost/Rentifia/app/Views/admin/buildings/edit.php?id=5`.
 
-Các tệp layouts, dashboard/staff.php, remittances/index.php và home/internal.php là phần giao diện dùng chung. Trang chính truyền dữ liệu cho chúng.
+1. **GET** lấy mã `5` từ `$_GET['id']`. View gọi [BuildingController::edit($id)](app/Controllers/BuildingController.php) để lấy thông tin hiện có.
+2. **POST** xảy ra khi nhấn Lưu. Thẻ `<form method="post">` không có `action` nên trình duyệt gửi lại đúng URL, gồm cả `?id=5`. Tên trong ô `name="address"` trở thành khóa `$_POST['address']`. Nếu form có `action`, trình duyệt gửi tới địa chỉ ghi ở đó.
+3. View gọi `BuildingController::saveBuilding($id, $_POST)`. Controller kiểm tra vai trò Admin, mã CSRF, phạm vi và từng trường trước khi gọi `save()` để ghi MySQL. Thiếu tham số `id` nghĩa là tạo mới. ID không hợp lệ bị từ chối.
+4. Nếu dữ liệu sai, Controller trả lại các giá trị vừa nhập và thông báo lỗi để View hiển thị. Khi lưu thành công, máy chủ trả 303 và trình duyệt mở lại trang bằng GET.
 
-Trong View, requireHttpMethod() kiểm tra phương thức HTTP, url() tạo đường dẫn và extract($data, EXTR_SKIP) đưa từng phần tử mảng thành biến cùng tên, ví dụ $data['buildings'] thành $buildings. Chỉ dùng extract với mảng do Controller chuẩn bị.
-
-Các hàm đọc dữ liệu trả về một mảng để View hiển thị. Khi Controller đã chuyển hướng hoặc trả lỗi HTTP, View nhận null và dừng. Các thao tác chỉ ghi hoặc tải tệp gọi thẳng hàm xử lý.
-
-1. Apache dùng .htaccess để mở tệp PHP tương ứng trong app/Views. PHP gọi requireHttpMethod() trong [config/bootstrap.php](config/bootstrap.php) để kiểm tra phương thức. Nếu sai, ứng dụng trả 405.
-2. [edit.php](app/Views/manager/rooms/edit.php) gọi [RoomController::edit()](app/Controllers/RoomController.php). Hàm này kiểm tra vai trò, tòa nhà và phòng rồi trả dữ liệu để View hiển thị biểu mẫu.
-3. Khi nhấn Lưu, trình duyệt gửi POST đến cùng tệp. Controller kiểm tra CSRF, tầng, giá và sức chứa. [RoomController::save()](app/Controllers/RoomController.php) kiểm tra lại phạm vi rồi thêm hoặc sửa bảng rooms trong một giao dịch. Thành công thì trình duyệt chuyển trang.
+Các trang có nhiều bộ lọc truyền cả mảng `$_GET`. Trang có tệp đính kèm còn truyền `$_FILES` ở nhánh POST. Chỉ gọi `extract($data, EXTR_SKIP)` với mảng do Controller chuẩn bị. Ví dụ, `$data['values']` trở thành biến `$values` trong View.
 
 ## Hóa đơn và phiếu thu
 
@@ -21,61 +18,61 @@ Các hàm đọc dữ liệu trả về một mảng để View hiển thị. Kh
 - FR27, BR19–BR21. [PaymentController::recordPayment()](app/Controllers/PaymentController.php) nhận POST, kiểm tra vai trò và CSRF. [PaymentController::recordInternal()](app/Controllers/PaymentController.php) kiểm tra tòa nhà, khóa hóa đơn, đối chiếu dư nợ và mã sao kê. Hàm saveReceipt() ghi payments và cập nhật invoices cùng giao dịch. Người xác nhận lưu trong confirmed_by. Tiền vào tài khoản chủ trọ ghi OWNER, không cộng vào tiền Manager phải nộp.
 - FR13–FR16. [ContractController::renew() và terminate()](app/Controllers/ContractController.php) xử lý gia hạn và thanh lý.
 
-## Bảng tra file
+## Tra hàm xử lý từng trang
 
-Các liên kết dưới đây mở mã nguồn. Cột cuối cho biết tệp nhận yêu cầu gọi hàm nào hoặc nạp giao diện nào. Các View tạo liên kết và biểu mẫu, các Controller chuyển hướng về URL tương ứng sau khi lưu.
+Tên tệp mở mã nguồn View. Hai cột bên phải dẫn tới Controller. Dấu gạch ngang nghĩa là trang không nhận phương thức đó. Đăng xuất dùng chung một hàm cho cả hai phương thức.
 
-| Tệp trong app/Views | Phương thức | Hàm hoặc giao diện |
+| View | GET | POST |
 |---|---|---|
-| [admin/buildings/delete.php](app/Views/admin/buildings/delete.php) | GET, HEAD, POST | [BuildingController::confirmDelete()](app/Controllers/BuildingController.php) |
-| [admin/buildings/edit.php](app/Views/admin/buildings/edit.php) | GET, HEAD, POST | [BuildingController::edit()](app/Controllers/BuildingController.php) |
-| [admin/buildings/index.php](app/Views/admin/buildings/index.php) | GET, HEAD | [BuildingController::index()](app/Controllers/BuildingController.php) |
-| [admin/dashboard/index.php](app/Views/admin/dashboard/index.php) | GET, HEAD | [DashboardController::admin()](app/Controllers/DashboardController.php) |
-| [admin/remittances.php](app/Views/admin/remittances.php) | GET, HEAD, POST | [RemittanceController::admin()](app/Controllers/RemittanceController.php) |
-| [admin/rooms/delete.php](app/Views/admin/rooms/delete.php) | GET, HEAD, POST | [RoomController::confirmDelete()](app/Controllers/RoomController.php) |
-| [admin/tenant-links/index.php](app/Views/admin/tenant-links/index.php) | GET, HEAD, POST | [TenantLinkController::index()](app/Controllers/TenantLinkController.php) |
-| [admin/users/index.php](app/Views/admin/users/index.php) | GET, HEAD, POST | [StaffAccountController::index()](app/Controllers/StaffAccountController.php) |
-| [auth/login.php](app/Views/auth/login.php) | GET, HEAD, POST | [AuthController::loginPage()](app/Controllers/AuthController.php) |
-| [auth/logout.php](app/Views/auth/logout.php) | GET, POST | [AuthController::logout()](app/Controllers/AuthController.php) |
-| [auth/register.php](app/Views/auth/register.php) | GET, HEAD, POST | [AuthController::registerPage()](app/Controllers/AuthController.php) |
-| [auth/register_sucessful.php](app/Views/auth/register_sucessful.php) | GET, HEAD | [AuthController::registrationSuccess()](app/Controllers/AuthController.php) |
-| [auth/verify_otp.php](app/Views/auth/verify_otp.php) | GET, HEAD, POST | [AuthController::otpPage()](app/Controllers/AuthController.php) |
-| [index.php](app/Views/index.php) | GET, HEAD | [HomeController::index()](app/Controllers/HomeController.php) |
-| [invoice.php](app/Views/invoice.php) | GET, HEAD | [InvoiceController::publicInvoice()](app/Controllers/InvoiceController.php) |
-| [manager/bank-account.php](app/Views/manager/bank-account.php) | GET, HEAD, POST | [ManagerBankAccountController::show()](app/Controllers/ManagerBankAccountController.php) |
-| [manager/buildings/index.php](app/Views/manager/buildings/index.php) | GET, HEAD | [BuildingController::assigned()](app/Controllers/BuildingController.php) |
-| [manager/contracts/create.php](app/Views/manager/contracts/create.php) | GET, HEAD, POST | [ContractController::createForm()](app/Controllers/ContractController.php) |
-| [manager/contracts/index.php](app/Views/manager/contracts/index.php) | GET, HEAD | [ContractController::index()](app/Controllers/ContractController.php) |
-| [manager/contracts/services.php](app/Views/manager/contracts/services.php) | POST | [ServiceController::contractServices()](app/Controllers/ServiceController.php) |
-| [manager/contracts/show.php](app/Views/manager/contracts/show.php) | GET, HEAD, POST | [ContractController::show()](app/Controllers/ContractController.php) |
-| [manager/dashboard/index.php](app/Views/manager/dashboard/index.php) | GET, HEAD | [DashboardController::manager()](app/Controllers/DashboardController.php) |
-| [manager/feedbacks.php](app/Views/manager/feedbacks.php) | GET, HEAD, POST | [FeedbackController::index()](app/Controllers/FeedbackController.php) |
-| [manager/invoices/index.php](app/Views/manager/invoices/index.php) | GET, HEAD, POST | [InvoiceController::index()](app/Controllers/InvoiceController.php) |
-| [manager/invoices/show.php](app/Views/manager/invoices/show.php) | GET, HEAD, POST | [InvoiceController::show()](app/Controllers/InvoiceController.php) |
-| [manager/meters/adjust.php](app/Views/manager/meters/adjust.php) | GET, HEAD, POST | [UtilityReadingController::adjustForm()](app/Controllers/UtilityReadingController.php) |
-| [manager/meters/image.php](app/Views/manager/meters/image.php) | GET, HEAD | [UtilityReadingController::image()](app/Controllers/UtilityReadingController.php) |
-| [manager/meters/index.php](app/Views/manager/meters/index.php) | GET, HEAD, POST | [UtilityReadingController::index()](app/Controllers/UtilityReadingController.php) |
-| [manager/payments/record.php](app/Views/manager/payments/record.php) | POST | [PaymentController::recordPayment()](app/Controllers/PaymentController.php) |
-| [manager/remittances.php](app/Views/manager/remittances.php) | GET, HEAD, POST | [RemittanceController::manager()](app/Controllers/RemittanceController.php) |
-| [manager/reports.php](app/Views/manager/reports.php) | GET, HEAD | [ReportController::index()](app/Controllers/ReportController.php) |
-| [manager/residence/export.php](app/Views/manager/residence/export.php) | GET, HEAD | [ResidenceController::exportR2()](app/Controllers/ResidenceController.php) |
-| [manager/residence/index.php](app/Views/manager/residence/index.php) | GET, HEAD | [ResidenceController::index()](app/Controllers/ResidenceController.php) |
-| [manager/rooms/edit.php](app/Views/manager/rooms/edit.php) | GET, HEAD, POST | [RoomController::edit()](app/Controllers/RoomController.php) |
-| [manager/rooms/index.php](app/Views/manager/rooms/index.php) | GET, HEAD | [RoomController::index()](app/Controllers/RoomController.php) |
-| [manager/rooms/status.php](app/Views/manager/rooms/status.php) | POST | [RoomController::changeStatus()](app/Controllers/RoomController.php) |
-| [manager/services/index.php](app/Views/manager/services/index.php) | GET, HEAD, POST | [ServiceController::index()](app/Controllers/ServiceController.php) |
-| [manager/tenants/archive.php](app/Views/manager/tenants/archive.php) | POST | [TenantController::archiveTenant()](app/Controllers/TenantController.php) |
-| [manager/tenants/document.php](app/Views/manager/tenants/document.php) | GET, HEAD | [TenantController::document()](app/Controllers/TenantController.php) |
-| [manager/tenants/edit.php](app/Views/manager/tenants/edit.php) | GET, HEAD, POST | [TenantController::edit()](app/Controllers/TenantController.php) |
-| [manager/tenants/index.php](app/Views/manager/tenants/index.php) | GET, HEAD | [TenantController::index()](app/Controllers/TenantController.php) |
-| [manager/vehicles.php](app/Views/manager/vehicles.php) | POST | [ResidenceController::manageVehicles()](app/Controllers/ResidenceController.php) |
-| [tenant/contracts/index.php](app/Views/tenant/contracts/index.php) | GET, HEAD | [ContractController::tenantContracts()](app/Controllers/ContractController.php) |
-| [tenant/dashboard/index.php](app/Views/tenant/dashboard/index.php) | GET, HEAD | [DashboardController::tenant()](app/Controllers/DashboardController.php) |
-| [tenant/feedbacks.php](app/Views/tenant/feedbacks.php) | GET, HEAD, POST | [FeedbackController::tenantFeedbacks()](app/Controllers/FeedbackController.php) |
-| [tenant/invoices/index.php](app/Views/tenant/invoices/index.php) | GET, HEAD | [InvoiceController::tenantInvoices()](app/Controllers/InvoiceController.php) |
-| [tenant/invoices/show.php](app/Views/tenant/invoices/show.php) | GET, HEAD | [InvoiceController::tenantInvoice()](app/Controllers/InvoiceController.php) |
-| [tenant/profile.php](app/Views/tenant/profile.php) | GET, HEAD, POST | [TenantController::profile()](app/Controllers/TenantController.php) |
-| [unauthorized.php](app/Views/unauthorized.php) | GET, HEAD | [HomeController::unauthorized()](app/Controllers/HomeController.php) |
+| [admin/buildings/delete.php](app/Views/admin/buildings/delete.php) | [BuildingController::confirmDelete()](app/Controllers/BuildingController.php) | [BuildingController::deleteBuilding()](app/Controllers/BuildingController.php) |
+| [admin/buildings/edit.php](app/Views/admin/buildings/edit.php) | [BuildingController::edit()](app/Controllers/BuildingController.php) | [BuildingController::saveBuilding()](app/Controllers/BuildingController.php) |
+| [admin/buildings/index.php](app/Views/admin/buildings/index.php) | [BuildingController::index()](app/Controllers/BuildingController.php) | — |
+| [admin/dashboard/index.php](app/Views/admin/dashboard/index.php) | [DashboardController::admin()](app/Controllers/DashboardController.php) | — |
+| [admin/remittances.php](app/Views/admin/remittances.php) | [RemittanceController::admin()](app/Controllers/RemittanceController.php) | [RemittanceController::reviewTransfer()](app/Controllers/RemittanceController.php) |
+| [admin/rooms/delete.php](app/Views/admin/rooms/delete.php) | [RoomController::confirmDelete()](app/Controllers/RoomController.php) | [RoomController::deleteRoom()](app/Controllers/RoomController.php) |
+| [admin/tenant-links/index.php](app/Views/admin/tenant-links/index.php) | [TenantLinkController::index()](app/Controllers/TenantLinkController.php) | [TenantLinkController::linkTenant()](app/Controllers/TenantLinkController.php) |
+| [admin/users/index.php](app/Views/admin/users/index.php) | [StaffAccountController::index()](app/Controllers/StaffAccountController.php) | [StaffAccountController::createStaff()](app/Controllers/StaffAccountController.php) |
+| [auth/login.php](app/Views/auth/login.php) | [AuthController::loginPage()](app/Controllers/AuthController.php) | [AuthController::submitLogin()](app/Controllers/AuthController.php) |
+| [auth/logout.php](app/Views/auth/logout.php) | [AuthController::logout()](app/Controllers/AuthController.php) | [AuthController::logout()](app/Controllers/AuthController.php) |
+| [auth/register.php](app/Views/auth/register.php) | [AuthController::registerPage()](app/Controllers/AuthController.php) | [AuthController::submitRegistration()](app/Controllers/AuthController.php) |
+| [auth/register_sucessful.php](app/Views/auth/register_sucessful.php) | [AuthController::registrationSuccess()](app/Controllers/AuthController.php) | — |
+| [auth/verify_otp.php](app/Views/auth/verify_otp.php) | [AuthController::otpPage()](app/Controllers/AuthController.php) | [AuthController::submitOtp()](app/Controllers/AuthController.php) |
+| [index.php](app/Views/index.php) | [HomeController::index()](app/Controllers/HomeController.php) | — |
+| [invoice.php](app/Views/invoice.php) | [InvoiceController::publicInvoice()](app/Controllers/InvoiceController.php) | — |
+| [manager/bank-account.php](app/Views/manager/bank-account.php) | [ManagerBankAccountController::show()](app/Controllers/ManagerBankAccountController.php) | [ManagerBankAccountController::saveAccount()](app/Controllers/ManagerBankAccountController.php) |
+| [manager/buildings/index.php](app/Views/manager/buildings/index.php) | [BuildingController::assigned()](app/Controllers/BuildingController.php) | — |
+| [manager/contracts/create.php](app/Views/manager/contracts/create.php) | [ContractController::createForm()](app/Controllers/ContractController.php) | [ContractController::createContract()](app/Controllers/ContractController.php) |
+| [manager/contracts/index.php](app/Views/manager/contracts/index.php) | [ContractController::index()](app/Controllers/ContractController.php) | — |
+| [manager/contracts/services.php](app/Views/manager/contracts/services.php) | — | [ServiceController::contractServices()](app/Controllers/ServiceController.php) |
+| [manager/contracts/show.php](app/Views/manager/contracts/show.php) | [ContractController::show()](app/Controllers/ContractController.php) | [ContractController::updateContract()](app/Controllers/ContractController.php) |
+| [manager/dashboard/index.php](app/Views/manager/dashboard/index.php) | [DashboardController::manager()](app/Controllers/DashboardController.php) | — |
+| [manager/feedbacks.php](app/Views/manager/feedbacks.php) | [FeedbackController::index()](app/Controllers/FeedbackController.php) | [FeedbackController::replyToFeedback()](app/Controllers/FeedbackController.php) |
+| [manager/invoices/index.php](app/Views/manager/invoices/index.php) | [InvoiceController::index()](app/Controllers/InvoiceController.php) | [InvoiceController::processInvoices()](app/Controllers/InvoiceController.php) |
+| [manager/invoices/show.php](app/Views/manager/invoices/show.php) | [InvoiceController::show()](app/Controllers/InvoiceController.php) | [InvoiceController::sendInvoice()](app/Controllers/InvoiceController.php) |
+| [manager/meters/adjust.php](app/Views/manager/meters/adjust.php) | [UtilityReadingController::adjustForm()](app/Controllers/UtilityReadingController.php) | [UtilityReadingController::adjustReading()](app/Controllers/UtilityReadingController.php) |
+| [manager/meters/image.php](app/Views/manager/meters/image.php) | [UtilityReadingController::image()](app/Controllers/UtilityReadingController.php) | — |
+| [manager/meters/index.php](app/Views/manager/meters/index.php) | [UtilityReadingController::index()](app/Controllers/UtilityReadingController.php) | [UtilityReadingController::recordReadings()](app/Controllers/UtilityReadingController.php) |
+| [manager/payments/record.php](app/Views/manager/payments/record.php) | — | [PaymentController::recordPayment()](app/Controllers/PaymentController.php) |
+| [manager/remittances.php](app/Views/manager/remittances.php) | [RemittanceController::manager()](app/Controllers/RemittanceController.php) | [RemittanceController::submitTransfer()](app/Controllers/RemittanceController.php) |
+| [manager/reports.php](app/Views/manager/reports.php) | [ReportController::index()](app/Controllers/ReportController.php) | — |
+| [manager/residence/export.php](app/Views/manager/residence/export.php) | [ResidenceController::exportR2()](app/Controllers/ResidenceController.php) | — |
+| [manager/residence/index.php](app/Views/manager/residence/index.php) | [ResidenceController::index()](app/Controllers/ResidenceController.php) | — |
+| [manager/rooms/edit.php](app/Views/manager/rooms/edit.php) | [RoomController::edit()](app/Controllers/RoomController.php) | [RoomController::saveRoom()](app/Controllers/RoomController.php) |
+| [manager/rooms/index.php](app/Views/manager/rooms/index.php) | [RoomController::index()](app/Controllers/RoomController.php) | — |
+| [manager/rooms/status.php](app/Views/manager/rooms/status.php) | — | [RoomController::changeStatus()](app/Controllers/RoomController.php) |
+| [manager/services/index.php](app/Views/manager/services/index.php) | [ServiceController::index()](app/Controllers/ServiceController.php) | [ServiceController::saveService()](app/Controllers/ServiceController.php) |
+| [manager/tenants/archive.php](app/Views/manager/tenants/archive.php) | — | [TenantController::archiveTenant()](app/Controllers/TenantController.php) |
+| [manager/tenants/document.php](app/Views/manager/tenants/document.php) | [TenantController::document()](app/Controllers/TenantController.php) | — |
+| [manager/tenants/edit.php](app/Views/manager/tenants/edit.php) | [TenantController::edit()](app/Controllers/TenantController.php) | [TenantController::saveTenant()](app/Controllers/TenantController.php) |
+| [manager/tenants/index.php](app/Views/manager/tenants/index.php) | [TenantController::index()](app/Controllers/TenantController.php) | — |
+| [manager/vehicles.php](app/Views/manager/vehicles.php) | — | [ResidenceController::manageVehicles()](app/Controllers/ResidenceController.php) |
+| [tenant/contracts/index.php](app/Views/tenant/contracts/index.php) | [ContractController::tenantContracts()](app/Controllers/ContractController.php) | — |
+| [tenant/dashboard/index.php](app/Views/tenant/dashboard/index.php) | [DashboardController::tenant()](app/Controllers/DashboardController.php) | — |
+| [tenant/feedbacks.php](app/Views/tenant/feedbacks.php) | [FeedbackController::tenantFeedbacks()](app/Controllers/FeedbackController.php) | [FeedbackController::sendFeedback()](app/Controllers/FeedbackController.php) |
+| [tenant/invoices/index.php](app/Views/tenant/invoices/index.php) | [InvoiceController::tenantInvoices()](app/Controllers/InvoiceController.php) | — |
+| [tenant/invoices/show.php](app/Views/tenant/invoices/show.php) | [InvoiceController::tenantInvoice()](app/Controllers/InvoiceController.php) | — |
+| [tenant/profile.php](app/Views/tenant/profile.php) | [TenantController::profile()](app/Controllers/TenantController.php) | [TenantController::updateProfile()](app/Controllers/TenantController.php) |
+| [unauthorized.php](app/Views/unauthorized.php) | [HomeController::unauthorized()](app/Controllers/HomeController.php) | — |
 
 ## Kiểm thử bằng dữ liệu mẫu
 

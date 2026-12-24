@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/TenantController.php';
-$data = TenantController::edit();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = TenantController::saveTenant($_GET, $_POST, $_FILES);
+} else {
+    $data = TenantController::edit($_GET);
+}
 if ($data === null) {
     return;
 }
@@ -28,6 +33,7 @@ $fields = [
     <p class="feedback feedback-error" role="alert"><?= $escape($errors['details']) ?></p>
 <?php endif; ?>
 
+<!-- Gửi POST về chính trang này, giữ nguyên tham số trên URL. -->
 <form class="panel management-form" method="post" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
     <?php foreach ($fields as $key => [$label, $type, $limit, $required]): ?>

@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../Controllers/FeedbackController.php';
-$data = FeedbackController::tenantFeedbacks();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = FeedbackController::sendFeedback($_POST);
+} else {
+    $data = FeedbackController::tenantFeedbacks();
+}
 if ($data === null) {
     return;
 }
@@ -29,6 +34,7 @@ require __DIR__ . '/../layouts/header.php';
     <?php if (!$contracts): ?>
         <p>Bạn chưa có hợp đồng đang hiệu lực để gửi phản ánh.</p>
     <?php else: ?>
+        <!-- Gửi POST về chính trang này, giữ nguyên tham số trên URL. -->
         <form class="management-form" method="post">
             <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
             <label>Phòng

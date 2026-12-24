@@ -4,7 +4,8 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
 require_once __DIR__ . '/../../../Controllers/InvoiceController.php';
-$data = InvoiceController::tenantInvoice();
+
+$data = InvoiceController::tenantInvoice($_GET);
 if ($data === null) {
     return;
 }

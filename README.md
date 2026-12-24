@@ -83,7 +83,7 @@ Rentifia/
 
 ## 5. Chạy Rentifia trên WAMP
 
-Mở [/Rentifia/app/Views/manager/rooms/edit.php](app/Views/manager/rooms/edit.php) với tham số building_id. View kiểm tra phương thức HTTP và gọi RoomController::edit(). Controller kiểm tra quyền, đọc hoặc lưu dữ liệu bằng PDO trong cùng tệp rồi trả về mảng cho View. Khi chuyển hướng hoặc báo lỗi HTTP, Controller trả null để View dừng. URL ngắn /Rentifia/manager/rooms/edit.php cũng mở cùng tệp nhờ .htaccess.
+Mở [/Rentifia/app/Views/manager/rooms/edit.php](app/Views/manager/rooms/edit.php) với tham số building_id. Khi mở trang, View gọi RoomController::edit($_GET). Khi nhấn Lưu, View gọi RoomController::saveRoom($_GET, $_POST). Controller kiểm tra quyền và dữ liệu rồi ghi bằng PDO. Nếu dữ liệu sai, View nhận lại thông báo lỗi cùng các trường đã nhập. URL ngắn /Rentifia/manager/rooms/edit.php cũng mở cùng tệp nhờ .htaccess.
 
 Trên WAMP, bật mod_rewrite và AllowOverride All cho thư mục ứng dụng. Giữ APP_URL trỏ đến thư mục Rentifia. Các liên kết hóa đơn cũ dạng `/invoice?token=...` hoặc `/invoice/<token>` vẫn mở được khi dùng .htaccess ở thư mục gốc dự án.
 

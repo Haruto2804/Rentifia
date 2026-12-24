@@ -4,7 +4,8 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
 require_once __DIR__ . '/../../../Controllers/DashboardController.php';
-$data = DashboardController::admin();
+
+$data = DashboardController::admin($_GET);
 if ($data === null) {
     return;
 }

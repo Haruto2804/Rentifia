@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/InvoiceController.php';
-$data = InvoiceController::show();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = InvoiceController::sendInvoice($_GET, $_POST);
+} else {
+    $data = InvoiceController::show($_GET);
+}
 if ($data === null) {
     return;
 }
@@ -23,6 +28,7 @@ $canRecordTransfer = !$usesOwnerBank || InvoiceController::hasReceivingBankAccou
     <a href="<?= $escape($listUrl) ?>">Về danh sách hóa đơn</a>
     <a href="<?= $escape($publicUrl) ?>" target="_blank" rel="noopener">Link công khai (chỉ đọc)</a>
     <button type="button" class="secondary-button" data-url="<?= $escape($fullPublicUrl) ?>" onclick="navigator.clipboard?.writeText(this.dataset.url).then(() => this.textContent = 'Đã copy link!')">Copy link gửi khách</button>
+    <!-- Gửi POST về chính trang này, giữ nguyên tham số trên URL. -->
     <form method="post" class="workspace-actions">
         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
         <button type="submit" class="secondary-button" name="action" value="notify">Gửi email thông báo</button>

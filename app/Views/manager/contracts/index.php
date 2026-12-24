@@ -4,7 +4,8 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
 require_once __DIR__ . '/../../../Controllers/ContractController.php';
-$data = ContractController::index();
+
+$data = ContractController::index($_GET);
 if ($data === null) {
     return;
 }

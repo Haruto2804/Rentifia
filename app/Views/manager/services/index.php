@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/ServiceController.php';
-$data = ServiceController::index();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = ServiceController::saveService($_GET, $_POST);
+} else {
+    $data = ServiceController::index($_GET);
+}
 if ($data === null) {
     return;
 }
@@ -63,6 +68,7 @@ $servicesUrl = url('/manager/services/index.php');
                                 <td><?= $escape($svc['unit']) ?></td>
                                 <td><?= !empty($svc['is_active']) ? 'Đang áp dụng' : 'Tạm ngưng' ?></td>
                                 <td>
+                                    <!-- Gửi POST về chính trang này, giữ nguyên tham số trên URL. -->
                                     <form class="filter-form" method="post">
                                         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
                                         <input type="hidden" name="service_id" value="<?= (int) $svc['id'] ?>">

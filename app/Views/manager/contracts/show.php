@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/ContractController.php';
-$data = ContractController::show();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = ContractController::updateContract($_GET, $_POST);
+} else {
+    $data = ContractController::show($_GET);
+}
 if ($data === null) {
     return;
 }
@@ -50,6 +55,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
     </dl>
 
     <?php if ($status === 'DRAFT'): ?>
+        <!-- Gửi POST về chính trang này, giữ nguyên tham số trên URL. -->
         <form method="post" style="margin-top: 1rem;">
             <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
             <input type="hidden" name="action" value="activate">

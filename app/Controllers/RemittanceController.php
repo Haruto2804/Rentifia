@@ -10,72 +10,105 @@ require_once __DIR__ . '/PaymentController.php';
 
 final class RemittanceController
 {
-    public static function manager(): ?array
+    public static function manager(array $get): ?array
     {
-        return self::index('manager');
+        return self::index('manager', $get);
     }
 
-    public static function admin(): ?array
+    public static function submitTransfer(array $get, array $post): ?array
     {
-        return self::index('admin');
+        return self::processRemittance('manager', $get, $post);
+    }
+
+    public static function admin(array $get): ?array
+    {
+        return self::index('admin', $get);
+    }
+
+    public static function reviewTransfer(array $get, array $post): ?array
+    {
+        return self::processRemittance('admin', $get, $post);
     }
 
     // Dùng vai trò để xác định thao tác nộp hay duyệt, rồi tải số dư và lịch sử tương ứng.
-    private static function index(string $role): ?array
+    private static function index(string $role, array $get): ?array
     {
         $user = AuthMiddleware::requireRole($role);
+        return self::loadPage($user, $role, $get);
+    }
+
+    private static function processRemittance(string $role, array $get, array $post): ?array
+    {
+        $user = AuthMiddleware::requireRole($role);
+        if (!Form::hasValidToken($post)) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực.';
+            return null;
+        }
+
+        $data = self::loadPage($user, $role, $get);
+        if ($data === null) {
+            return null;
+        }
+        $db = Database::getConnection();
+        $isOwner = $data['isOwner'];
+        $url = $data['url'];
+        $buildingId = $data['buildingId'];
+        $query = $data['query'];
+        $values = $data['values'];
+
+        try {
+            $action = Form::text($post, 'action');
+            if ($isOwner) {
+                $id = Form::id($post['remittance_id'] ?? null);
+                if ($id === null || !in_array($action, ['CONFIRMED', 'REJECTED'], true)) {
+                    throw new DomainException('Chọn khoản nộp và kết quả đối soát.');
+                }
+                self::review($db, $user, $id, $action, Form::text($post, 'review_note'));
+                $_SESSION['remittance_notice'] = $action === 'CONFIRMED' ? 'Đã xác nhận chủ trọ nhận tiền.' : 'Đã lưu kết quả từ chối khoản nộp.';
+            } else {
+                if ($action !== 'submit' || $buildingId === null) {
+                    throw new DomainException('Chọn tòa nhà để báo chuyển tiền.');
+                }
+                foreach (array_keys($values) as $field) {
+                    $values[$field] = Form::text($post, $field);
+                }
+                self::submit($db, $user, $buildingId, $values);
+                $_SESSION['remittance_notice'] = 'Đã lưu báo chuyển tiền. Chủ trọ sẽ đối chiếu giao dịch trên sao kê.';
+            }
+            header('Location: ' . $url . ($query ? '?' . http_build_query($query) : ''), true, 303);
+            return null;
+        } catch (DomainException $failure) {
+            http_response_code(422);
+            $error = $failure->getMessage();
+        }
+        $data['values'] = $values;
+        $data['error'] = $error;
+        return $data;
+    }
+
+    private static function loadPage(User $user, string $role, array $get): ?array
+    {
         $isOwner = $role === 'admin';
         $db = Database::getConnection();
         $url = Config::url('/' . $role . '/remittances.php');
-        $buildingId = Form::id($_GET['building_id'] ?? null);
+        $buildingId = Form::id($get['building_id'] ?? null);
         $visibleBuildings = BuildingController::visible($db, $user);
         $byBuilding = array_column($visibleBuildings, 'name', 'id');
         if (!$isOwner) {
             // Quản lý có thể đối soát phần mình thu trong thời gian từng phụ trách tòa nhà.
             $byBuilding += array_column(self::balances($db, $user), 'building_name', 'building_id');
         }
-        if (isset($_GET['building_id']) && $_GET['building_id'] !== '' && !isset($byBuilding[$buildingId])) {
+        if (isset($get['building_id']) && $get['building_id'] !== '' && !isset($byBuilding[$buildingId])) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong sổ đối soát của bạn.';
             return null;
         }
         $query = $buildingId === null ? [] : ['building_id' => $buildingId];
-        $page = min(100000, Form::id($_GET['page'] ?? null) ?? 1);
+        $page = min(100000, Form::id($get['page'] ?? null) ?? 1);
         $today = (new DateTimeImmutable('today', new DateTimeZone('Asia/Ho_Chi_Minh')))->format('Y-m-d');
         $values = ['amount' => '', 'transaction_ref' => '', 'transfer_date' => $today, 'note' => '', 'destination_key' => ''];
         $error = '';
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            if (!Form::hasValidToken()) {
-                http_response_code(403);
-                echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return null;
-            }
-            try {
-                $action = Form::text($_POST, 'action');
-                if ($isOwner) {
-                    $id = Form::id($_POST['remittance_id'] ?? null);
-                    if ($id === null || !in_array($action, ['CONFIRMED', 'REJECTED'], true)) {
-                        throw new DomainException('Chọn khoản nộp và kết quả đối soát.');
-                    }
-                    self::review($db, $user, $id, $action, Form::text($_POST, 'review_note'));
-                    $_SESSION['remittance_notice'] = $action === 'CONFIRMED' ? 'Đã xác nhận chủ trọ nhận tiền.' : 'Đã lưu kết quả từ chối khoản nộp.';
-                } else {
-                    if ($action !== 'submit' || $buildingId === null) {
-                        throw new DomainException('Chọn tòa nhà để báo chuyển tiền.');
-                    }
-                    foreach (array_keys($values) as $field) {
-                        $values[$field] = Form::text($_POST, $field);
-                    }
-                    self::submit($db, $user, $buildingId, $values);
-                    $_SESSION['remittance_notice'] = 'Đã lưu báo chuyển tiền. Chủ trọ sẽ đối chiếu giao dịch trên sao kê.';
-                }
-                header('Location: ' . $url . ($query ? '?' . http_build_query($query) : ''), true, 303);
-                return null;
-            } catch (DomainException $failure) {
-                http_response_code(422);
-                $error = $failure->getMessage();
-            }
-        }
 
         $balances = self::balances($db, $user, $buildingId);
         $selected = $buildingId === null ? null : ($balances[0] ?? null);

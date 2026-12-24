@@ -11,23 +11,23 @@ require_once __DIR__ . '/ContractController.php';
 final class ResidenceController
 {
     // Dùng ngày kiểm tra, tầng và tòa nhà để lấy danh sách cư trú R2.
-    public static function index(): ?array
+    public static function index(array $get): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($get['building_id'] ?? null), isset($get['building_id']));
         $buildings = $buildingContext['buildings'];
         $buildingId = $buildingContext['building_id'];
         $building = $buildingContext['building'];
-        if (isset($_GET['building_id']) && $building === null) {
+        if (isset($get['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
             return null;
         }
 
         $floors = $buildingId === null ? [] : BuildingController::floors($db, $buildingId);
-        $floorId = Form::id($_GET['floor_id'] ?? null);
-        $checkDate = Form::text($_GET, 'check_date');
+        $floorId = Form::id($get['floor_id'] ?? null);
+        $checkDate = Form::text($get, 'check_date');
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $checkDate)) {
             $checkDate = date('Y-m-d');
         }
@@ -48,19 +48,19 @@ final class ResidenceController
     }
 
     // Tạo dữ liệu xuất từ cùng phạm vi và bộ lọc với trang danh sách R2.
-    public static function exportR2(): void
+    public static function exportR2(array $get): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildingId = Form::id($_GET['building_id'] ?? null);
+        $buildingId = Form::id($get['building_id'] ?? null);
         $building = $buildingId === null ? null : (BuildingController::visible($db, $user, $buildingId)[0] ?? null);
         if ($building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
             return;
         }
-        $floorId = Form::id($_GET['floor_id'] ?? null);
-        $checkDate = Form::text($_GET, 'check_date');
+        $floorId = Form::id($get['floor_id'] ?? null);
+        $checkDate = Form::text($get, 'check_date');
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $checkDate)) {
             $checkDate = date('Y-m-d');
         }
@@ -89,17 +89,17 @@ final class ResidenceController
     }
 
     // Nhận thay đổi phương tiện qua POST và để controller so người ở với hợp đồng.
-    public static function manageVehicles(): void
+    public static function manageVehicles(array $post): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !Form::hasValidToken()) {
+        if (!Form::hasValidToken($post)) {
             http_response_code(403);
             echo 'Phiên biểu mẫu đã hết hiệu lực.';
             return;
         }
         $db = Database::getConnection();
-        $buildingId = Form::id($_POST['building_id'] ?? null);
-        $action = Form::text($_POST, 'action');
+        $buildingId = Form::id($post['building_id'] ?? null);
+        $action = Form::text($post, 'action');
         if ($buildingId === null) {
             http_response_code(422);
             echo 'Thiếu building_id.';
@@ -108,30 +108,30 @@ final class ResidenceController
 
         try {
             if ($action === 'remove') {
-                $vehicleId = Form::id($_POST['vehicle_id'] ?? null);
+                $vehicleId = Form::id($post['vehicle_id'] ?? null);
                 if ($vehicleId === null) {
                     throw new DomainException('Mã phương tiện không hợp lệ.');
                 }
                 self::removeVehicle($db, $user, $buildingId, $vehicleId);
                 $_SESSION['residence_notice'] = 'Đã ngừng đăng ký phương tiện.';
             } else {
-                $contractId = Form::id($_POST['contract_id'] ?? null);
-                $tenantId = Form::id($_POST['tenant_id'] ?? null);
+                $contractId = Form::id($post['contract_id'] ?? null);
+                $tenantId = Form::id($post['tenant_id'] ?? null);
                 if ($contractId === null || $tenantId === null) {
                     throw new DomainException('Chọn hợp đồng và cư dân sở hữu xe.');
                 }
                 self::addVehicle($db, $user, $buildingId, $contractId, $tenantId, [
-                    'vehicle_type' => Form::text($_POST, 'vehicle_type'),
-                    'license_plate' => Form::text($_POST, 'license_plate'),
-                    'brand_color' => Form::text($_POST, 'brand_color'),
+                    'vehicle_type' => Form::text($post, 'vehicle_type'),
+                    'license_plate' => Form::text($post, 'license_plate'),
+                    'brand_color' => Form::text($post, 'brand_color'),
                 ]);
                 $_SESSION['residence_notice'] = 'Đã đăng ký phương tiện.';
             }
         } catch (DomainException $e) {
             $_SESSION['residence_notice'] = $e->getMessage();
         }
-        $redirect = Form::text($_POST, 'redirect_to') === 'contract' && !empty($_POST['contract_id'])
-            ? Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . (int) $_POST['contract_id'])
+        $redirect = Form::text($post, 'redirect_to') === 'contract' && !empty($post['contract_id'])
+            ? Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . (int) $post['contract_id'])
             : Config::url('/manager/residence/index.php?building_id=' . $buildingId);
         header('Location: ' . $redirect, true, 303);
     }

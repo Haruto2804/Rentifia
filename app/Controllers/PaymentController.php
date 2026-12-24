@@ -12,21 +12,21 @@ require_once __DIR__ . '/InvoiceController.php';
 final class PaymentController
 {
     // Đọc số tiền và phương thức từ POST, sau đó để Payment kiểm tra công nợ và lập phiếu.
-    public static function recordPayment(): void
+    public static function recordPayment(array $post): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !Form::hasValidToken()) {
+        if (!Form::hasValidToken($post)) {
             http_response_code(403);
             echo 'Phiên biểu mẫu đã hết hiệu lực.';
             return;
         }
 
-        $invoiceId = Form::id($_POST['invoice_id'] ?? null);
-        $amount = Form::text($_POST, 'amount_paid');
-        $method = Form::text($_POST, 'payment_method') ?: 'CASH';
-        $txRef = Form::text($_POST, 'transaction_ref');
-        $note = Form::text($_POST, 'note');
-        $bankDestination = Form::text($_POST, 'bank_destination');
+        $invoiceId = Form::id($post['invoice_id'] ?? null);
+        $amount = Form::text($post, 'amount_paid');
+        $method = Form::text($post, 'payment_method') ?: 'CASH';
+        $txRef = Form::text($post, 'transaction_ref');
+        $note = Form::text($post, 'note');
+        $bankDestination = Form::text($post, 'bank_destination');
         if ($invoiceId === null || !preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,2})?$/D', $amount)) {
             $_SESSION['invoice_error'] = 'Số tiền thu hoặc mã hóa đơn không hợp lệ.';
             header('Location: ' . Config::url('/manager/invoices/show.php?id=' . ($invoiceId ?? 0)), true, 303);

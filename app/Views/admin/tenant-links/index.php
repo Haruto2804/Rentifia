@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/TenantLinkController.php';
-$data = TenantLinkController::index();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = TenantLinkController::linkTenant($_POST);
+} else {
+    $data = TenantLinkController::index();
+}
 if ($data === null) {
     return;
 }

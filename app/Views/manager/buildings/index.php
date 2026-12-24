@@ -4,7 +4,8 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
 require_once __DIR__ . '/../../../Controllers/BuildingController.php';
-$data = BuildingController::assigned();
+
+$data = BuildingController::assigned($_GET);
 if ($data === null) {
     return;
 }

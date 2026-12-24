@@ -13,26 +13,26 @@ require_once __DIR__ . '/TenantController.php';
 final class DashboardController
 {
     // Gọi bảng điều hành nhân sự với quyền xem dữ liệu của chủ trọ.
-    public static function admin(): ?array
+    public static function admin(array $get): ?array
     {
-        return self::staff('admin', 'Bảng điều khiển chủ trọ');
+        return self::staff('admin', 'Bảng điều khiển chủ trọ', $get);
     }
 
     // Dùng cùng giao diện với số liệu giới hạn theo tòa nhà được phân công.
-    public static function manager(): ?array
+    public static function manager(array $get): ?array
     {
-        return self::staff(['manager', 'admin'], 'Bảng điều khiển quản lý');
+        return self::staff(['manager', 'admin'], 'Bảng điều khiển quản lý', $get);
     }
 
     // Dùng đúng bộ lọc tòa nhà của phiên hiện tại khi tổng hợp phòng, hóa đơn và công nợ.
-    private static function staff(string|array $roles, string $title): ?array
+    private static function staff(string|array $roles, string $title, array $get): ?array
     {
         $user = AuthMiddleware::requireRole($roles);
         $db = Database::getConnection();
         $buildings = BuildingController::visible($db, $user);
-        $filter = Form::text($_GET, 'building_id');
+        $filter = Form::text($get, 'building_id');
         $buildingId = Form::id($filter);
-        if (isset($_GET['building_id']) && $_GET['building_id'] !== ''
+        if (isset($get['building_id']) && $get['building_id'] !== ''
             && ($buildingId === null || !in_array($buildingId, array_map('intval', array_column($buildings, 'id')), true))) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';

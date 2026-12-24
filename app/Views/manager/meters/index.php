@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/UtilityReadingController.php';
-$data = UtilityReadingController::index();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = UtilityReadingController::recordReadings($_GET, $_POST, $_FILES);
+} else {
+    $data = UtilityReadingController::index($_GET);
+}
 if ($data === null) {
     return;
 }
@@ -64,6 +69,7 @@ $metersUrl = url('/manager/meters/index.php');
             <p>Không có phòng đang thuê nào phù hợp bộ lọc trong kỳ này.</p>
         <?php else: ?>
             <?php $hasUnrecorded = false; ?>
+            <!-- Gửi POST về chính trang này, giữ nguyên tham số trên URL. -->
             <form method="post" enctype="multipart/form-data">
                 <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
                 <input type="hidden" name="action" value="record_batch">

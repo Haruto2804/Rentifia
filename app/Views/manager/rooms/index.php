@@ -4,7 +4,8 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
 require_once __DIR__ . '/../../../Controllers/RoomController.php';
-$data = RoomController::index();
+
+$data = RoomController::index($_GET);
 if ($data === null) {
     return;
 }

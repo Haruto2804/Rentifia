@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/StaffAccountController.php';
-$data = StaffAccountController::index();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = StaffAccountController::createStaff($_POST);
+} else {
+    $data = StaffAccountController::index();
+}
 if ($data === null) {
     return;
 }

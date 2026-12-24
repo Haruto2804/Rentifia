@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../Controllers/FeedbackController.php';
-$data = FeedbackController::index();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = FeedbackController::replyToFeedback($_GET, $_POST);
+} else {
+    $data = FeedbackController::index($_GET);
+}
 if ($data === null) {
     return;
 }
@@ -71,6 +76,7 @@ $fbUrl = url('/manager/feedbacks.php');
                             </td>
                             <td><?= $escape(FeedbackController::STATUSES[$st] ?? $st) ?></td>
                             <td>
+                                <!-- Gửi POST về chính trang này, giữ nguyên tham số trên URL. -->
                                 <form class="filter-form" method="post">
                                     <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
                                     <input type="hidden" name="feedback_id" value="<?= (int) $fb['id'] ?>">

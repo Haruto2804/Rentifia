@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../Controllers/AuthController.php';
-$data = AuthController::loginPage();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = AuthController::submitLogin($_POST);
+} else {
+    $data = AuthController::loginPage($_GET);
+}
 extract($data, EXTR_SKIP);
 ?>
 

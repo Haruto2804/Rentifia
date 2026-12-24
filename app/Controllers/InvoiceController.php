@@ -15,12 +15,12 @@ require_once __DIR__ . '/ServiceController.php';
 final class InvoiceController
 {
     // Tra token hợp lệ trước khi đọc các dòng tính tiền và dựng mã VietQR.
-    public static function publicInvoice(): ?array
+    public static function publicInvoice(array $get): ?array
     {
         header('Cache-Control: private, no-store');
         header('Referrer-Policy: no-referrer');
         header('X-Robots-Tag: noindex, nofollow');
-        $token = Form::text($_GET, 'token');
+        $token = Form::text($get, 'token');
         $db = Database::getConnection();
         $invoice = self::findByPublicToken($db, $token);
         if ($invoice === null) {
@@ -38,107 +38,158 @@ final class InvoiceController
     }
 
     // Xử lý lọc kỳ, xem trước hoặc phát hành theo thao tác biểu mẫu rồi dựng danh sách hóa đơn.
-    public static function index(): ?array
+    public static function index(array $get): ?array
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        $data = self::loadPage($user, $get);
+        return $data === null ? null : self::listData($user, $data);
+    }
+
+    public static function processInvoices(array $get, array $post): ?array
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        // Kiểm tra mã gắn với phiên để yêu cầu phát hành phải đến từ biểu mẫu này.
+        if (!Form::hasValidToken($post)) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực.';
+            return null;
+        }
+
+        $data = self::loadPage($user, $get);
+        if ($data === null) {
+            return null;
+        }
+        if ($data['building'] === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return null;
+        }
+        $db = Database::getConnection();
+        $buildingId = $data['buildingId'];
+        $month = $data['month'];
+        $year = $data['year'];
+        $preview = $data['preview'];
+        $buildingPreview = $data['buildingPreview'];
+        $errors = $data['errors'];
+
+        $action = Form::text($post, 'action');
+        $submittedMonth = Form::id($post['billing_month'] ?? $month) ?? $month;
+        $submittedYear = Form::id($post['billing_year'] ?? $year) ?? $year;
+        $sendEmail = !empty($post['send_email']);
+
+        try {
+            if ($action === 'preview_building') {
+                $buildingPreview = self::previewBuilding($db, $user, $buildingId, $submittedYear, $submittedMonth);
+                $month = $submittedMonth;
+                $year = $submittedYear;
+            } elseif ($action === 'issue_building') {
+                $batchResult = self::issueForBuilding($db, $user, $buildingId, $submittedYear, $submittedMonth);
+                $_SESSION['invoice_notice'] = "Phát hành xong {$batchResult['issued']} hóa đơn mới. Đã có {$batchResult['existing']} hóa đơn của kỳ này.";
+                self::notifyBuilding($db, $user, $batchResult['issued_ids'], $sendEmail);
+                header('Location: ' . Config::url("/manager/invoices/index.php?building_id={$buildingId}&month={$submittedMonth}&year={$submittedYear}"), true, 303);
+                return null;
+            } else {
+                $contractId = Form::id($post['contract_id'] ?? null);
+                $discount = Form::text($post, 'discount_or_deduction') ?: '0';
+                $submittedStayDays = Form::text($post, 'actual_stay_days');
+                $stayDays = $submittedStayDays === '' ? null : Form::id($submittedStayDays);
+                if ($contractId === null) {
+                    throw new DomainException('Chọn hợp đồng cần tính/phát hành.');
+                }
+                if (!preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,2})?$/D', $discount)) {
+                    throw new DomainException('Số tiền giảm trừ không hợp lệ.');
+                }
+
+                if ($action === 'preview') {
+                    // Tính nháp để hiển thị trước. Lần phát hành sẽ tính lại từ dữ liệu hiện tại.
+                    $preview = self::calculate($db, $user, $buildingId, $contractId, $submittedYear, $submittedMonth, $discount, $stayDays);
+                } elseif ($action === 'issue_one') {
+                    $dueDate = Form::text($post, 'due_date');
+                    $issueResult = self::issue(
+                        $db,
+                        $user,
+                        $buildingId,
+                        $contractId,
+                        $submittedYear,
+                        $submittedMonth,
+                        $discount,
+                        $stayDays,
+                        $dueDate === '' ? null : $dueDate
+                    );
+                    $_SESSION['invoice_notice'] = $issueResult['already_issued']
+                        ? 'Hóa đơn kỳ này đã được phát hành trước đó (đối chiếu về hóa đơn hiện có).'
+                        : 'Đã phát hành hóa đơn mới thành công.';
+                    // Chỉ gửi thông báo tự động khi vừa tạo hóa đơn mới.
+                    if ($sendEmail && !$issueResult['already_issued']) {
+                        $issued = self::findVisible($db, $user, (int) $issueResult['invoice']['id']);
+                        if ($issued !== null) {
+                            self::notifyOne($issued);
+                        }
+                    }
+                    header('Location: ' . Config::url('/manager/invoices/show.php?id=' . $issueResult['invoice']['id']), true, 303);
+                    return null;
+                } else {
+                    throw new DomainException('Thao tác không hợp lệ.');
+                }
+            }
+        } catch (DomainException $e) {
+            $errors[] = $e->getMessage();
+            http_response_code(422);
+        }
+        $data['month'] = $month;
+        $data['year'] = $year;
+        $data['preview'] = $preview;
+        $data['buildingPreview'] = $buildingPreview;
+        $data['errors'] = $errors;
+        return self::listData($user, $data);
+    }
+
+    private static function loadPage(User $user, array $get): ?array
     {
         // Đọc tòa nhà trong phạm vi được giao trước khi dùng ID từ đường dẫn.
-        $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($get['building_id'] ?? null), isset($get['building_id']));
         $buildings = $buildingContext['buildings'];
         $buildingId = $buildingContext['building_id'];
         $building = $buildingContext['building'];
-        if (isset($_GET['building_id']) && $building === null) {
+        if (isset($get['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
             return null;
         }
 
-        $showAllPeriods = ($_GET['period'] ?? '') === 'all';
-        $month = Form::id($_GET['month'] ?? date('n')) ?? (int) date('n');
-        $year = Form::id($_GET['year'] ?? date('Y')) ?? (int) date('Y');
+        $showAllPeriods = ($get['period'] ?? '') === 'all';
+        $month = Form::id($get['month'] ?? date('n')) ?? (int) date('n');
+        $year = Form::id($get['year'] ?? date('Y')) ?? (int) date('Y');
         if ($month < 1 || $month > 12) {
             $month = (int) date('n');
         }
-        $status = strtoupper(Form::text($_GET, 'status'));
+        $status = strtoupper(Form::text($get, 'status'));
         $status = isset(self::STATUSES[$status]) ? $status : '';
 
         $preview = null;
         $buildingPreview = null;
         $errors = [];
 
-        if ($building !== null && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            // Kiểm tra mã gắn với phiên để yêu cầu phát hành phải đến từ biểu mẫu này.
-            if (!Form::hasValidToken()) {
-                http_response_code(403);
-                echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return null;
-            }
-            $action = Form::text($_POST, 'action');
-            $submittedMonth = Form::id($_POST['billing_month'] ?? $month) ?? $month;
-            $submittedYear = Form::id($_POST['billing_year'] ?? $year) ?? $year;
-            $sendEmail = !empty($_POST['send_email']);
+        return compact(
+            'buildings', 'buildingId', 'building', 'showAllPeriods', 'month',
+            'year', 'status', 'preview', 'buildingPreview', 'errors',
+        );
+    }
 
-            try {
-                if ($action === 'preview_building') {
-                    $buildingPreview = self::previewBuilding($db, $user, $buildingId, $submittedYear, $submittedMonth);
-                    $month = $submittedMonth;
-                    $year = $submittedYear;
-                } elseif ($action === 'issue_building') {
-                    $batchResult = self::issueForBuilding($db, $user, $buildingId, $submittedYear, $submittedMonth);
-                    $_SESSION['invoice_notice'] = "Phát hành xong {$batchResult['issued']} hóa đơn mới. Đã có {$batchResult['existing']} hóa đơn của kỳ này.";
-                    self::notifyBuilding($db, $user, $batchResult['issued_ids'], $sendEmail);
-                    header('Location: ' . Config::url("/manager/invoices/index.php?building_id={$buildingId}&month={$submittedMonth}&year={$submittedYear}"), true, 303);
-                    return null;
-                } else {
-                    $contractId = Form::id($_POST['contract_id'] ?? null);
-                    $discount = Form::text($_POST, 'discount_or_deduction') ?: '0';
-                    $submittedStayDays = Form::text($_POST, 'actual_stay_days');
-                    $stayDays = $submittedStayDays === '' ? null : Form::id($submittedStayDays);
-                    if ($contractId === null) {
-                        throw new DomainException('Chọn hợp đồng cần tính/phát hành.');
-                    }
-                    if (!preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,2})?$/D', $discount)) {
-                        throw new DomainException('Số tiền giảm trừ không hợp lệ.');
-                    }
-
-                    if ($action === 'preview') {
-                        // Tính nháp để hiển thị trước. Lần phát hành sẽ tính lại từ dữ liệu hiện tại.
-                        $preview = self::calculate($db, $user, $buildingId, $contractId, $submittedYear, $submittedMonth, $discount, $stayDays);
-                    } elseif ($action === 'issue_one') {
-                        $dueDate = Form::text($_POST, 'due_date');
-                        $issueResult = self::issue(
-                            $db,
-                            $user,
-                            $buildingId,
-                            $contractId,
-                            $submittedYear,
-                            $submittedMonth,
-                            $discount,
-                            $stayDays,
-                            $dueDate === '' ? null : $dueDate
-                        );
-                        $_SESSION['invoice_notice'] = $issueResult['already_issued']
-                            ? 'Hóa đơn kỳ này đã được phát hành trước đó (đối chiếu về hóa đơn hiện có).'
-                            : 'Đã phát hành hóa đơn mới thành công.';
-                        // Chỉ gửi thông báo tự động khi vừa tạo hóa đơn mới.
-                        if ($sendEmail && !$issueResult['already_issued']) {
-                            $issued = self::findVisible($db, $user, (int) $issueResult['invoice']['id']);
-                            if ($issued !== null) {
-                                self::notifyOne($issued);
-                            }
-                        }
-                        header('Location: ' . Config::url('/manager/invoices/show.php?id=' . $issueResult['invoice']['id']), true, 303);
-                        return null;
-                    } else {
-                        throw new DomainException('Thao tác không hợp lệ.');
-                    }
-                }
-            } catch (DomainException $e) {
-                $errors[] = $e->getMessage();
-                http_response_code(422);
-            }
-        }
-
+    private static function listData(User $user, array $data): array
+    {
+        $db = Database::getConnection();
+        $buildings = $data['buildings'];
+        $buildingId = $data['buildingId'];
+        $building = $data['building'];
+        $showAllPeriods = $data['showAllPeriods'];
+        $month = $data['month'];
+        $year = $data['year'];
+        $status = $data['status'];
+        $preview = $data['preview'];
+        $buildingPreview = $data['buildingPreview'];
+        $errors = $data['errors'];
         // Nạp hợp đồng và hóa đơn để view hiển thị theo bộ lọc đang chọn.
         $contracts = $buildingId === null ? [] : ContractController::inBuilding($db, $user, $buildingId, 'ACTIVE');
         $invoices = $buildingId === null ? [] : self::inBuilding(
@@ -165,29 +216,45 @@ final class InvoiceController
     }
 
     // Kiểm tra phạm vi hóa đơn trước khi lấy chi tiết tiền, phiếu thu và lựa chọn gửi thông báo.
-    public static function show(): ?array
+    public static function show(array $get): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        return self::loadDetails($user, $get);
+    }
+
+    public static function sendInvoice(array $get, array $post): ?array
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        if (!Form::hasValidToken($post)) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực.';
+            return null;
+        }
+
+        $data = self::loadDetails($user, $get);
+        if ($data === null) {
+            return null;
+        }
+        $id = $data['id'];
+        $invoice = $data['invoice'];
+
+        if (Form::text($post, 'action') === 'notify') {
+            self::notifyOne($invoice);
+            header('Location: ' . Config::url('/manager/invoices/show.php?id=' . $id), true, 303);
+            return null;
+        }
+        return $data;
+    }
+
+    private static function loadDetails(User $user, array $get): ?array
+    {
         $db = Database::getConnection();
-        $id = Form::id($_GET['id'] ?? null);
+        $id = Form::id($get['id'] ?? null);
         $invoice = $id === null ? null : self::findVisible($db, $user, $id);
         if ($invoice === null) {
             http_response_code(404);
             echo 'Không tìm thấy hóa đơn trong phạm vi của bạn.';
             return null;
-        }
-
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            if (!Form::hasValidToken()) {
-                http_response_code(403);
-                echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return null;
-            }
-            if (Form::text($_POST, 'action') === 'notify') {
-                self::notifyOne($invoice);
-                header('Location: ' . Config::url('/manager/invoices/show.php?id=' . $id), true, 303);
-                return null;
-            }
         }
 
         $details = self::details($db, $id);
@@ -204,6 +271,7 @@ final class InvoiceController
         $title = 'Hóa đơn ' . $invoice['invoice_code'];
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
         return compact(
+            'id',
             'invoice', 'details', 'payments', 'paymentMethods', 'notice', 'error',
             'listUrl', 'publicUrl', 'fullPublicUrl', 'title', 'dashboardUrl',
         );
@@ -298,11 +366,11 @@ final class InvoiceController
     }
 
     // Xác nhận quyền đối với ID hóa đơn rồi mới lấy chi tiết, ảnh và mã thanh toán.
-    public static function tenantInvoice(): ?array
+    public static function tenantInvoice(array $get): ?array
     {
         $user = AuthMiddleware::requireRole('tenant');
         $db = Database::getConnection();
-        $id = Form::id($_GET['id'] ?? null);
+        $id = Form::id($get['id'] ?? null);
         $invoice = $id === null ? null : self::findVisible($db, $user, $id);
         if ($invoice === null) {
             http_response_code(404);

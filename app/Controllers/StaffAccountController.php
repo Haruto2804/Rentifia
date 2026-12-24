@@ -11,58 +11,74 @@ final class StaffAccountController
     public static function index(): ?array
     {
         $admin = AuthMiddleware::requireRole('admin');
+        return self::loadPage($admin);
+    }
+
+    public static function createStaff(array $post): ?array
+    {
+        $admin = AuthMiddleware::requireRole('admin');
+        $data = self::loadPage($admin);
+        $staffUrl = $data['staffUrl'];
+        $token = $data['token'];
+        $errors = $data['errors'];
+        $values = $data['values'];
+
+        $submittedToken = self::field($post, 'csrf_token');
+        if (!hash_equals($token, $submittedToken)) {
+            http_response_code(403);
+            $errors[] = 'Phiên biểu mẫu đã hết hiệu lực. Vui lòng gửi lại.';
+        } else {
+            $values = [
+                'username' => strtolower(trim(self::field($post, 'username'))),
+                'email' => strtolower(trim(self::field($post, 'email'))),
+                'role' => self::field($post, 'role'),
+            ];
+            $password = self::field($post, 'password');
+            $errors = self::validate($values, $password);
+
+            if (!$errors) {
+                $accounts = new UserController();
+                if (self::alreadyExists($accounts, $values)) {
+                    $errors[] = 'Tên đăng nhập hoặc email đã được sử dụng.';
+                } else {
+                    $user = (new User())
+                        ->setUsername($values['username'])
+                        ->setPasswordHash(password_hash($password, PASSWORD_DEFAULT))
+                        ->setEmail($values['email'])
+                        ->setRole($values['role']);
+                    if ($accounts->addUser($user)) {
+                        unset($_SESSION['staff_account_csrf']);
+                        $_SESSION['staff_account_notice'] = 'Đã cấp tài khoản ' . $values['username'] . '.';
+                        header('Location: ' . $staffUrl, true, 303);
+                        return null;
+                    }
+
+                    if (self::alreadyExists($accounts, $values)) {
+                        $errors[] = 'Tên đăng nhập hoặc email đã được sử dụng.';
+                    } else {
+                        http_response_code(500);
+                        $errors[] = 'Chưa thể lưu tài khoản. Vui lòng thử lại.';
+                    }
+                }
+            }
+
+            if (http_response_code() !== 500) {
+                http_response_code(422);
+            }
+        }
+        $data['values'] = $values;
+        $data['errors'] = $errors;
+        return $data;
+    }
+
+    private static function loadPage(User $admin): array
+    {
         $staffUrl = Config::url('/admin/users/index.php');
         $token = $_SESSION['staff_account_csrf'] ??= bin2hex(random_bytes(32));
         $notice = $_SESSION['staff_account_notice'] ?? '';
         unset($_SESSION['staff_account_notice']);
         $errors = [];
         $values = ['username' => '', 'email' => '', 'role' => 'manager'];
-
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            $submittedToken = self::field('csrf_token');
-            if (!hash_equals($token, $submittedToken)) {
-                http_response_code(403);
-                $errors[] = 'Phiên biểu mẫu đã hết hiệu lực. Vui lòng gửi lại.';
-            } else {
-                $values = [
-                    'username' => strtolower(trim(self::field('username'))),
-                    'email' => strtolower(trim(self::field('email'))),
-                    'role' => self::field('role'),
-                ];
-                $password = self::field('password');
-                $errors = self::validate($values, $password);
-
-                if (!$errors) {
-                    $accounts = new UserController();
-                    if (self::alreadyExists($accounts, $values)) {
-                        $errors[] = 'Tên đăng nhập hoặc email đã được sử dụng.';
-                    } else {
-                        $user = (new User())
-                            ->setUsername($values['username'])
-                            ->setPasswordHash(password_hash($password, PASSWORD_DEFAULT))
-                            ->setEmail($values['email'])
-                            ->setRole($values['role']);
-                        if ($accounts->addUser($user)) {
-                            unset($_SESSION['staff_account_csrf']);
-                            $_SESSION['staff_account_notice'] = 'Đã cấp tài khoản ' . $values['username'] . '.';
-                            header('Location: ' . $staffUrl, true, 303);
-                            return null;
-                        }
-
-                        if (self::alreadyExists($accounts, $values)) {
-                            $errors[] = 'Tên đăng nhập hoặc email đã được sử dụng.';
-                        } else {
-                            http_response_code(500);
-                            $errors[] = 'Chưa thể lưu tài khoản. Vui lòng thử lại.';
-                        }
-                    }
-                }
-
-                if (http_response_code() !== 500) {
-                    http_response_code(422);
-                }
-            }
-        }
 
         $title = 'Cấp tài khoản nhân sự';
         $dashboardUrl = AuthMiddleware::dashboardUrl($admin->getRole());
@@ -73,9 +89,9 @@ final class StaffAccountController
     }
 
     // Chỉ nhận chuỗi từ POST để một trường bị gửi thành mảng không lọt vào kiểm tra đăng ký.
-    private static function field(string $key): string
+    private static function field(array $post, string $key): string
     {
-        $value = $_POST[$key] ?? '';
+        $value = $post[$key] ?? '';
         return is_string($value) ? $value : '';
     }
 

@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/RoomController.php';
-$data = RoomController::edit();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = RoomController::saveRoom($_GET, $_POST);
+} else {
+    $data = RoomController::edit($_GET);
+}
 if ($data === null) {
     return;
 }
@@ -26,6 +31,7 @@ require __DIR__ . '/../../layouts/header.php';
 <?php if (!$floors): ?>
     <p class="panel">Tòa nhà chưa có tầng. Thêm tầng trước khi tạo phòng.</p>
 <?php else: ?>
+    <!-- Gửi POST về chính trang này, giữ nguyên tham số trên URL. -->
     <form class="panel management-form" method="post">
         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
         <label for="room-floor">Tầng</label>

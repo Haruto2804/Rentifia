@@ -14,21 +14,21 @@ require_once __DIR__ . '/TenantController.php';
 final class ContractController
 {
     // Chọn tòa nhà rồi lấy đúng các hợp đồng trong phạm vi của phiên làm việc.
-    public static function index(): ?array
+    public static function index(array $get): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
-        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
+        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($get['building_id'] ?? null), isset($get['building_id']));
         $buildings = $buildingContext['buildings'];
         $buildingId = $buildingContext['building_id'];
         $building = $buildingContext['building'];
-        if (isset($_GET['building_id']) && $building === null) {
+        if (isset($get['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
             return null;
         }
 
-        $status = strtoupper(Form::text($_GET, 'status'));
+        $status = strtoupper(Form::text($get, 'status'));
         $status = isset(self::STATUSES[$status]) ? $status : '';
         $contracts = $buildingId === null ? [] : self::inBuilding($db, $user, $buildingId, $status);
 
@@ -43,11 +43,92 @@ final class ContractController
     }
 
     // Xác minh phòng, người đại diện và dữ liệu bàn giao trước khi gửi yêu cầu lập hợp đồng.
-    public static function createForm(): ?array
+    public static function createForm(array $get): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        return self::loadCreateForm($user, $get);
+    }
+
+    public static function createContract(array $get, array $post): ?array
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        if (!Form::hasValidToken($post)) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
+            return null;
+        }
+
+        $data = self::loadCreateForm($user, $get);
+        if ($data === null) {
+            return null;
+        }
         $db = Database::getConnection();
-        $buildingId = Form::id($_GET['building_id'] ?? null);
+        $buildingId = $data['buildingId'];
+        $values = $data['values'];
+
+        foreach (array_keys($values) as $field) {
+            $values[$field] = Form::text($post, $field);
+        }
+        $values['record_deposit'] = isset($post['record_deposit']) ? '1' : '';
+
+        $roomId = Form::id($values['room_id']);
+        $repId = Form::id($values['representative_id']);
+        $errors = self::validateCreate($values, $roomId, $repId);
+        if (!$errors) {
+            try {
+                $depositReceipt = null;
+                if ($values['record_deposit'] === '1' && (float) $values['deposit_amount'] > 0) {
+                    $depositReceipt = [
+                        'amount' => $values['deposit_amount'],
+                        'payment_method' => $values['deposit_method'] ?: 'CASH',
+                        'note' => $values['deposit_note'],
+                    ];
+                }
+                $contractId = self::create($db, $user, $buildingId, [
+                    'room_id' => $roomId,
+                    'representative_id' => $repId,
+                    'contract_code' => $values['contract_code'],
+                    'start_date' => $values['start_date'],
+                    'end_date' => $values['end_date'] === '' ? null : $values['end_date'],
+                    'agreed_rent_price' => $values['agreed_rent_price'],
+                    'deposit_amount' => $values['deposit_amount'],
+                    'initial_electric_index' => (int) $values['initial_electric_index'],
+                    'initial_water_index' => (int) $values['initial_water_index'],
+                    'status' => $values['status'],
+                ], $depositReceipt);
+                $selectedServices = $post['services'] ?? [];
+                if (is_array($selectedServices)) {
+                    foreach ($selectedServices as $sidRaw => $svcInput) {
+                        $sid = Form::id($sidRaw);
+                        if ($sid !== null && is_array($svcInput) && !empty($svcInput['enabled'])) {
+                            $qty = Form::id($svcInput['quantity'] ?? 1) ?? 1;
+                            ServiceController::registerForContract($db, $user, $buildingId, $contractId, $sid, $qty);
+                        }
+                    }
+                }
+                $_SESSION['contract_notice'] = 'Đã lập hợp đồng và đồng bộ trạng thái phòng.';
+                header('Location: ' . Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $contractId), true, 303);
+                return null;
+            } catch (DomainException $e) {
+                $errors['details'] = $e->getMessage();
+            } catch (PDOException $e) {
+                if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
+                    $errors['contract_code'] = 'Mã hợp đồng đã tồn tại.';
+                } else {
+                    throw $e;
+                }
+            }
+        }
+        http_response_code(422);
+        $data['values'] = $values;
+        $data['errors'] = $errors;
+        return $data;
+    }
+
+    private static function loadCreateForm(User $user, array $get): ?array
+    {
+        $db = Database::getConnection();
+        $buildingId = Form::id($get['building_id'] ?? null);
         $building = $buildingId === null ? null : (BuildingController::visible($db, $user, $buildingId)[0] ?? null);
         if ($building === null) {
             http_response_code(404);
@@ -78,7 +159,7 @@ final class ContractController
             ];
         }
 
-        $preferredRoom = Form::id($_GET['room_id'] ?? null);
+        $preferredRoom = Form::id($get['room_id'] ?? null);
         $roomMap = [];
         foreach ($rooms as $r) {
             $roomMap[(int) $r['id']] = $r;
@@ -103,68 +184,6 @@ final class ContractController
         ];
         $errors = [];
 
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            if (!Form::hasValidToken()) {
-                http_response_code(403);
-                echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return null;
-            }
-            foreach (array_keys($values) as $field) {
-                $values[$field] = Form::text($_POST, $field);
-            }
-            $values['record_deposit'] = isset($_POST['record_deposit']) ? '1' : '';
-
-            $roomId = Form::id($values['room_id']);
-            $repId = Form::id($values['representative_id']);
-            $errors = self::validateCreate($values, $roomId, $repId);
-            if (!$errors) {
-                try {
-                    $depositReceipt = null;
-                    if ($values['record_deposit'] === '1' && (float) $values['deposit_amount'] > 0) {
-                        $depositReceipt = [
-                            'amount' => $values['deposit_amount'],
-                            'payment_method' => $values['deposit_method'] ?: 'CASH',
-                            'note' => $values['deposit_note'],
-                        ];
-                    }
-                    $contractId = self::create($db, $user, $buildingId, [
-                        'room_id' => $roomId,
-                        'representative_id' => $repId,
-                        'contract_code' => $values['contract_code'],
-                        'start_date' => $values['start_date'],
-                        'end_date' => $values['end_date'] === '' ? null : $values['end_date'],
-                        'agreed_rent_price' => $values['agreed_rent_price'],
-                        'deposit_amount' => $values['deposit_amount'],
-                        'initial_electric_index' => (int) $values['initial_electric_index'],
-                        'initial_water_index' => (int) $values['initial_water_index'],
-                        'status' => $values['status'],
-                    ], $depositReceipt);
-                    $selectedServices = $_POST['services'] ?? [];
-                    if (is_array($selectedServices)) {
-                        foreach ($selectedServices as $sidRaw => $svcInput) {
-                            $sid = Form::id($sidRaw);
-                            if ($sid !== null && is_array($svcInput) && !empty($svcInput['enabled'])) {
-                                $qty = Form::id($svcInput['quantity'] ?? 1) ?? 1;
-                                ServiceController::registerForContract($db, $user, $buildingId, $contractId, $sid, $qty);
-                            }
-                        }
-                    }
-                    $_SESSION['contract_notice'] = 'Đã lập hợp đồng và đồng bộ trạng thái phòng.';
-                    header('Location: ' . Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $contractId), true, 303);
-                    return null;
-                } catch (DomainException $e) {
-                    $errors['details'] = $e->getMessage();
-                } catch (PDOException $e) {
-                    if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
-                        $errors['contract_code'] = 'Mã hợp đồng đã tồn tại.';
-                    } else {
-                        throw $e;
-                    }
-                }
-            }
-            http_response_code(422);
-        }
-
         $listUrl = Config::url('/manager/contracts/index.php?building_id=' . $buildingId);
         $title = 'Lập hợp đồng mới';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
@@ -176,12 +195,119 @@ final class ContractController
     }
 
     // Mở chi tiết hợp đồng và phân biệt kích hoạt, thu cọc, gia hạn, thanh lý hoặc xử lý người ở ghép.
-    public static function show(): ?array
+    public static function show(array $get): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        return self::loadDetails($user, $get);
+    }
+
+    public static function updateContract(array $get, array $post): ?array
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        if (!Form::hasValidToken($post)) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
+            return null;
+        }
+
+        $data = self::loadDetails($user, $get);
+        if ($data === null) {
+            return null;
+        }
         $db = Database::getConnection();
-        $buildingId = Form::id($_GET['building_id'] ?? null);
-        $id = Form::id($_GET['id'] ?? null);
+        $buildingId = $data['buildingId'];
+        $id = $data['id'];
+        $contract = $data['contract'];
+        $errors = $data['errors'];
+
+        $action = Form::text($post, 'action');
+        try {
+            if ($action === 'activate') {
+                self::activate($db, $user, $buildingId, $id);
+                $_SESSION['contract_notice'] = 'Đã kích hoạt hợp đồng và chuyển phòng sang Đang thuê.';
+            } elseif ($action === 'add_member') {
+                $tenantId = Form::id($post['tenant_id'] ?? null);
+                if ($tenantId === null) {
+                    throw new DomainException('Chọn hồ sơ cư dân để thêm vào phòng.');
+                }
+                self::addMember($db, $user, $buildingId, $id, $tenantId);
+                $_SESSION['contract_notice'] = 'Đã thêm thành viên vào hợp đồng.';
+            } elseif ($action === 'remove_member') {
+                $tenantId = Form::id($post['tenant_id'] ?? null);
+                if ($tenantId === null) {
+                    throw new DomainException('Mã cư dân không hợp lệ.');
+                }
+                self::removeMember($db, $user, $buildingId, $id, $tenantId);
+                $_SESSION['contract_notice'] = 'Đã cập nhật rời phòng cho thành viên.';
+            } elseif ($action === 'renew') {
+                $newEndDate = Form::text($post, 'new_end_date');
+                $newRentPrice = Form::text($post, 'new_rent_price');
+                if (!self::isValidDate($newEndDate)) {
+                    throw new DomainException('Nhập ngày kết thúc gia hạn hợp lệ (YYYY-MM-DD).');
+                }
+                if ($newRentPrice !== '' && !self::isDecimal($newRentPrice)) {
+                    throw new DomainException('Giá thuê mới không hợp lệ.');
+                }
+                self::renew($db, $user, $buildingId, $id, $newEndDate, $newRentPrice === '' ? null : $newRentPrice);
+                $_SESSION['contract_notice'] = 'Đã gia hạn hợp đồng.';
+            } elseif ($action === 'terminate') {
+                $terminatedAt = Form::text($post, 'terminated_at') ?: date('Y-m-d');
+                $deduction = Form::text($post, 'deposit_deduction_amount') ?: '0';
+                $note = Form::text($post, 'termination_note');
+                if (!self::isValidDate($terminatedAt)) {
+                    throw new DomainException('Ngày thanh lý không hợp lệ.');
+                }
+                if (!self::isDecimal($deduction)) {
+                    throw new DomainException('Số tiền khấu trừ cọc không hợp lệ.');
+                }
+                self::terminate($db, $user, $buildingId, $id, $terminatedAt, $deduction, $note);
+                $archiveMsg = '';
+                if (!empty($post['archive_on_terminate'])) {
+                    try {
+                        TenantController::archive($db, $user, $buildingId, (int) $contract['representative_id']);
+                        $archiveMsg = ' Đã lưu trữ hồ sơ người đại diện và khóa tài khoản liên kết.';
+                    } catch (DomainException $e) {
+                        $archiveMsg = ' (' . $e->getMessage() . ')';
+                    }
+                }
+                $_SESSION['contract_notice'] = 'Đã thanh lý hợp đồng và cập nhật trạng thái phòng.' . $archiveMsg;
+            } elseif ($action === 'record_deposit') {
+                $amount = Form::text($post, 'amount');
+                $method = strtoupper(Form::text($post, 'payment_method') ?: 'CASH');
+                $txRef = Form::text($post, 'transaction_ref');
+                $note = Form::text($post, 'note');
+                if (!self::isDecimal($amount) || (float) $amount <= 0) {
+                    throw new DomainException('Số tiền biên nhận cọc phải lớn hơn 0.');
+                }
+                if (!in_array($method, ['CASH', 'BANK_TRANSFER'], true)) {
+                    throw new DomainException('Phương thức thanh toán không hợp lệ.');
+                }
+                self::recordDeposit($db, $user, $buildingId, $id, [
+                    'amount' => $amount,
+                    'payment_method' => $method,
+                    'transaction_ref' => $txRef,
+                    'note' => $note,
+                ]);
+                $_SESSION['contract_notice'] = 'Đã lưu biên nhận cọc hợp đồng.';
+            } else {
+                throw new DomainException('Thao tác không hợp lệ.');
+            }
+
+            header('Location: ' . Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $id), true, 303);
+            return null;
+        } catch (DomainException $e) {
+            $errors[] = $e->getMessage();
+            http_response_code(422);
+        }
+        $data['errors'] = $errors;
+        return $data;
+    }
+
+    private static function loadDetails(User $user, array $get): ?array
+    {
+        $db = Database::getConnection();
+        $buildingId = Form::id($get['building_id'] ?? null);
+        $id = Form::id($get['id'] ?? null);
         $building = $buildingId === null ? null : (BuildingController::visible($db, $user, $buildingId)[0] ?? null);
         $contract = $building === null || $id === null ? null : (self::inBuilding($db, $user, $buildingId, '', $id)[0] ?? null);
         if ($contract === null) {
@@ -191,92 +317,6 @@ final class ContractController
         }
 
         $errors = [];
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            if (!Form::hasValidToken()) {
-                http_response_code(403);
-                echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return null;
-            }
-            $action = Form::text($_POST, 'action');
-            try {
-                if ($action === 'activate') {
-                    self::activate($db, $user, $buildingId, $id);
-                    $_SESSION['contract_notice'] = 'Đã kích hoạt hợp đồng và chuyển phòng sang Đang thuê.';
-                } elseif ($action === 'add_member') {
-                    $tenantId = Form::id($_POST['tenant_id'] ?? null);
-                    if ($tenantId === null) {
-                        throw new DomainException('Chọn hồ sơ cư dân để thêm vào phòng.');
-                    }
-                    self::addMember($db, $user, $buildingId, $id, $tenantId);
-                    $_SESSION['contract_notice'] = 'Đã thêm thành viên vào hợp đồng.';
-                } elseif ($action === 'remove_member') {
-                    $tenantId = Form::id($_POST['tenant_id'] ?? null);
-                    if ($tenantId === null) {
-                        throw new DomainException('Mã cư dân không hợp lệ.');
-                    }
-                    self::removeMember($db, $user, $buildingId, $id, $tenantId);
-                    $_SESSION['contract_notice'] = 'Đã cập nhật rời phòng cho thành viên.';
-                } elseif ($action === 'renew') {
-                    $newEndDate = Form::text($_POST, 'new_end_date');
-                    $newRentPrice = Form::text($_POST, 'new_rent_price');
-                    if (!self::isValidDate($newEndDate)) {
-                        throw new DomainException('Nhập ngày kết thúc gia hạn hợp lệ (YYYY-MM-DD).');
-                    }
-                    if ($newRentPrice !== '' && !self::isDecimal($newRentPrice)) {
-                        throw new DomainException('Giá thuê mới không hợp lệ.');
-                    }
-                    self::renew($db, $user, $buildingId, $id, $newEndDate, $newRentPrice === '' ? null : $newRentPrice);
-                    $_SESSION['contract_notice'] = 'Đã gia hạn hợp đồng.';
-                } elseif ($action === 'terminate') {
-                    $terminatedAt = Form::text($_POST, 'terminated_at') ?: date('Y-m-d');
-                    $deduction = Form::text($_POST, 'deposit_deduction_amount') ?: '0';
-                    $note = Form::text($_POST, 'termination_note');
-                    if (!self::isValidDate($terminatedAt)) {
-                        throw new DomainException('Ngày thanh lý không hợp lệ.');
-                    }
-                    if (!self::isDecimal($deduction)) {
-                        throw new DomainException('Số tiền khấu trừ cọc không hợp lệ.');
-                    }
-                    self::terminate($db, $user, $buildingId, $id, $terminatedAt, $deduction, $note);
-                    $archiveMsg = '';
-                    if (!empty($_POST['archive_on_terminate'])) {
-                        try {
-                            TenantController::archive($db, $user, $buildingId, (int) $contract['representative_id']);
-                            $archiveMsg = ' Đã lưu trữ hồ sơ người đại diện và khóa tài khoản liên kết.';
-                        } catch (DomainException $e) {
-                            $archiveMsg = ' (' . $e->getMessage() . ')';
-                        }
-                    }
-                    $_SESSION['contract_notice'] = 'Đã thanh lý hợp đồng và cập nhật trạng thái phòng.' . $archiveMsg;
-                } elseif ($action === 'record_deposit') {
-                    $amount = Form::text($_POST, 'amount');
-                    $method = strtoupper(Form::text($_POST, 'payment_method') ?: 'CASH');
-                    $txRef = Form::text($_POST, 'transaction_ref');
-                    $note = Form::text($_POST, 'note');
-                    if (!self::isDecimal($amount) || (float) $amount <= 0) {
-                        throw new DomainException('Số tiền biên nhận cọc phải lớn hơn 0.');
-                    }
-                    if (!in_array($method, ['CASH', 'BANK_TRANSFER'], true)) {
-                        throw new DomainException('Phương thức thanh toán không hợp lệ.');
-                    }
-                    self::recordDeposit($db, $user, $buildingId, $id, [
-                        'amount' => $amount,
-                        'payment_method' => $method,
-                        'transaction_ref' => $txRef,
-                        'note' => $note,
-                    ]);
-                    $_SESSION['contract_notice'] = 'Đã lưu biên nhận cọc hợp đồng.';
-                } else {
-                    throw new DomainException('Thao tác không hợp lệ.');
-                }
-
-                header('Location: ' . Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $id), true, 303);
-                return null;
-            } catch (DomainException $e) {
-                $errors[] = $e->getMessage();
-                http_response_code(422);
-            }
-        }
 
         $members = self::members($db, $id);
         $deposits = self::deposits($db, $id);

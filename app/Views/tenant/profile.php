@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../Controllers/TenantController.php';
-$data = TenantController::profile();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = TenantController::updateProfile($_POST);
+} else {
+    $data = TenantController::profile();
+}
 if ($data === null) {
     return;
 }
@@ -25,6 +30,7 @@ require __DIR__ . '/../layouts/header.php';
     <?php if (isset($errors['details'])): ?>
         <p class="feedback feedback-error" role="alert"><?= $escape($errors['details']) ?></p>
     <?php endif; ?>
+    <!-- Gửi POST về chính trang này, giữ nguyên tham số trên URL. -->
     <form class="panel management-form" method="post">
         <h2>Thông tin liên hệ</h2>
         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">

@@ -4,7 +4,13 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/BuildingController.php';
-$data = BuildingController::edit();
+
+$id = $_GET['id'] ?? null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = BuildingController::saveBuilding($id, $_POST);
+} else {
+    $data = BuildingController::edit($id);
+}
 if ($data === null) {
     return;
 }
@@ -33,6 +39,7 @@ $listUrl = url('/admin/buildings/index.php');
         <?php foreach ($errors as $error): ?><li><?= $escape($error) ?></li><?php endforeach; ?>
     </ul>
 <?php endif; ?>
+<!-- Gửi POST về chính trang này, giữ nguyên tham số trên URL. -->
 <form class="panel management-form" method="post">
     <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
     <label for="building-name">Tên tòa nhà</label>

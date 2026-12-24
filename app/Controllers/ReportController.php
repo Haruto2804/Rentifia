@@ -9,22 +9,22 @@ require_once __DIR__ . '/BuildingController.php';
 final class ReportController
 {
     // Dùng bộ lọc kỳ và tòa nhà để lấy số liệu vận hành từ ReportController.
-    public static function index(): ?array
+    public static function index(array $get): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
         $buildings = BuildingController::visible($db, $user);
-        $buildingId = isset($_GET['building_id']) && $_GET['building_id'] !== ''
-            ? Form::id($_GET['building_id'])
+        $buildingId = isset($get['building_id']) && $get['building_id'] !== ''
+            ? Form::id($get['building_id'])
             : null;
-        if (isset($_GET['building_id']) && $_GET['building_id'] !== '' && ($buildingId === null || !BuildingController::visible($db, $user, $buildingId))) {
+        if (isset($get['building_id']) && $get['building_id'] !== '' && ($buildingId === null || !BuildingController::visible($db, $user, $buildingId))) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
             return null;
         }
 
-        $year = isset($_GET['year']) && $_GET['year'] !== '' ? Form::id($_GET['year']) : null;
-        $month = isset($_GET['month']) && $_GET['month'] !== '' ? Form::id($_GET['month']) : null;
+        $year = isset($get['year']) && $get['year'] !== '' ? Form::id($get['year']) : null;
+        $month = isset($get['month']) && $get['month'] !== '' ? Form::id($get['month']) : null;
         if ($month !== null && ($month < 1 || $month > 12)) {
             $month = null;
         }

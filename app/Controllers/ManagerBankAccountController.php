@@ -13,31 +13,46 @@ final class ManagerBankAccountController
     public static function show(): ?array
     {
         $manager = AuthMiddleware::requireRole('manager');
+        return self::loadDetails($manager);
+    }
+
+    public static function saveAccount(array $post): ?array
+    {
+        $manager = AuthMiddleware::requireRole('manager');
+        if (!Form::hasValidToken($post)) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực.';
+            return null;
+        }
+
+        $data = self::loadDetails($manager);
+        $db = Database::getConnection();
+
+        $values = [
+            'bank_id' => Form::text($post, 'bank_id'),
+            'bank_account_no' => Form::text($post, 'bank_account_no'),
+            'bank_account_name' => mb_strtoupper(Form::text($post, 'bank_account_name'), 'UTF-8'),
+        ];
+        try {
+            self::save($db, $manager, $values);
+            $_SESSION['bank_account_notice'] = 'Đã lưu tài khoản nhận tiền.';
+            header('Location: ' . Config::url('/manager/bank-account.php'), true, 303);
+            return null;
+        } catch (DomainException $e) {
+            $error = $e->getMessage();
+            http_response_code(422);
+        }
+        $data['values'] = $values;
+        $data['error'] = $error;
+        return $data;
+    }
+
+    private static function loadDetails(User $manager): array
+    {
         $db = Database::getConnection();
         $account = self::current($db, (int) $manager->getId());
         $values = $account ?? ['bank_id' => '', 'bank_account_no' => '', 'bank_account_name' => ''];
         $error = '';
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            if (!Form::hasValidToken()) {
-                http_response_code(403);
-                echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return null;
-            }
-            $values = [
-                'bank_id' => Form::text($_POST, 'bank_id'),
-                'bank_account_no' => Form::text($_POST, 'bank_account_no'),
-                'bank_account_name' => mb_strtoupper(Form::text($_POST, 'bank_account_name'), 'UTF-8'),
-            ];
-            try {
-                self::save($db, $manager, $values);
-                $_SESSION['bank_account_notice'] = 'Đã lưu tài khoản nhận tiền.';
-                header('Location: ' . Config::url('/manager/bank-account.php'), true, 303);
-                return null;
-            } catch (DomainException $e) {
-                $error = $e->getMessage();
-                http_response_code(422);
-            }
-        }
 
         $notice = $_SESSION['bank_account_notice'] ?? '';
         unset($_SESSION['bank_account_notice']);

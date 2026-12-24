@@ -12,39 +12,56 @@ final class TenantLinkController
     public static function index(): ?array
     {
         AuthMiddleware::requireRole('admin');
+        return self::loadPage();
+    }
+
+    public static function linkTenant(array $post): ?array
+    {
+        AuthMiddleware::requireRole('admin');
+        if (!Form::hasValidToken($post)) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
+            return null;
+        }
+
+        $data = self::loadPage();
+        $db = Database::getConnection();
+        $url = $data['url'];
+        $errors = $data['errors'];
+
+        $tenantId = Form::id($post['tenant_id'] ?? null);
+        $userId = Form::id($post['user_id'] ?? null);
+        if ($tenantId === null || $userId === null) {
+            $errors[] = 'Chọn hồ sơ cư dân và tài khoản Tenant cần liên kết.';
+        } else {
+            try {
+                TenantController::linkAccount($db, $tenantId, $userId);
+                $_SESSION['tenant_link_notice'] = 'Đã liên kết hồ sơ với tài khoản Tenant.';
+                header('Location: ' . $url, true, 303);
+                return null;
+            } catch (DomainException $failure) {
+                $errors[] = $failure->getMessage();
+            } catch (PDOException $failure) {
+                if ((int) ($failure->errorInfo[1] ?? 0) !== 1062) {
+                    throw $failure;
+                }
+                $errors[] = 'Tài khoản Tenant đã liên kết với hồ sơ khác.';
+            }
+        }
+        http_response_code(422);
+        $data['tenantId'] = $tenantId;
+        $data['userId'] = $userId;
+        $data['errors'] = $errors;
+        return $data;
+    }
+
+    private static function loadPage(): array
+    {
         $db = Database::getConnection();
         $url = Config::url('/admin/tenant-links/index.php');
         $errors = [];
         $tenantId = null;
         $userId = null;
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            if (!Form::hasValidToken()) {
-                http_response_code(403);
-                echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return null;
-            }
-
-            $tenantId = Form::id($_POST['tenant_id'] ?? null);
-            $userId = Form::id($_POST['user_id'] ?? null);
-            if ($tenantId === null || $userId === null) {
-                $errors[] = 'Chọn hồ sơ cư dân và tài khoản Tenant cần liên kết.';
-            } else {
-                try {
-                    TenantController::linkAccount($db, $tenantId, $userId);
-                    $_SESSION['tenant_link_notice'] = 'Đã liên kết hồ sơ với tài khoản Tenant.';
-                    header('Location: ' . $url, true, 303);
-                    return null;
-                } catch (DomainException $failure) {
-                    $errors[] = $failure->getMessage();
-                } catch (PDOException $failure) {
-                    if ((int) ($failure->errorInfo[1] ?? 0) !== 1062) {
-                        throw $failure;
-                    }
-                    $errors[] = 'Tài khoản Tenant đã liên kết với hồ sơ khác.';
-                }
-            }
-            http_response_code(422);
-        }
 
         $profiles = $db->query('SELECT t.id, t.full_name, RIGHT(t.cccd, 4) AS cccd_tail, t.user_id, u.username
             FROM tenants t LEFT JOIN users u ON u.id = t.user_id ORDER BY t.full_name, t.id')->fetchAll();

@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/InvoiceController.php';
-$data = InvoiceController::index();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = InvoiceController::processInvoices($_GET, $_POST);
+} else {
+    $data = InvoiceController::index($_GET);
+}
 if ($data === null) {
     return;
 }
@@ -54,6 +59,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
             <a class="secondary-button" href="<?= $escape(url("/manager/invoices/index.php?building_id={$buildingId}&period=all" . ($status !== '' ? '&status=' . $status : ''))) ?>">Xem tất cả kỳ</a>
         </form>
 
+        <!-- Gửi POST về chính trang này, giữ nguyên tham số trên URL. -->
         <form class="filter-form" method="post">
             <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
             <input type="hidden" name="billing_month" value="<?= $month ?>">

@@ -4,7 +4,12 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/UtilityReadingController.php';
-$data = UtilityReadingController::adjustForm();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = UtilityReadingController::adjustReading($_GET, $_POST, $_FILES);
+} else {
+    $data = UtilityReadingController::adjustForm($_GET);
+}
 if ($data === null) {
     return;
 }
@@ -26,6 +31,7 @@ require __DIR__ . '/../../layouts/header.php';
     <p>Phòng <strong><?= $escape($reading['room_code']) ?></strong> · Hợp đồng <strong><?= $escape($reading['contract_code']) ?></strong> · Kỳ <?= (int) $reading['billing_month'] ?>/<?= (int) $reading['billing_year'] ?></p>
     <p>Chỉ số cũ: Điện <strong><?= (int) $reading['electric_old'] ?></strong> · Nước <strong><?= (int) $reading['water_old'] ?></strong></p>
 
+    <!-- Gửi POST về chính trang này, giữ nguyên tham số trên URL. -->
     <form class="management-form" method="post" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="<?= $escape(Form::token()) ?>">
         <label>Chỉ số điện mới <input name="electric_new" type="number" min="<?= (int) $reading['electric_old'] ?>" required value="<?= $escape($values['electric_new']) ?>"></label>

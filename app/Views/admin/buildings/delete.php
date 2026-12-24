@@ -4,7 +4,13 @@ require_once __DIR__ . '/../../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/BuildingController.php';
-$data = BuildingController::confirmDelete();
+
+$id = $_GET['id'] ?? null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = BuildingController::deleteBuilding($id, $_POST);
+} else {
+    $data = BuildingController::confirmDelete($id);
+}
 if ($data === null) {
     return;
 }

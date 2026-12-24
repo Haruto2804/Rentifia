@@ -27,14 +27,102 @@ final class BuildingController
         );
     }
 
-    // GET mở biểu mẫu. POST kiểm tra mã chống giả mạo và lưu cả thông tin tòa nhà lẫn thay đổi tầng.
-    public static function edit(): ?array
+    // GET đọc thông tin hiện tại để điền biểu mẫu.
+    public static function edit(mixed $rawId): ?array
     {
         $admin = AuthMiddleware::requireRole('admin');
+        return self::loadForm($admin, $rawId);
+    }
+
+    // POST lấy mã tòa nhà từ URL và các trường người dùng nhập từ biểu mẫu.
+    public static function saveBuilding(mixed $rawId, array $post): ?array
+    {
+        $admin = AuthMiddleware::requireRole('admin');
+        if (!Form::hasValidToken($post)) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
+            return null;
+        }
+
+        $data = self::loadForm($admin, $rawId);
+        if ($data === null) {
+            return null;
+        }
         $db = Database::getConnection();
-        $id = Form::id($_GET['id'] ?? null);
+        $id = $data['id'];
+        $floorNames = $data['floorNames'];
+
+        $values = [
+            'name' => Form::text($post, 'name'),
+            'address' => Form::text($post, 'address'),
+            'manager_id' => Form::text($post, 'manager_id'),
+            'bank_id' => Form::text($post, 'bank_id'),
+            'bank_account_no' => Form::text($post, 'bank_account_no'),
+            'bank_account_name' => mb_strtoupper(Form::text($post, 'bank_account_name'), 'UTF-8'),
+        ];
+        $submitted = $post['floors'] ?? [];
+        $submittedNew = $post['new_floors'] ?? [];
+        $submittedRemoved = $post['remove_floors'] ?? [];
+        if (!is_array($submitted) || !is_array($submittedNew) || !is_array($submittedRemoved)) {
+            http_response_code(422);
+            echo 'Dữ liệu tầng không hợp lệ.';
+            return null;
+        }
+        foreach ($floorNames as $floorId => $name) {
+            if (array_key_exists($floorId, $submitted)) {
+                $floorNames[$floorId] = Form::text($submitted, (string) $floorId);
+            }
+        }
+        $newFloors = array_values(array_map(
+            static fn($name) => is_string($name) ? trim($name) : '',
+            $submittedNew
+        ));
+        $removed = array_values(array_filter(array_map([Form::class, 'id'], $submittedRemoved), static fn($id) => $id !== null));
+
+        $managerId = Form::id($values['manager_id']);
+        $errors = self::validate($values, $managerId, $floorNames, $newFloors, $removed);
+        if (!$errors) {
+            try {
+                $saved = self::save($db, $admin, $id, [
+                    'name' => $values['name'],
+                    'address' => $values['address'],
+                    'manager_id' => $managerId,
+                    'bank_id' => $values['bank_id'] === '' ? null : $values['bank_id'],
+                    'bank_account_no' => $values['bank_account_no'] === '' ? null : $values['bank_account_no'],
+                    'bank_account_name' => $values['bank_account_name'] === '' ? null : $values['bank_account_name'],
+                ], $floorNames, array_values(array_filter($newFloors, static fn ($name) => $name !== '')), $removed);
+                if ($id === null && isset($post['seed_default_services'])) {
+                    foreach ([
+                        ['name' => 'Điện sinh hoạt', 'calc_type' => 'METER', 'current_price' => '3500.00', 'unit' => 'kWh', 'is_active' => 1],
+                        ['name' => 'Nước máy', 'calc_type' => 'METER', 'current_price' => '18000.00', 'unit' => 'm3', 'is_active' => 1],
+                        ['name' => 'Internet & Rác', 'calc_type' => 'FIXED_ROOM', 'current_price' => '150000.00', 'unit' => 'Phòng/Tháng', 'is_active' => 1],
+                        ['name' => 'Giữ xe máy', 'calc_type' => 'PER_UNIT', 'current_price' => '120000.00', 'unit' => 'Xe/Tháng', 'is_active' => 1],
+                    ] as $svc) {
+                        ServiceController::save($db, $admin, $saved, null, $svc);
+                    }
+                }
+                $_SESSION['building_notice'] = 'Đã lưu tòa nhà và các tầng.';
+                header('Location: ' . Config::url('/admin/buildings/edit.php?id=' . $saved), true, 303);
+                return null;
+            } catch (DomainException $failure) {
+                $errors[] = $failure->getMessage();
+            }
+        }
+        http_response_code(422);
+        $data['values'] = $values;
+        $data['floorNames'] = $floorNames;
+        $data['newFloors'] = $newFloors;
+        $data['removed'] = $removed;
+        $data['errors'] = $errors;
+        return $data;
+    }
+
+    private static function loadForm(User $admin, mixed $rawId): ?array
+    {
+        $db = Database::getConnection();
+        $id = Form::id($rawId);
         $building = $id === null ? null : (self::visible($db, $admin, $id)[0] ?? null);
-        if (isset($_GET['id']) && $building === null) {
+        if ($rawId !== null && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà.';
             return null;
@@ -56,71 +144,6 @@ final class BuildingController
         $removed = [];
         $errors = [];
 
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            if (!Form::hasValidToken()) {
-                http_response_code(403);
-                echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return null;
-            }
-            $values = [
-                'name' => Form::text($_POST, 'name'),
-                'address' => Form::text($_POST, 'address'),
-                'manager_id' => Form::text($_POST, 'manager_id'),
-                'bank_id' => Form::text($_POST, 'bank_id'),
-                'bank_account_no' => Form::text($_POST, 'bank_account_no'),
-                'bank_account_name' => mb_strtoupper(Form::text($_POST, 'bank_account_name'), 'UTF-8'),
-            ];
-            $submitted = $_POST['floors'] ?? [];
-            $submittedNew = $_POST['new_floors'] ?? [];
-            $submittedRemoved = $_POST['remove_floors'] ?? [];
-            if (!is_array($submitted) || !is_array($submittedNew) || !is_array($submittedRemoved)) {
-                http_response_code(422);
-                echo 'Dữ liệu tầng không hợp lệ.';
-                return null;
-            }
-            foreach ($floorNames as $floorId => $name) {
-                if (array_key_exists($floorId, $submitted)) {
-                    $floorNames[$floorId] = Form::text($submitted, (string) $floorId);
-                }
-            }
-            $newFloors = array_values(array_map(
-                static fn($name) => is_string($name) ? trim($name) : '',
-                $submittedNew
-            ));
-            $removed = array_values(array_filter(array_map([Form::class, 'id'], $submittedRemoved), static fn($id) => $id !== null));
-
-            $managerId = Form::id($values['manager_id']);
-            $errors = self::validate($values, $managerId, $floorNames, $newFloors, $removed);
-            if (!$errors) {
-                try {
-                    $saved = self::save($db, $admin, $id, [
-                        'name' => $values['name'],
-                        'address' => $values['address'],
-                        'manager_id' => $managerId,
-                        'bank_id' => $values['bank_id'] === '' ? null : $values['bank_id'],
-                        'bank_account_no' => $values['bank_account_no'] === '' ? null : $values['bank_account_no'],
-                        'bank_account_name' => $values['bank_account_name'] === '' ? null : $values['bank_account_name'],
-                    ], $floorNames, array_values(array_filter($newFloors, static fn ($name) => $name !== '')), $removed);
-                    if ($id === null && isset($_POST['seed_default_services'])) {
-                        foreach ([
-                            ['name' => 'Điện sinh hoạt', 'calc_type' => 'METER', 'current_price' => '3500.00', 'unit' => 'kWh', 'is_active' => 1],
-                            ['name' => 'Nước máy', 'calc_type' => 'METER', 'current_price' => '18000.00', 'unit' => 'm3', 'is_active' => 1],
-                            ['name' => 'Internet & Rác', 'calc_type' => 'FIXED_ROOM', 'current_price' => '150000.00', 'unit' => 'Phòng/Tháng', 'is_active' => 1],
-                            ['name' => 'Giữ xe máy', 'calc_type' => 'PER_UNIT', 'current_price' => '120000.00', 'unit' => 'Xe/Tháng', 'is_active' => 1],
-                        ] as $svc) {
-                            ServiceController::save($db, $admin, $saved, null, $svc);
-                        }
-                    }
-                    $_SESSION['building_notice'] = 'Đã lưu tòa nhà và các tầng.';
-                    header('Location: ' . Config::url('/admin/buildings/edit.php?id=' . $saved), true, 303);
-                    return null;
-                } catch (DomainException $failure) {
-                    $errors[] = $failure->getMessage();
-                }
-            }
-            http_response_code(422);
-        }
-
         $notice = $_SESSION['building_notice'] ?? '';
         unset($_SESSION['building_notice']);
         $title = $id === null ? 'Thêm tòa nhà' : 'Sửa tòa nhà';
@@ -133,11 +156,46 @@ final class BuildingController
     }
 
     // Hiện trang xác nhận trước khi gọi controller kiểm tra tòa nhà còn phụ thuộc dữ liệu hay không.
-    public static function confirmDelete(): ?array
+    public static function confirmDelete(mixed $rawId): ?array
     {
         $admin = AuthMiddleware::requireRole('admin');
+        return self::loadDeleteForm($admin, $rawId);
+    }
+
+    public static function deleteBuilding(mixed $rawId, array $post): ?array
+    {
+        $admin = AuthMiddleware::requireRole('admin');
+        if (!Form::hasValidToken($post)) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
+            return null;
+        }
+
+        $data = self::loadDeleteForm($admin, $rawId);
+        if ($data === null) {
+            return null;
+        }
         $db = Database::getConnection();
-        $id = Form::id($_GET['id'] ?? null);
+        $id = $data['id'];
+        $cancelUrl = $data['cancelUrl'];
+
+        try {
+            self::delete($db, $admin, $id);
+            $_SESSION['building_list_notice'] = 'Đã xóa tòa nhà.';
+            header('Location: ' . $cancelUrl, true, 303);
+            return null;
+        } catch (DomainException $failure) {
+            $error = $failure->getMessage();
+            http_response_code(409);
+        }
+        $data['error'] = $error;
+        return $data;
+    }
+
+    private static function loadDeleteForm(User $admin, mixed $rawId): ?array
+    {
+        $db = Database::getConnection();
+        $id = Form::id($rawId);
         $building = $id === null ? null : (self::visible($db, $admin, $id)[0] ?? null);
         if ($building === null) {
             http_response_code(404);
@@ -147,29 +205,13 @@ final class BuildingController
 
         $error = '';
         $cancelUrl = Config::url('/admin/buildings/index.php');
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            if (!Form::hasValidToken()) {
-                http_response_code(403);
-                echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return null;
-            }
-
-            try {
-                self::delete($db, $admin, $id);
-                $_SESSION['building_list_notice'] = 'Đã xóa tòa nhà.';
-                header('Location: ' . $cancelUrl, true, 303);
-                return null;
-            } catch (DomainException $failure) {
-                $error = $failure->getMessage();
-                http_response_code(409);
-            }
-        }
 
         $title = 'Xóa tòa nhà';
         $itemName = $building['name'] ?? 'Tòa nhà #' . $id;
         $description = 'Thao tác này xóa tòa nhà cùng các tầng trống. Tòa nhà cần hết dữ liệu phụ thuộc để xóa.';
         $dashboardUrl = AuthMiddleware::dashboardUrl('admin');
         return compact(
+            'id',
             'error', 'cancelUrl', 'title', 'itemName', 'description',
             'dashboardUrl',
         );
@@ -213,11 +255,11 @@ final class BuildingController
         return $errors;
     }
 
-    public static function assigned(): ?array
+    public static function assigned(array $get): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
-        $buildingId = isset($_GET['id'])
-            ? filter_var($_GET['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+        $buildingId = isset($get['id'])
+            ? filter_var($get['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
             : null;
 
         if ($buildingId === false) {

@@ -4,7 +4,8 @@ require_once __DIR__ . '/../../../config/bootstrap.php';
 requireHttpMethod(['GET', 'HEAD']);
 
 require_once __DIR__ . '/../../Controllers/AuthController.php';
-$data = AuthController::registrationSuccess();
+
+$data = AuthController::registrationSuccess($_GET);
 extract($data, EXTR_SKIP);
 ?>
 <!DOCTYPE html>

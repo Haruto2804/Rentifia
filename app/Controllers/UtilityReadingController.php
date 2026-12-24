@@ -12,121 +12,80 @@ require_once __DIR__ . '/ContractController.php';
 final class UtilityReadingController
 {
     // Lấy chỉ số kỳ trước để điền bảng nhập. POST xử lý các dòng đã chọn của cùng tòa nhà.
-    public static function index(): ?array
+    public static function index(array $get): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
-        $db = Database::getConnection();
-        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($_GET['building_id'] ?? null), isset($_GET['building_id']));
-        $buildings = $buildingContext['buildings'];
-        $buildingId = $buildingContext['building_id'];
-        $building = $buildingContext['building'];
-        if (isset($_GET['building_id']) && $building === null) {
+        $data = self::loadPage($user, $get);
+        return $data === null ? null : self::listData($user, $data);
+    }
+
+    public static function recordReadings(array $get, array $post, array $files): ?array
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        if (!Form::hasValidToken($post)) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực.';
+            return null;
+        }
+
+        $data = self::loadPage($user, $get);
+        if ($data === null) {
+            return null;
+        }
+        if ($data['building'] === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
             return null;
         }
+        $db = Database::getConnection();
+        $buildingId = $data['buildingId'];
+        $month = $data['month'];
+        $year = $data['year'];
+        $floorId = $data['floorId'];
+        $errors = $data['errors'];
+        $submittedRows = $data['submittedRows'];
 
-        $month = Form::id($_GET['month'] ?? date('n')) ?? (int) date('n');
-        $year = Form::id($_GET['year'] ?? date('Y')) ?? (int) date('Y');
-        if ($month < 1 || $month > 12) {
-            $month = (int) date('n');
-        }
-        $floorId = Form::id($_GET['floor_id'] ?? null);
-        $unrecordedOnly = ($_GET['unrecorded_only'] ?? '') === '1';
+        $pMonth = Form::id($post['billing_month'] ?? $month) ?? $month;
+        $pYear = Form::id($post['billing_year'] ?? $year) ?? $year;
+        $action = Form::text($post, 'action');
 
-        $errors = [];
-        $submittedRows = [];
-        if ($building !== null && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            if (!Form::hasValidToken()) {
-                http_response_code(403);
-                echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return null;
-            }
-            $pMonth = Form::id($_POST['billing_month'] ?? $month) ?? $month;
-            $pYear = Form::id($_POST['billing_year'] ?? $year) ?? $year;
-            $action = Form::text($_POST, 'action');
-
-            if ($action === 'record_batch') {
-                $rows = $_POST['rows'] ?? [];
-                if (!is_array($rows)) {
-                    $errors[] = 'Dữ liệu bảng chốt không hợp lệ.';
-                } else {
-                    $savedCount = 0;
-                    foreach ($rows as $cidRaw => $vals) {
-                        $cid = Form::id($cidRaw);
-                        if ($cid === null || !is_array($vals)) {
-                            continue;
-                        }
-                        $eRaw = trim((string) ($vals['electric_new'] ?? ''));
-                        $wRaw = trim((string) ($vals['water_new'] ?? ''));
-                        if ($eRaw === '' && $wRaw === '') {
-                            continue;
-                        }
-                        $submittedRows[$cid] = ['electric_new' => $eRaw, 'water_new' => $wRaw];
-                        if (!ctype_digit($eRaw) || !ctype_digit($wRaw)) {
-                            $errors[] = "Hợp đồng #{$cid}: Cần nhập đủ chỉ số điện và nước mới (số nguyên không âm).";
-                            continue;
-                        }
-                        $images = [];
-                        $stored = false;
-                        try {
-                            foreach (['electric', 'water'] as $kind) {
-                                $file = self::extractBatchFile($_FILES[$kind . '_images'] ?? null, (string) $cid);
-                                $key = MeterImages::upload($file);
-                                if ($key !== null) {
-                                    $images[$kind] = $key;
-                                }
-                            }
-                            // Controller tra chỉ số cũ và kiểm tra hợp đồng trước khi ghi dòng trong bảng chốt.
-                            self::record($db, $user, $buildingId, $cid, $pYear, $pMonth, (int) $eRaw, (int) $wRaw, $images);
-                            $stored = true;
-                            $savedCount++;
-                        } catch (InvalidArgumentException | DomainException $e) {
-                            $errors[] = "Hợp đồng #{$cid}: " . $e->getMessage();
-                        } finally {
-                            if (!$stored) {
-                                foreach ($images as $k) {
-                                    MeterImages::remove($k);
-                                }
-                            }
-                        }
-                    }
-                    if (!$errors && $savedCount > 0) {
-                        $_SESSION['meter_notice'] = "Đã chốt thành công {$savedCount} phòng cho kỳ {$pMonth}/{$pYear}.";
-                        header('Location: ' . Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$pMonth}&year={$pYear}" . ($floorId ? "&floor_id={$floorId}" : '')), true, 303);
-                        return null;
-                    }
-                    if ($savedCount === 0 && !$errors) {
-                        $errors[] = 'Chưa nhập chỉ số mới cho phòng nào.';
-                    } elseif ($savedCount > 0) {
-                        array_unshift($errors, "Đã lưu {$savedCount} phòng hợp lệ; vui lòng kiểm tra các dòng lỗi bên dưới:");
-                    }
-                }
+        if ($action === 'record_batch') {
+            $rows = $post['rows'] ?? [];
+            if (!is_array($rows)) {
+                $errors[] = 'Dữ liệu bảng chốt không hợp lệ.';
             } else {
-                // Giữ tương thích form chốt đơn lẻ nếu gửi trực tiếp contract_id
-                $contractId = Form::id($_POST['contract_id'] ?? null);
-                $eNew = Form::text($_POST, 'electric_new');
-                $wNew = Form::text($_POST, 'water_new');
-                if ($contractId === null || !ctype_digit($eNew) || !ctype_digit($wNew)) {
-                    $errors[] = 'Chọn hợp đồng và nhập chỉ số điện/nước mới là số nguyên không âm.';
-                } else {
+                $savedCount = 0;
+                foreach ($rows as $cidRaw => $vals) {
+                    $cid = Form::id($cidRaw);
+                    if ($cid === null || !is_array($vals)) {
+                        continue;
+                    }
+                    $eRaw = trim((string) ($vals['electric_new'] ?? ''));
+                    $wRaw = trim((string) ($vals['water_new'] ?? ''));
+                    if ($eRaw === '' && $wRaw === '') {
+                        continue;
+                    }
+                    $submittedRows[$cid] = ['electric_new' => $eRaw, 'water_new' => $wRaw];
+                    if (!ctype_digit($eRaw) || !ctype_digit($wRaw)) {
+                        $errors[] = "Hợp đồng #{$cid}: Cần nhập đủ chỉ số điện và nước mới (số nguyên không âm).";
+                        continue;
+                    }
                     $images = [];
                     $stored = false;
                     try {
                         foreach (['electric', 'water'] as $kind) {
-                            $key = MeterImages::upload($_FILES[$kind . '_image'] ?? null);
+                            $file = self::extractBatchFile($files[$kind . '_images'] ?? null, (string) $cid);
+                            $key = MeterImages::upload($file);
                             if ($key !== null) {
                                 $images[$kind] = $key;
                             }
                         }
-                        // Luồng chốt một phòng dùng cùng điều kiện nghiệp vụ với chốt hàng loạt.
-                        self::record($db, $user, $buildingId, $contractId, $pYear, $pMonth, (int) $eNew, (int) $wNew, $images);
+                        // Controller tra chỉ số cũ và kiểm tra hợp đồng trước khi ghi dòng trong bảng chốt.
+                        self::record($db, $user, $buildingId, $cid, $pYear, $pMonth, (int) $eRaw, (int) $wRaw, $images);
                         $stored = true;
-                        $_SESSION['meter_notice'] = "Đã chốt chỉ số điện/nước kỳ {$pMonth}/{$pYear}.";
-                        header('Location: ' . Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$pMonth}&year={$pYear}"), true, 303);
-                        return null;
+                        $savedCount++;
                     } catch (InvalidArgumentException | DomainException $e) {
-                        $errors[] = $e->getMessage();
+                        $errors[] = "Hợp đồng #{$cid}: " . $e->getMessage();
                     } finally {
                         if (!$stored) {
                             foreach ($images as $k) {
@@ -135,10 +94,99 @@ final class UtilityReadingController
                         }
                     }
                 }
+                if (!$errors && $savedCount > 0) {
+                    $_SESSION['meter_notice'] = "Đã chốt thành công {$savedCount} phòng cho kỳ {$pMonth}/{$pYear}.";
+                    header('Location: ' . Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$pMonth}&year={$pYear}" . ($floorId ? "&floor_id={$floorId}" : '')), true, 303);
+                    return null;
+                }
+                if ($savedCount === 0 && !$errors) {
+                    $errors[] = 'Chưa nhập chỉ số mới cho phòng nào.';
+                } elseif ($savedCount > 0) {
+                    array_unshift($errors, "Đã lưu {$savedCount} phòng hợp lệ; vui lòng kiểm tra các dòng lỗi bên dưới:");
+                }
             }
-            http_response_code(422);
+        } else {
+            // Giữ tương thích form chốt đơn lẻ nếu gửi trực tiếp contract_id
+            $contractId = Form::id($post['contract_id'] ?? null);
+            $eNew = Form::text($post, 'electric_new');
+            $wNew = Form::text($post, 'water_new');
+            if ($contractId === null || !ctype_digit($eNew) || !ctype_digit($wNew)) {
+                $errors[] = 'Chọn hợp đồng và nhập chỉ số điện/nước mới là số nguyên không âm.';
+            } else {
+                $images = [];
+                $stored = false;
+                try {
+                    foreach (['electric', 'water'] as $kind) {
+                        $key = MeterImages::upload($files[$kind . '_image'] ?? null);
+                        if ($key !== null) {
+                            $images[$kind] = $key;
+                        }
+                    }
+                    // Luồng chốt một phòng dùng cùng điều kiện nghiệp vụ với chốt hàng loạt.
+                    self::record($db, $user, $buildingId, $contractId, $pYear, $pMonth, (int) $eNew, (int) $wNew, $images);
+                    $stored = true;
+                    $_SESSION['meter_notice'] = "Đã chốt chỉ số điện/nước kỳ {$pMonth}/{$pYear}.";
+                    header('Location: ' . Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$pMonth}&year={$pYear}"), true, 303);
+                    return null;
+                } catch (InvalidArgumentException | DomainException $e) {
+                    $errors[] = $e->getMessage();
+                } finally {
+                    if (!$stored) {
+                        foreach ($images as $k) {
+                            MeterImages::remove($k);
+                        }
+                    }
+                }
+            }
+        }
+        http_response_code(422);
+        $data['errors'] = $errors;
+        $data['submittedRows'] = $submittedRows;
+        return self::listData($user, $data);
+    }
+
+    private static function loadPage(User $user, array $get): ?array
+    {
+        $db = Database::getConnection();
+        $buildingContext = BuildingController::resolveContext($db, $user, Form::id($get['building_id'] ?? null), isset($get['building_id']));
+        $buildings = $buildingContext['buildings'];
+        $buildingId = $buildingContext['building_id'];
+        $building = $buildingContext['building'];
+        if (isset($get['building_id']) && $building === null) {
+            http_response_code(404);
+            echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
+            return null;
         }
 
+        $month = Form::id($get['month'] ?? date('n')) ?? (int) date('n');
+        $year = Form::id($get['year'] ?? date('Y')) ?? (int) date('Y');
+        if ($month < 1 || $month > 12) {
+            $month = (int) date('n');
+        }
+        $floorId = Form::id($get['floor_id'] ?? null);
+        $unrecordedOnly = ($get['unrecorded_only'] ?? '') === '1';
+
+        $errors = [];
+        $submittedRows = [];
+
+        return compact(
+            'buildings', 'buildingId', 'building', 'month', 'year',
+            'floorId', 'unrecordedOnly', 'errors', 'submittedRows',
+        );
+    }
+
+    private static function listData(User $user, array $data): array
+    {
+        $db = Database::getConnection();
+        $buildings = $data['buildings'];
+        $buildingId = $data['buildingId'];
+        $building = $data['building'];
+        $month = $data['month'];
+        $year = $data['year'];
+        $floorId = $data['floorId'];
+        $unrecordedOnly = $data['unrecordedOnly'];
+        $errors = $data['errors'];
+        $submittedRows = $data['submittedRows'];
         $floors = $buildingId === null ? [] : BuildingController::floors($db, $buildingId);
         $contracts = $buildingId === null ? [] : ContractController::inBuilding($db, $user, $buildingId, 'ACTIVE');
         $readings = $buildingId === null ? [] : self::inBuilding($db, $user, $buildingId, $year, $month);
@@ -181,12 +229,85 @@ final class UtilityReadingController
     }
 
     // Ghép chỉ số sửa, lý do và ảnh mới với bản chốt mà người dùng được phép mở.
-    public static function adjustForm(): ?array
+    public static function adjustForm(array $get): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        return self::loadAdjustForm($user, $get);
+    }
+
+    public static function adjustReading(array $get, array $post, array $files): ?array
+    {
+        $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        if (!Form::hasValidToken($post)) {
+            http_response_code(403);
+            echo 'Phiên biểu mẫu đã hết hiệu lực.';
+            return null;
+        }
+
+        $data = self::loadAdjustForm($user, $get);
+        if ($data === null) {
+            return null;
+        }
         $db = Database::getConnection();
-        $buildingId = Form::id($_GET['building_id'] ?? null);
-        $id = Form::id($_GET['id'] ?? null);
+        $id = $data['id'];
+        $buildingId = $data['buildingId'];
+        $reading = $data['reading'];
+        $errors = $data['errors'];
+        $values = $data['values'];
+
+        foreach (array_keys($values) as $k) {
+            $values[$k] = Form::text($post, $k);
+        }
+        if (!ctype_digit($values['electric_new']) || !ctype_digit($values['water_new'])) {
+            $errors[] = 'Chỉ số điện/nước mới phải là số nguyên không âm.';
+        } else {
+            $images = [];
+            $stored = false;
+            try {
+                foreach (['electric', 'water'] as $kind) {
+                    $key = MeterImages::upload($files[$kind . '_image'] ?? null);
+                    if ($key !== null) {
+                        $images[$kind] = $key;
+                    }
+                }
+                $res = self::adjust(
+                    $db,
+                    $user,
+                    $buildingId,
+                    $id,
+                    (int) $values['electric_new'],
+                    (int) $values['water_new'],
+                    $values['adjustment_reason'],
+                    $images
+                );
+                $stored = true;
+                foreach ($res['replaced'] as $oldKey) {
+                    MeterImages::remove($oldKey);
+                }
+                $_SESSION['meter_notice'] = 'Đã hiệu chỉnh chỉ số điện nước.';
+                header('Location: ' . Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$reading['billing_month']}&year={$reading['billing_year']}"), true, 303);
+                return null;
+            } catch (InvalidArgumentException | DomainException $e) {
+                $errors[] = $e->getMessage();
+            } finally {
+                if (!$stored) {
+                    foreach ($images as $k) {
+                        MeterImages::remove($k);
+                    }
+                }
+            }
+        }
+        http_response_code(422);
+        $data['values'] = $values;
+        $data['errors'] = $errors;
+        return $data;
+    }
+
+    private static function loadAdjustForm(User $user, array $get): ?array
+    {
+        $db = Database::getConnection();
+        $buildingId = Form::id($get['building_id'] ?? null);
+        $id = Form::id($get['id'] ?? null);
         $reading = $buildingId === null || $id === null
             ? null
             : (self::inBuilding($db, $user, $buildingId, null, null, $id)[0] ?? null);
@@ -203,72 +324,22 @@ final class UtilityReadingController
             'adjustment_reason' => (string) ($reading['adjustment_reason'] ?? ''),
         ];
 
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            if (!Form::hasValidToken()) {
-                http_response_code(403);
-                echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return null;
-            }
-            foreach (array_keys($values) as $k) {
-                $values[$k] = Form::text($_POST, $k);
-            }
-            if (!ctype_digit($values['electric_new']) || !ctype_digit($values['water_new'])) {
-                $errors[] = 'Chỉ số điện/nước mới phải là số nguyên không âm.';
-            } else {
-                $images = [];
-                $stored = false;
-                try {
-                    foreach (['electric', 'water'] as $kind) {
-                        $key = MeterImages::upload($_FILES[$kind . '_image'] ?? null);
-                        if ($key !== null) {
-                            $images[$kind] = $key;
-                        }
-                    }
-                    $res = self::adjust(
-                        $db,
-                        $user,
-                        $buildingId,
-                        $id,
-                        (int) $values['electric_new'],
-                        (int) $values['water_new'],
-                        $values['adjustment_reason'],
-                        $images
-                    );
-                    $stored = true;
-                    foreach ($res['replaced'] as $oldKey) {
-                        MeterImages::remove($oldKey);
-                    }
-                    $_SESSION['meter_notice'] = 'Đã hiệu chỉnh chỉ số điện nước.';
-                    header('Location: ' . Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$reading['billing_month']}&year={$reading['billing_year']}"), true, 303);
-                    return null;
-                } catch (InvalidArgumentException | DomainException $e) {
-                    $errors[] = $e->getMessage();
-                } finally {
-                    if (!$stored) {
-                        foreach ($images as $k) {
-                            MeterImages::remove($k);
-                        }
-                    }
-                }
-            }
-            http_response_code(422);
-        }
-
         $listUrl = Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$reading['billing_month']}&year={$reading['billing_year']}");
         $title = 'Hiệu chỉnh chỉ số phòng ' . $reading['room_code'];
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
         return compact(
+            'id',
             'buildingId', 'reading', 'errors', 'values', 'listUrl',
             'title', 'dashboardUrl',
         );
     }
 
     // Kiểm tra quyền xem bản chốt trước khi trả ảnh công tơ cho trình duyệt.
-    public static function image(): void
+    public static function image(array $get): void
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin', 'tenant']);
-        $id = Form::id($_GET['id'] ?? null);
-        $type = Form::text($_GET, 'type');
+        $id = Form::id($get['id'] ?? null);
+        $type = Form::text($get, 'type');
         if ($id !== null && in_array($type, ['electric', 'water'], true)) {
             $reading = self::findVisibleForViewer(Database::getConnection(), $user, $id);
             if ($reading !== null && MeterImages::send($reading[$type . '_image_url'] ?? null)) {
