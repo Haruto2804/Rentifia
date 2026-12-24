@@ -13,7 +13,7 @@ require_once __DIR__ . '/../../Middlewares/AuthMiddleware.php';
 final class StaffAccountController
 {
     // Đọc biểu mẫu, kiểm tra quyền, dữ liệu trùng và băm mật khẩu trước khi tạo tài khoản.
-    public static function index(): void
+    public static function index(): ?array
     {
         $admin = AuthMiddleware::requireRole('admin');
         $staffUrl = Config::url('/admin/users/index.php');
@@ -51,7 +51,7 @@ final class StaffAccountController
                             unset($_SESSION['staff_account_csrf']);
                             $_SESSION['staff_account_notice'] = 'Đã cấp tài khoản ' . $values['username'] . '.';
                             header('Location: ' . $staffUrl, true, 303);
-                            return;
+                            return null;
                         }
 
                         if (self::alreadyExists($accounts, $values)) {
@@ -71,8 +71,10 @@ final class StaffAccountController
 
         $title = 'Cấp tài khoản nhân sự';
         $dashboardUrl = AuthMiddleware::dashboardUrl($admin->getRole());
-        $pageView = __DIR__ . '/../../Views/admin/users/create_staff.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'staffUrl', 'token', 'notice', 'errors', 'values',
+            'title', 'dashboardUrl',
+        );
     }
 
     // Chỉ nhận chuỗi từ POST để một trường bị gửi thành mảng không lọt vào kiểm tra đăng ký.

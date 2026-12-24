@@ -19,7 +19,7 @@ require_once __DIR__ . '/../Domain/TenantController.php';
 final class TenantLinkController
 {
     // Tách thao tác gắn tài khoản từ POST khỏi việc dựng danh sách để chọn trên GET.
-    public static function index(): void
+    public static function index(): ?array
     {
         AuthMiddleware::requireRole('admin');
         $db = Database::getConnection();
@@ -31,7 +31,7 @@ final class TenantLinkController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return;
+                return null;
             }
 
             $tenantId = Form::id($_POST['tenant_id'] ?? null);
@@ -43,7 +43,7 @@ final class TenantLinkController
                     TenantController::linkAccount($db, $tenantId, $userId);
                     $_SESSION['tenant_link_notice'] = 'Đã liên kết hồ sơ với tài khoản Tenant.';
                     header('Location: ' . $url, true, 303);
-                    return;
+                    return null;
                 } catch (DomainException $failure) {
                     $errors[] = $failure->getMessage();
                 } catch (PDOException $failure) {
@@ -67,7 +67,9 @@ final class TenantLinkController
         unset($_SESSION['tenant_link_notice']);
         $title = 'Liên kết tài khoản cư dân';
         $dashboardUrl = AuthMiddleware::dashboardUrl('admin');
-        $pageView = __DIR__ . '/../../Views/admin/users/link_tenants.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'url', 'errors', 'tenantId', 'userId', 'profiles',
+            'unlinked', 'accounts', 'notice', 'title', 'dashboardUrl',
+        );
     }
 }

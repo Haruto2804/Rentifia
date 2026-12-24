@@ -21,7 +21,7 @@ require_once __DIR__ . '/../Domain/ServiceController.php';
 final class BuildingController
 {
     // Lấy dữ liệu phòng thực tế theo tòa rồi đưa danh sách vào giao diện quản trị.
-    public static function index(): void
+    public static function index(): ?array
     {
         $admin = AuthMiddleware::requireRole('admin');
         $buildings = DomainBuildingController::inventory(Database::getConnection(), $admin);
@@ -29,12 +29,13 @@ final class BuildingController
         unset($_SESSION['building_list_notice']);
         $title = 'Tòa nhà và tầng';
         $dashboardUrl = AuthMiddleware::dashboardUrl('admin');
-        $pageView = __DIR__ . '/../../Views/admin/buildings/index.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildings', 'notice', 'title', 'dashboardUrl',
+        );
     }
 
     // GET mở biểu mẫu. POST kiểm tra mã chống giả mạo và lưu cả thông tin tòa nhà lẫn thay đổi tầng.
-    public static function edit(): void
+    public static function edit(): ?array
     {
         $admin = AuthMiddleware::requireRole('admin');
         $db = Database::getConnection();
@@ -43,7 +44,7 @@ final class BuildingController
         if (isset($_GET['id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà.';
-            return;
+            return null;
         }
 
         $floors = $id === null ? [] : DomainBuildingController::floors($db, $id);
@@ -66,7 +67,7 @@ final class BuildingController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return;
+                return null;
             }
             $values = [
                 'name' => Form::text($_POST, 'name'),
@@ -82,7 +83,7 @@ final class BuildingController
             if (!is_array($submitted) || !is_array($submittedNew) || !is_array($submittedRemoved)) {
                 http_response_code(422);
                 echo 'Dữ liệu tầng không hợp lệ.';
-                return;
+                return null;
             }
             foreach ($floorNames as $floorId => $name) {
                 if (array_key_exists($floorId, $submitted)) {
@@ -119,7 +120,7 @@ final class BuildingController
                     }
                     $_SESSION['building_notice'] = 'Đã lưu tòa nhà và các tầng.';
                     header('Location: ' . Config::url('/admin/buildings/edit.php?id=' . $saved), true, 303);
-                    return;
+                    return null;
                 } catch (DomainException $failure) {
                     $errors[] = $failure->getMessage();
                 }
@@ -131,12 +132,15 @@ final class BuildingController
         unset($_SESSION['building_notice']);
         $title = $id === null ? 'Thêm tòa nhà' : 'Sửa tòa nhà';
         $dashboardUrl = AuthMiddleware::dashboardUrl('admin');
-        $pageView = __DIR__ . '/../../Views/admin/buildings/form.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'id', 'floors', 'managers', 'managerBankAccount', 'values',
+            'floorNames', 'newFloors', 'removed', 'errors', 'notice',
+            'title', 'dashboardUrl',
+        );
     }
 
     // Hiện trang xác nhận trước khi gọi controller kiểm tra tòa nhà còn phụ thuộc dữ liệu hay không.
-    public static function delete(): void
+    public static function delete(): ?array
     {
         $admin = AuthMiddleware::requireRole('admin');
         $db = Database::getConnection();
@@ -145,7 +149,7 @@ final class BuildingController
         if ($building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà.';
-            return;
+            return null;
         }
 
         $error = '';
@@ -154,14 +158,14 @@ final class BuildingController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return;
+                return null;
             }
 
             try {
                 DomainBuildingController::delete($db, $admin, $id);
                 $_SESSION['building_list_notice'] = 'Đã xóa tòa nhà.';
                 header('Location: ' . $cancelUrl, true, 303);
-                return;
+                return null;
             } catch (DomainException $failure) {
                 $error = $failure->getMessage();
                 http_response_code(409);
@@ -172,8 +176,10 @@ final class BuildingController
         $itemName = $building['name'] ?? 'Tòa nhà #' . $id;
         $description = 'Thao tác này xóa tòa nhà cùng các tầng trống. Tòa nhà cần hết dữ liệu phụ thuộc để xóa.';
         $dashboardUrl = AuthMiddleware::dashboardUrl('admin');
-        $pageView = __DIR__ . '/../../Views/layouts/confirm_delete.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'error', 'cancelUrl', 'title', 'itemName', 'description',
+            'dashboardUrl',
+        );
     }
 
     // Gom lỗi theo tên trường để người dùng sửa dữ liệu mà vẫn giữ các giá trị vừa nhập.

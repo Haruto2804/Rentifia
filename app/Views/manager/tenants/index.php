@@ -1,7 +1,24 @@
-<?php /* Liệt kê hồ sơ theo tòa và cung cấp điều hướng sửa, thêm hoặc lưu trữ theo quyền. */ use App\Core\Config;
+<?php
+
+use App\Controllers\Manager\TenantController;
+use App\Core\Config;
 use App\Core\Form;
 
-require_once __DIR__ . '/../../../Core/Form.php'; ?>
+require_once __DIR__ . '/../../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD']);
+
+require_once __DIR__ . '/../../../Controllers/Manager/TenantController.php';
+$data = TenantController::index();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../../layouts/header.php';
+
+/* Liệt kê hồ sơ theo tòa và cung cấp điều hướng sửa, thêm hoặc lưu trữ theo quyền. */
+
+?>
 
 <?php if ($notice !== ''): ?>
     <p class="feedback feedback-success" role="status"><?= $escape($notice) ?></p>
@@ -59,3 +76,4 @@ require_once __DIR__ . '/../../../Core/Form.php'; ?>
         </div>
     <?php endif; ?>
 <?php endif; ?>
+<?php require __DIR__ . '/../../layouts/footer.php'; ?>

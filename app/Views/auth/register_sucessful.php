@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD']);
+
 // Hiển thị kết quả đăng ký và đường dẫn để Tenant đăng nhập bằng tài khoản vừa tạo.
 if (session_status() === PHP_SESSION_NONE) {
     session_start();

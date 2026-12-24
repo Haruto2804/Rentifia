@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD', 'POST']);
+
 // Hiển thị biểu mẫu đăng nhập. AuthController xử lý cả xác thực và chuyển hướng sau khi gửi.
 // 1. Phải bật session thì mới đọc được $_SESSION
 if (session_status() === PHP_SESSION_NONE) {

@@ -1,12 +1,23 @@
 <?php
 
-// Vẽ lưới phòng theo tầng từ dữ liệu controller, dùng trạng thái để lọc và gắn nhãn.
-
+use App\Controllers\Manager\RoomController;
 use App\Core\Config;
 use App\Core\Form;
-use App\Controllers\Domain\RoomController;
+use App\Controllers\Domain\RoomController as DomainRoomController;
 
-require_once __DIR__ . '/../../../Core/Form.php';
+require_once __DIR__ . '/../../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD']);
+
+require_once __DIR__ . '/../../../Controllers/Manager/RoomController.php';
+$data = RoomController::index();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../../layouts/header.php';
+
+// Vẽ lưới phòng theo tầng từ dữ liệu controller, dùng trạng thái để lọc và gắn nhãn.
 
 $roomsUrl = Config::url('/manager/rooms/index.php');
 $formatPrice = static function (string $price): string {
@@ -49,7 +60,7 @@ $formatPrice = static function (string $price): string {
             <label>Trạng thái
                 <select name="status">
                     <option value="">Tất cả trạng thái</option>
-                    <?php foreach (RoomController::STATUSES as $key => $label): ?>
+                    <?php foreach (DomainRoomController::STATUSES as $key => $label): ?>
                         <option value="<?= $escape($key) ?>"<?= $status === $key ? ' selected' : '' ?>><?= $escape($label) ?></option>
                     <?php endforeach; ?>
                 </select>
@@ -59,7 +70,7 @@ $formatPrice = static function (string $price): string {
     </section>
 
     <div class="workspace-actions room-toolbar">
-        <p><?= count($rooms) ?> phòng hiển thị<?php foreach (RoomController::STATUSES as $key => $label): ?>
+        <p><?= count($rooms) ?> phòng hiển thị<?php foreach (DomainRoomController::STATUSES as $key => $label): ?>
             · <?= $escape($label) ?> <?= $counts[$key] ?><?php endforeach; ?>
         </p>
         <?php if ($floors): ?>
@@ -77,11 +88,11 @@ $formatPrice = static function (string $price): string {
             <ul class="building-list">
                 <?php foreach ($floorRooms as $room):
                     $roomStatus = strtoupper($room['status'] ?? '');
-                    $statusClass = isset(RoomController::STATUSES[$roomStatus]) ? strtolower($roomStatus) : 'unknown';
+                    $statusClass = isset(DomainRoomController::STATUSES[$roomStatus]) ? strtolower($roomStatus) : 'unknown';
                 ?>
                     <li class="panel room-card">
                         <h3><?= $escape($room['room_code'] ?? 'Chưa có mã phòng') ?></h3>
-                        <p class="room-status <?= $escape($statusClass) ?>"><?= $escape(RoomController::STATUSES[$roomStatus] ?? 'Chưa xác định') ?></p>
+                        <p class="room-status <?= $escape($statusClass) ?>"><?= $escape(DomainRoomController::STATUSES[$roomStatus] ?? 'Chưa xác định') ?></p>
                         <p><?= $room['base_price'] === null ? 'Chưa niêm yết giá' : $escape($formatPrice($room['base_price'])) ?></p>
                         <p>Sức chứa <?= $escape((string) ($room['max_occupants'] ?? 'chưa cập nhật')) ?></p>
                         <div class="workspace-actions">
@@ -111,3 +122,4 @@ $formatPrice = static function (string $price): string {
     <?php endforeach; ?>
     <script src="<?= $escape(Config::url('/assets/js/room-filters.js')) ?>" defer></script>
 <?php endif; ?>
+<?php require __DIR__ . '/../../layouts/footer.php'; ?>

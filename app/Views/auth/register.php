@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD', 'POST']);
+
 // Thu thông tin đăng ký Tenant và chuyển sang xác thực email sau khi controller chấp nhận dữ liệu.
 
 use App\Controllers\Auth\AuthController;

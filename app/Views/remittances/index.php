@@ -8,6 +8,8 @@ use App\Core\Form;
 use App\Controllers\Domain\BuildingController;
 use App\Controllers\Domain\InvoiceController;
 use App\Controllers\Domain\PaymentController;
+require_once __DIR__ . '/../../Controllers/Domain/PaymentController.php';
+
 use App\Controllers\Domain\RemittanceController;
 
 $money = [InvoiceController::class, 'formatVnd'];

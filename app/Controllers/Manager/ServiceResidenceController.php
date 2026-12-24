@@ -23,7 +23,7 @@ require_once __DIR__ . '/../Domain/ResidenceController.php';
 final class ServiceResidenceController
 {
     // Mở danh mục dịch vụ và kiểm tra biểu mẫu trước khi tạo hoặc sửa đơn giá.
-    public static function services(): void
+    public static function services(): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
@@ -34,7 +34,7 @@ final class ServiceResidenceController
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $errors = [];
@@ -42,7 +42,7 @@ final class ServiceResidenceController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return;
+                return null;
             }
             $serviceId = Form::id($_POST['service_id'] ?? null);
             $name = Form::text($_POST, 'name');
@@ -75,7 +75,7 @@ final class ServiceResidenceController
                     ]);
                     $_SESSION['service_notice'] = $serviceId === null ? 'Đã thêm dịch vụ tòa nhà.' : 'Đã cập nhật đơn giá dịch vụ.';
                     header('Location: ' . Config::url('/manager/services/index.php?building_id=' . $buildingId), true, 303);
-                    return;
+                    return null;
                 } catch (DomainException $e) {
                     $errors[] = $e->getMessage();
                 }
@@ -88,8 +88,10 @@ final class ServiceResidenceController
         unset($_SESSION['service_notice']);
         $title = 'Bảng giá dịch vụ';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../../Views/manager/services/index.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildings', 'buildingId', 'building', 'errors', 'services',
+            'notice', 'title', 'dashboardUrl',
+        );
     }
 
     // Tách đăng ký và xóa dịch vụ theo hợp đồng, sau khi xác nhận phạm vi thao tác.
@@ -127,7 +129,7 @@ final class ServiceResidenceController
     }
 
     // Dùng ngày kiểm tra, tầng và tòa nhà để lấy danh sách cư trú R2.
-    public static function residence(): void
+    public static function residence(): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
@@ -138,7 +140,7 @@ final class ServiceResidenceController
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $floors = $buildingId === null ? [] : BuildingController::floors($db, $buildingId);
@@ -156,8 +158,11 @@ final class ServiceResidenceController
         unset($_SESSION['residence_notice']);
         $title = 'Danh sách cư trú (R2) & Phương tiện';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../../Views/manager/residence/index.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildings', 'buildingId', 'building', 'floors', 'floorId',
+            'checkDate', 'residents', 'vehicles', 'activeContracts', 'notice',
+            'title', 'dashboardUrl',
+        );
     }
 
     // Tạo dữ liệu xuất từ cùng phạm vi và bộ lọc với trang danh sách R2.

@@ -1,10 +1,23 @@
 <?php
 
-// Hiển thị bản tính nháp và hóa đơn đã phát hành theo tòa và kỳ trước khi quản lý thao tác.
-
+use App\Controllers\Manager\InvoiceController;
 use App\Core\Config;
 use App\Core\Form;
-use App\Controllers\Domain\InvoiceController;
+use App\Controllers\Domain\InvoiceController as DomainInvoiceController;
+
+require_once __DIR__ . '/../../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD', 'POST']);
+
+require_once __DIR__ . '/../../../Controllers/Manager/InvoiceController.php';
+$data = InvoiceController::index();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../../layouts/header.php';
+
+// Hiển thị bản tính nháp và hóa đơn đã phát hành theo tòa và kỳ trước khi quản lý thao tác.
 
 $invoicesUrl = Config::url('/manager/invoices/index.php');
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
@@ -37,7 +50,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
             <label>Trạng thái
                 <select name="status">
                     <option value="">Tất cả</option>
-                    <?php foreach (InvoiceController::STATUSES as $k => $label): ?>
+                    <?php foreach (DomainInvoiceController::STATUSES as $k => $label): ?>
                         <option value="<?= $escape($k) ?>"<?= $status === $k ? ' selected' : '' ?>><?= $escape($label) ?></option>
                     <?php endforeach; ?>
                 </select>
@@ -189,7 +202,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                                 <td><?= $escape($formatMoney($inv['total_amount'])) ?></td>
                                 <td><?= $escape($formatMoney($inv['paid_amount'])) ?></td>
                                 <td><?= $escape($formatMoney((string) $rem)) ?></td>
-                                <td><?= $escape(InvoiceController::STATUSES[$st] ?? $st) ?></td>
+                                <td><?= $escape(DomainInvoiceController::STATUSES[$st] ?? $st) ?></td>
                                 <td><a href="<?= $escape(Config::url('/manager/invoices/show.php?id=' . $inv['id'])) ?>">Chi tiết & Thu tiền</a></td>
                             </tr>
                         <?php endforeach; ?>
@@ -199,3 +212,4 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
         <?php endif; ?>
     </section>
 <?php endif; ?>
+<?php require __DIR__ . '/../../layouts/footer.php'; ?>

@@ -23,7 +23,7 @@ require_once __DIR__ . '/../../Services/MeterImages.php';
 final class MeterController
 {
     // Lấy chỉ số kỳ trước để điền bảng nhập. POST xử lý các dòng đã chọn của cùng tòa nhà.
-    public static function index(): void
+    public static function index(): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
@@ -34,7 +34,7 @@ final class MeterController
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $month = Form::id($_GET['month'] ?? date('n')) ?? (int) date('n');
@@ -51,7 +51,7 @@ final class MeterController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return;
+                return null;
             }
             $pMonth = Form::id($_POST['billing_month'] ?? $month) ?? $month;
             $pYear = Form::id($_POST['billing_year'] ?? $year) ?? $year;
@@ -105,7 +105,7 @@ final class MeterController
                     if (!$errors && $savedCount > 0) {
                         $_SESSION['meter_notice'] = "Đã chốt thành công {$savedCount} phòng cho kỳ {$pMonth}/{$pYear}.";
                         header('Location: ' . Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$pMonth}&year={$pYear}" . ($floorId ? "&floor_id={$floorId}" : '')), true, 303);
-                        return;
+                        return null;
                     }
                     if ($savedCount === 0 && !$errors) {
                         $errors[] = 'Chưa nhập chỉ số mới cho phòng nào.';
@@ -135,7 +135,7 @@ final class MeterController
                         $stored = true;
                         $_SESSION['meter_notice'] = "Đã chốt chỉ số điện/nước kỳ {$pMonth}/{$pYear}.";
                         header('Location: ' . Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$pMonth}&year={$pYear}"), true, 303);
-                        return;
+                        return null;
                     } catch (InvalidArgumentException | DomainException $e) {
                         $errors[] = $e->getMessage();
                     } finally {
@@ -184,12 +184,15 @@ final class MeterController
 
         $title = 'Chốt & hiệu chỉnh điện nước';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../../Views/manager/meters/index.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildings', 'buildingId', 'building', 'month', 'year',
+            'floorId', 'unrecordedOnly', 'errors', 'submittedRows', 'floors',
+            'batchRows', 'notice', 'title', 'dashboardUrl',
+        );
     }
 
     // Ghép chỉ số sửa, lý do và ảnh mới với bản chốt mà người dùng được phép mở.
-    public static function adjust(): void
+    public static function adjust(): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
@@ -201,7 +204,7 @@ final class MeterController
         if ($reading === null) {
             http_response_code(404);
             echo 'Không tìm thấy bản chốt điện nước trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $errors = [];
@@ -215,7 +218,7 @@ final class MeterController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return;
+                return null;
             }
             foreach (array_keys($values) as $k) {
                 $values[$k] = Form::text($_POST, $k);
@@ -248,7 +251,7 @@ final class MeterController
                     }
                     $_SESSION['meter_notice'] = 'Đã hiệu chỉnh chỉ số điện nước.';
                     header('Location: ' . Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$reading['billing_month']}&year={$reading['billing_year']}"), true, 303);
-                    return;
+                    return null;
                 } catch (InvalidArgumentException | DomainException $e) {
                     $errors[] = $e->getMessage();
                 } finally {
@@ -265,8 +268,10 @@ final class MeterController
         $listUrl = Config::url("/manager/meters/index.php?building_id={$buildingId}&month={$reading['billing_month']}&year={$reading['billing_year']}");
         $title = 'Hiệu chỉnh chỉ số phòng ' . $reading['room_code'];
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../../Views/manager/meters/adjust.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildingId', 'reading', 'errors', 'values', 'listUrl',
+            'title', 'dashboardUrl',
+        );
     }
 
     // Kiểm tra quyền xem bản chốt trước khi trả ảnh công tơ cho trình duyệt.

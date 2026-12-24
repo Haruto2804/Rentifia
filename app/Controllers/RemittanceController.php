@@ -21,18 +21,18 @@ require_once __DIR__ . '/Domain/RemittanceController.php';
 
 final class RemittanceController
 {
-    public static function manager(): void
+    public static function manager(): ?array
     {
-        self::index('manager');
+        return self::index('manager');
     }
 
-    public static function admin(): void
+    public static function admin(): ?array
     {
-        self::index('admin');
+        return self::index('admin');
     }
 
     // Dùng vai trò để xác định thao tác nộp hay duyệt, rồi tải số dư và lịch sử tương ứng.
-    private static function index(string $role): void
+    private static function index(string $role): ?array
     {
         $user = AuthMiddleware::requireRole($role);
         $isOwner = $role === 'admin';
@@ -48,7 +48,7 @@ final class RemittanceController
         if (isset($_GET['building_id']) && $_GET['building_id'] !== '' && !isset($byBuilding[$buildingId])) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong sổ đối soát của bạn.';
-            return;
+            return null;
         }
         $query = $buildingId === null ? [] : ['building_id' => $buildingId];
         $page = min(100000, Form::id($_GET['page'] ?? null) ?? 1);
@@ -59,7 +59,7 @@ final class RemittanceController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return;
+                return null;
             }
             try {
                 $action = Form::text($_POST, 'action');
@@ -81,7 +81,7 @@ final class RemittanceController
                     $_SESSION['remittance_notice'] = 'Đã lưu báo chuyển tiền. Chủ trọ sẽ đối chiếu giao dịch trên sao kê.';
                 }
                 header('Location: ' . $url . ($query ? '?' . http_build_query($query) : ''), true, 303);
-                return;
+                return null;
             } catch (DomainException $failure) {
                 http_response_code(422);
                 $error = $failure->getMessage();
@@ -103,7 +103,11 @@ final class RemittanceController
         unset($_SESSION['remittance_notice']);
         $title = 'Đối soát tiền nộp chủ trọ';
         $dashboardUrl = AuthMiddleware::dashboardUrl($role);
-        $pageView = __DIR__ . '/../Views/remittances/index.php';
-        require __DIR__ . '/../Views/layouts/workspace.php';
+        return compact(
+            'isOwner', 'url', 'buildingId', 'byBuilding', 'query',
+            'page', 'today', 'values', 'error', 'balances',
+            'selected', 'ownerBankBuildings', 'transfers', 'receipts', 'notice',
+            'title', 'dashboardUrl',
+        );
     }
 }

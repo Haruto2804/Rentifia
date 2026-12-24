@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD']);
+
 // Trang thông báo thiếu quyền. AuthMiddleware chuyển yêu cầu đến đây khi vai trò không phù hợp.
 
 use App\Core\Config;

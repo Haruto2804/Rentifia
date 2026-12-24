@@ -18,7 +18,7 @@ require_once __DIR__ . '/../Domain/ManagerBankAccountController.php';
 final class BankAccountController
 {
     // Kiểm tra vai trò và mã chống giả mạo trước khi lưu. GET hiển thị dữ liệu hiện có.
-    public static function show(): void
+    public static function show(): ?array
     {
         $manager = AuthMiddleware::requireRole('manager');
         $db = Database::getConnection();
@@ -29,7 +29,7 @@ final class BankAccountController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return;
+                return null;
             }
             $values = [
                 'bank_id' => Form::text($_POST, 'bank_id'),
@@ -40,7 +40,7 @@ final class BankAccountController
                 ManagerBankAccountController::save($db, $manager, $values);
                 $_SESSION['bank_account_notice'] = 'Đã lưu tài khoản nhận tiền.';
                 header('Location: ' . Config::url('/manager/bank-account.php'), true, 303);
-                return;
+                return null;
             } catch (DomainException $e) {
                 $error = $e->getMessage();
                 http_response_code(422);
@@ -51,7 +51,9 @@ final class BankAccountController
         unset($_SESSION['bank_account_notice']);
         $title = 'Tài khoản nhận tiền của tôi';
         $dashboardUrl = AuthMiddleware::dashboardUrl('manager');
-        $pageView = __DIR__ . '/../../Views/manager/bank_account.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'account', 'values', 'error', 'notice', 'title',
+            'dashboardUrl',
+        );
     }
 }

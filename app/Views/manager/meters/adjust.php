@@ -1,10 +1,23 @@
 <?php
 
-// Hiển thị chỉ số đã chốt và gửi chỉ số, lý do hiệu chỉnh cùng ảnh nếu có.
-
+use App\Controllers\Manager\MeterController;
 use App\Core\Config;
 use App\Core\Form;
 use App\Services\MeterImages;
+
+require_once __DIR__ . '/../../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD', 'POST']);
+
+require_once __DIR__ . '/../../../Controllers/Manager/MeterController.php';
+$data = MeterController::adjust();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../../layouts/header.php';
+
+// Hiển thị chỉ số đã chốt và gửi chỉ số, lý do hiệu chỉnh cùng ảnh nếu có.
 
 ?>
 <p><a href="<?= $escape($listUrl) ?>">Về bảng chốt điện nước</a></p>
@@ -36,3 +49,4 @@ use App\Services\MeterImages;
         <button class="workspace-button" type="submit">Lưu hiệu chỉnh</button>
     </form>
 </section>
+<?php require __DIR__ . '/../../layouts/footer.php'; ?>

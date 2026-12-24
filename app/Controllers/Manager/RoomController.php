@@ -20,7 +20,7 @@ require_once __DIR__ . '/../Domain/RoomController.php';
 final class RoomController
 {
     // Kết hợp tòa nhà đang chọn với bộ lọc tầng và trạng thái để dựng sơ đồ.
-    public static function index(): void
+    public static function index(): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
@@ -35,7 +35,7 @@ final class RoomController
         if ($hasBuildingFilter && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $floors = [];
@@ -49,7 +49,7 @@ final class RoomController
         if ($floorFilter !== '' && !DomainRoomController::hasFloor($floors, $floorId)) {
             http_response_code(404);
             echo 'Không tìm thấy tầng thuộc tòa nhà.';
-            return;
+            return null;
         }
 
         $status = Form::text($_GET, 'status');
@@ -83,12 +83,15 @@ final class RoomController
         $canDeleteRooms = strtolower($user->getRole()) === 'admin';
         $title = 'Sơ đồ phòng';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../../Views/manager/rooms/index.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildings', 'buildingId', 'building', 'floors', 'floorId',
+            'status', 'rooms', 'activeContractsByRoom', 'counts', 'groups',
+            'notice', 'canDeleteRooms', 'title', 'dashboardUrl',
+        );
     }
 
     // Giữ giá trị biểu mẫu khi có lỗi và gửi dữ liệu đã kiểm tra sang DomainRoomController.
-    public static function edit(): void
+    public static function edit(): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
@@ -101,7 +104,7 @@ final class RoomController
         if ($building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $roomId = Form::id($_GET['id'] ?? null);
@@ -113,7 +116,7 @@ final class RoomController
         if (isset($_GET['id']) && $room === null) {
             http_response_code(404);
             echo 'Không tìm thấy phòng trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $floors = BuildingController::floors($db, $buildingId);
@@ -139,7 +142,7 @@ final class RoomController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return;
+                return null;
             }
             $values = [
                 'floor_id' => Form::text($_POST, 'floor_id'),
@@ -159,7 +162,7 @@ final class RoomController
                         'max_occupants' => $capacity,
                     ]);
                     self::redirectAfterSave($roomId, $buildingId, $values, $boardUrl);
-                    return;
+                    return null;
                 } catch (DomainException $failure) {
                     $errors['details'] = $failure->getMessage();
                 } catch (PDOException $failure) {
@@ -178,8 +181,10 @@ final class RoomController
             $title = 'Sửa phòng';
         }
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../../Views/manager/rooms/form.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildingId', 'building', 'roomId', 'floors', 'values',
+            'errors', 'notice', 'boardUrl', 'title', 'dashboardUrl',
+        );
     }
 
     // Bình thường quay về sơ đồ. Nếu thêm tiếp thì gợi ý mã và giữ giá, tầng, sức chứa.
@@ -207,7 +212,7 @@ final class RoomController
     }
 
     // Xác nhận phòng và quyền Admin trước khi gọi quy tắc xóa phòng trong controller.
-    public static function delete(): void
+    public static function delete(): ?array
     {
         $admin = AuthMiddleware::requireRole('admin');
         $db = Database::getConnection();
@@ -225,7 +230,7 @@ final class RoomController
         if ($room === null) {
             http_response_code(404);
             echo 'Không tìm thấy phòng trong tòa nhà.';
-            return;
+            return null;
         }
 
         $error = '';
@@ -234,14 +239,14 @@ final class RoomController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return;
+                return null;
             }
 
             try {
                 DomainRoomController::delete($db, $admin, $buildingId, $id);
                 $_SESSION['room_notice'] = 'Đã xóa phòng.';
                 header('Location: ' . $cancelUrl, true, 303);
-                return;
+                return null;
             } catch (DomainException $failure) {
                 $error = $failure->getMessage();
                 http_response_code(409);
@@ -252,8 +257,10 @@ final class RoomController
         $itemName = ($room['room_code'] ?? 'Phòng #' . $id) . ' · ' . ($building['name'] ?? 'Tòa nhà #' . $buildingId);
         $description = 'Xác nhận xóa phòng này khỏi sơ đồ. Chỉ phòng đã giải phóng và chưa có dữ liệu nghiệp vụ mới xóa được.';
         $dashboardUrl = AuthMiddleware::dashboardUrl('admin');
-        $pageView = __DIR__ . '/../../Views/layouts/confirm_delete.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildingId', 'error', 'cancelUrl', 'title', 'itemName',
+            'description', 'dashboardUrl',
+        );
     }
 
     // Báo lỗi tầng, mã phòng, sức chứa và đơn giá ngay ở các trường nhập liệu.

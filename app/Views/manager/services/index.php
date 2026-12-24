@@ -1,10 +1,23 @@
 <?php
 
-// Hiển thị bảng giá dịch vụ của tòa và biểu mẫu nhập loại tính, đơn giá và đơn vị.
-
+use App\Controllers\Manager\ServiceResidenceController;
 use App\Core\Config;
 use App\Core\Form;
 use App\Controllers\Domain\ServiceController;
+
+require_once __DIR__ . '/../../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD', 'POST']);
+
+require_once __DIR__ . '/../../../Controllers/Manager/ServiceResidenceController.php';
+$data = ServiceResidenceController::services();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../../layouts/header.php';
+
+// Hiển thị bảng giá dịch vụ của tòa và biểu mẫu nhập loại tính, đơn giá và đơn vị.
 
 $servicesUrl = Config::url('/manager/services/index.php');
 ?>
@@ -93,3 +106,4 @@ $servicesUrl = Config::url('/manager/services/index.php');
         </form>
     </section>
 <?php endif; ?>
+<?php require __DIR__ . '/../../layouts/footer.php'; ?>

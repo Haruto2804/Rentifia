@@ -1,9 +1,23 @@
 <?php
 
+use App\Controllers\Admin\BuildingController;
+use App\Core\Config;
+use App\Controllers\Domain\BuildingController as DomainBuildingController;
+
+require_once __DIR__ . '/../../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD']);
+
+require_once __DIR__ . '/../../../Controllers/Admin/BuildingController.php';
+$data = BuildingController::index();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../../layouts/header.php';
+
 // Dựng danh sách tòa nhà với số tầng, phòng và phân công đã đọc từ MySQL.
 
-use App\Core\Config;
-use App\Controllers\Domain\BuildingController;
 ?>
 
 <p class="workspace-actions">
@@ -22,7 +36,7 @@ use App\Controllers\Domain\BuildingController;
                 <h2><?= $escape($item['name'] ?? 'Tòa nhà') ?></h2>
                 <p><?= $escape($item['address'] ?? 'Chưa có địa chỉ') ?></p>
                 <p>Manager: <?= $escape($item['manager_name'] ?? 'Chưa phân công') ?></p>
-                <?php if (BuildingController::hasOwnerBankAccount($item)): ?>
+                <?php if (DomainBuildingController::hasOwnerBankAccount($item)): ?>
                     <p>Tài khoản chủ trọ · <?= $escape($item['bank_id']) ?> · đuôi <?= $escape(substr($item['bank_account_no'], -4)) ?></p>
                 <?php else: ?>
                     <p>Tài khoản chủ trọ cần bổ sung.</p>
@@ -41,3 +55,4 @@ use App\Controllers\Domain\BuildingController;
         <?php endforeach; ?>
     </ul>
 <?php endif; ?>
+<?php require __DIR__ . '/../../layouts/footer.php'; ?>

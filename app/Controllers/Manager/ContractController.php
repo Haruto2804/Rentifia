@@ -25,7 +25,7 @@ require_once __DIR__ . '/../Domain/ResidenceController.php';
 final class ContractController
 {
     // Chọn tòa nhà rồi lấy đúng các hợp đồng trong phạm vi của phiên làm việc.
-    public static function index(): void
+    public static function index(): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
@@ -36,7 +36,7 @@ final class ContractController
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $status = strtoupper(Form::text($_GET, 'status'));
@@ -47,12 +47,14 @@ final class ContractController
         unset($_SESSION['contract_notice']);
         $title = 'Hợp đồng lưu trú';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../../Views/manager/contracts/index.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildings', 'buildingId', 'building', 'status', 'contracts',
+            'notice', 'title', 'dashboardUrl',
+        );
     }
 
     // Xác minh phòng, người đại diện và dữ liệu bàn giao trước khi gửi yêu cầu lập hợp đồng.
-    public static function create(): void
+    public static function create(): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
@@ -61,7 +63,7 @@ final class ContractController
         if ($building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $rooms = array_values(array_filter(
@@ -116,7 +118,7 @@ final class ContractController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return;
+                return null;
             }
             foreach (array_keys($values) as $field) {
                 $values[$field] = Form::text($_POST, $field);
@@ -160,7 +162,7 @@ final class ContractController
                     }
                     $_SESSION['contract_notice'] = 'Đã lập hợp đồng và đồng bộ trạng thái phòng.';
                     header('Location: ' . Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $contractId), true, 303);
-                    return;
+                    return null;
                 } catch (DomainException $e) {
                     $errors['details'] = $e->getMessage();
                 } catch (PDOException $e) {
@@ -177,12 +179,15 @@ final class ContractController
         $listUrl = Config::url('/manager/contracts/index.php?building_id=' . $buildingId);
         $title = 'Lập hợp đồng mới';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../../Views/manager/contracts/form.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildingId', 'building', 'rooms', 'tenants', 'buildingServices',
+            'lastMeterByRoom', 'values', 'errors', 'listUrl', 'title',
+            'dashboardUrl',
+        );
     }
 
     // Mở chi tiết hợp đồng và phân biệt kích hoạt, thu cọc, gia hạn, thanh lý hoặc xử lý người ở ghép.
-    public static function show(): void
+    public static function show(): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
@@ -193,7 +198,7 @@ final class ContractController
         if ($contract === null) {
             http_response_code(404);
             echo 'Không tìm thấy hợp đồng trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $errors = [];
@@ -201,7 +206,7 @@ final class ContractController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return;
+                return null;
             }
             $action = Form::text($_POST, 'action');
             try {
@@ -277,7 +282,7 @@ final class ContractController
                 }
 
                 header('Location: ' . Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $id), true, 303);
-                return;
+                return null;
             } catch (DomainException $e) {
                 $errors[] = $e->getMessage();
                 http_response_code(422);
@@ -299,8 +304,11 @@ final class ContractController
         $listUrl = Config::url('/manager/contracts/index.php?building_id=' . $buildingId);
         $title = 'Hợp đồng ' . ($contract['contract_code'] ?? '#' . $id);
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../../Views/manager/contracts/show.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildingId', 'id', 'contract', 'errors', 'members',
+            'deposits', 'contractServices', 'buildingServices', 'occupantCount', 'selectableTenants',
+            'notice', 'listUrl', 'title', 'dashboardUrl',
+        );
     }
 
     // Dùng quyền theo tòa và mã CSRF khi nhận thao tác thay đổi trạng thái vận hành của phòng.

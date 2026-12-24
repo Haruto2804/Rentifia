@@ -20,7 +20,7 @@ session_set_cookie_params([
 ]);
 
 // Trang đăng nhập và trang chủ dùng đường dẫn này để tải ảnh, CSS và liên kết.
-$basePath = Config::basePath();
+$basePath = Config::basePath() . '/app/Views';
 
 set_exception_handler(function (Throwable $error): void {
     error_log('Rentifia: ' . $error->getMessage());
@@ -28,7 +28,7 @@ set_exception_handler(function (Throwable $error): void {
     echo 'Rentifia chưa thể xử lý yêu cầu. Vui lòng thử lại sau.';
 });
 
-// Mỗi tệp công khai khai báo cách trình duyệt được phép gọi tệp đó.
+// Mỗi View khai báo cách trình duyệt được phép gọi tệp đó.
 function requireHttpMethod(array $allowedMethods): void
 {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';

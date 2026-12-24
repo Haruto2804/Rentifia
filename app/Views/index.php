@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD']);
+
 // Điểm vào trang chủ. Môi trường local hoặc test dùng trang nội bộ trước khi tới giao diện công khai.
 
 use App\Core\Config;

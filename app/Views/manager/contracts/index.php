@@ -1,9 +1,22 @@
 <?php
 
-// Dựng danh sách hợp đồng trong tòa đang chọn và hiển thị trạng thái theo bộ lọc.
-
+use App\Controllers\Manager\ContractController;
 use App\Core\Config;
-use App\Controllers\Domain\ContractController;
+use App\Controllers\Domain\ContractController as DomainContractController;
+
+require_once __DIR__ . '/../../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD']);
+
+require_once __DIR__ . '/../../../Controllers/Manager/ContractController.php';
+$data = ContractController::index();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../../layouts/header.php';
+
+// Dựng danh sách hợp đồng trong tòa đang chọn và hiển thị trạng thái theo bộ lọc.
 
 $contractsUrl = Config::url('/manager/contracts/index.php');
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
@@ -28,7 +41,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
             <label>Trạng thái
                 <select name="status">
                     <option value="">Tất cả trạng thái</option>
-                    <?php foreach (ContractController::STATUSES as $key => $label): ?>
+                    <?php foreach (DomainContractController::STATUSES as $key => $label): ?>
                         <option value="<?= $escape($key) ?>"<?= $status === $key ? ' selected' : '' ?>><?= $escape($label) ?></option>
                     <?php endforeach; ?>
                 </select>
@@ -69,7 +82,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
                             <td><?= $escape((string) $item['start_date']) ?> → <?= $escape((string) ($item['end_date'] ?? 'Không thời hạn')) ?></td>
                             <td><?= $escape($formatMoney($item['agreed_rent_price'])) ?></td>
                             <td><?= $escape($formatMoney($item['deposit_amount'])) ?></td>
-                            <td><?= $escape(ContractController::STATUSES[$st] ?? $st) ?></td>
+                            <td><?= $escape(DomainContractController::STATUSES[$st] ?? $st) ?></td>
                             <td>
                                 <a href="<?= $escape(Config::url('/manager/contracts/show.php?building_id=' . $buildingId . '&id=' . $item['id'])) ?>">Chi tiết / Xử lý</a>
                             </td>
@@ -80,3 +93,4 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
         </div>
     <?php endif; ?>
 <?php endif; ?>
+<?php require __DIR__ . '/../../layouts/footer.php'; ?>

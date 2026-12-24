@@ -28,7 +28,7 @@ require_once __DIR__ . '/../../Services/MailService.php';
 final class InvoiceController
 {
     // Xử lý lọc kỳ, xem trước hoặc phát hành theo thao tác biểu mẫu rồi dựng danh sách hóa đơn.
-    public static function index(): void
+    public static function index(): ?array
     {
         // Đọc tòa nhà trong phạm vi được giao trước khi dùng ID từ đường dẫn.
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
@@ -40,7 +40,7 @@ final class InvoiceController
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $showAllPeriods = ($_GET['period'] ?? '') === 'all';
@@ -61,7 +61,7 @@ final class InvoiceController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return;
+                return null;
             }
             $action = Form::text($_POST, 'action');
             $submittedMonth = Form::id($_POST['billing_month'] ?? $month) ?? $month;
@@ -78,7 +78,7 @@ final class InvoiceController
                     $_SESSION['invoice_notice'] = "Phát hành xong {$batchResult['issued']} hóa đơn mới. Đã có {$batchResult['existing']} hóa đơn của kỳ này.";
                     self::notifyBuilding($db, $user, $batchResult['issued_ids'], $sendEmail);
                     header('Location: ' . Config::url("/manager/invoices/index.php?building_id={$buildingId}&month={$submittedMonth}&year={$submittedYear}"), true, 303);
-                    return;
+                    return null;
                 } else {
                     $contractId = Form::id($_POST['contract_id'] ?? null);
                     $discount = Form::text($_POST, 'discount_or_deduction') ?: '0';
@@ -118,7 +118,7 @@ final class InvoiceController
                             }
                         }
                         header('Location: ' . Config::url('/manager/invoices/show.php?id=' . $issueResult['invoice']['id']), true, 303);
-                        return;
+                        return null;
                     } else {
                         throw new DomainException('Thao tác không hợp lệ.');
                     }
@@ -147,12 +147,15 @@ final class InvoiceController
 
         $title = 'Tính & phát hành hóa đơn';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../../Views/manager/invoices/index.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildings', 'buildingId', 'building', 'showAllPeriods', 'month',
+            'year', 'status', 'preview', 'buildingPreview', 'errors',
+            'contracts', 'invoices', 'notice', 'title', 'dashboardUrl',
+        );
     }
 
     // Kiểm tra phạm vi hóa đơn trước khi lấy chi tiết tiền, phiếu thu và lựa chọn gửi thông báo.
-    public static function show(): void
+    public static function show(): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
@@ -161,19 +164,19 @@ final class InvoiceController
         if ($invoice === null) {
             http_response_code(404);
             echo 'Không tìm thấy hóa đơn trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return;
+                return null;
             }
             if (Form::text($_POST, 'action') === 'notify') {
                 self::notifyOne($invoice);
                 header('Location: ' . Config::url('/manager/invoices/show.php?id=' . $id), true, 303);
-                return;
+                return null;
             }
         }
 
@@ -189,8 +192,10 @@ final class InvoiceController
         $fullPublicUrl = self::absolutePublicUrl((string) $invoice['public_token']);
         $title = 'Hóa đơn ' . $invoice['invoice_code'];
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../../Views/manager/invoices/show.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'invoice', 'details', 'payments', 'notice', 'error',
+            'listUrl', 'publicUrl', 'fullPublicUrl', 'title', 'dashboardUrl',
+        );
     }
 
     // Gửi email riêng cho một hóa đơn đã kiểm tra quyền.

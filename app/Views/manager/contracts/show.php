@@ -1,10 +1,23 @@
 <?php
 
-// Hiển thị chi tiết hợp đồng và các biểu mẫu riêng cho cọc, thành viên, gia hạn và thanh lý.
-
+use App\Controllers\Manager\ContractController;
 use App\Core\Config;
 use App\Core\Form;
-use App\Controllers\Domain\ContractController;
+use App\Controllers\Domain\ContractController as DomainContractController;
+
+require_once __DIR__ . '/../../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD', 'POST']);
+
+require_once __DIR__ . '/../../../Controllers/Manager/ContractController.php';
+$data = ContractController::show();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../../layouts/header.php';
+
+// Hiển thị chi tiết hợp đồng và các biểu mẫu riêng cho cọc, thành viên, gia hạn và thanh lý.
 
 $status = strtoupper($contract['status'] ?? '');
 $formatMoney = static fn (?string $amount): string => number_format((float) ($amount ?? 0), 0, ',', '.') . ' ₫';
@@ -34,7 +47,7 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
         <dt>Giá thuê đã chốt</dt><dd><?= $escape($formatMoney($contract['agreed_rent_price'])) ?></dd>
         <dt>Tiền cọc</dt><dd><?= $escape($formatMoney($contract['deposit_amount'])) ?></dd>
         <dt>Chỉ số bàn giao</dt><dd>Điện: <?= (int) $contract['initial_electric_index'] ?> · Nước: <?= (int) $contract['initial_water_index'] ?></dd>
-        <dt>Trạng thái</dt><dd><?= $escape(ContractController::STATUSES[$status] ?? $status) ?></dd>
+        <dt>Trạng thái</dt><dd><?= $escape(DomainContractController::STATUSES[$status] ?? $status) ?></dd>
         <?php if ($status === 'TERMINATED'): ?>
             <dt>Thanh lý</dt>
             <dd>Ngày <?= $escape((string) $contract['terminated_at']) ?> · Khấu trừ: <?= $escape($formatMoney($contract['deposit_deduction_amount'])) ?> · Hoàn cọc: <?= $escape($formatMoney($contract['deposit_refund_amount'])) ?><?= !empty($contract['termination_note']) ? ' · ' . $escape($contract['termination_note']) : '' ?></dd>
@@ -220,3 +233,4 @@ $formatMoney = static fn (?string $amount): string => number_format((float) ($am
         </form>
     </section>
 <?php endif; ?>
+<?php require __DIR__ . '/../../layouts/footer.php'; ?>

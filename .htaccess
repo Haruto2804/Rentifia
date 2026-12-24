@@ -2,15 +2,15 @@ Options -Indexes -MultiViews
 RewriteEngine On
 
 # Trang chủ và liên kết hóa đơn đã gửi trước khi đổi sang file PHP.
-RewriteRule ^$ public/index.php [END]
-RewriteRule ^(?:public/)?invoice$ public/invoice.php [END]
-RewriteRule ^(?:public/)?invoice/([a-f0-9]{48})$ public/invoice.php?token=$1 [END]
+RewriteRule ^$ app/Views/index.php [END]
+RewriteRule ^(?:public/)?invoice$ app/Views/invoice.php [END]
+RewriteRule ^(?:public/)?invoice/([a-f0-9]{48})$ app/Views/invoice.php?token=$1 [END]
 
 # Cho phép xem hai sơ đồ Archify trên máy chạy WAMP.
 RewriteCond %{REMOTE_ADDR} ^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$
 RewriteRule ^docs/archify/(kien-truc|hoa-don)\.html$ - [END]
 
-# Chỉ phục vụ tài nguyên tĩnh và các tệp PHP trong public.
-RewriteRule ^(?:public/)?assets/((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:css|js|png|jpe?g|svg|gif|webp|ico|woff2?)$) public/assets/$1 [END,NC]
-RewriteRule ^(?:public/)?((?:[a-z0-9_-]+/)*[a-z0-9_-]+\.php)$ public/$1 [END]
+# Chỉ mở các màn hình và tài nguyên. Giữ URL ngắn và liên kết cũ.
+RewriteRule ^(?:app/Views/|public/)?(assets/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.(?:css|js|png|jpe?g|svg|gif|webp|ico|woff2?))$ app/Views/$1 [END,NC]
+RewriteRule ^(?:app/Views/|public/)?((?:(?:admin|manager|tenant|auth)/(?:[a-z0-9_-]+/)*[a-z0-9_-]+|index|unauthorized|invoice)\.php)$ app/Views/$1 [END]
 RewriteRule ^ - [R=404,L]

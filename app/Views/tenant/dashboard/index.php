@@ -1,9 +1,22 @@
 <?php
 
-// Tóm tắt dữ liệu cư trú, các hóa đơn phải trả và đường dẫn cá nhân của Tenant.
-
+use App\Controllers\DashboardController;
 use App\Core\Config;
 use App\Controllers\Domain\InvoiceController;
+
+require_once __DIR__ . '/../../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD']);
+
+require_once __DIR__ . '/../../../Controllers/DashboardController.php';
+$data = DashboardController::tenant();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../../layouts/header.php';
+
+// Tóm tắt dữ liệu cư trú, các hóa đơn phải trả và đường dẫn cá nhân của Tenant.
 
 $payable = $openInvoices[0] ?? null;
 $totalDue = number_format(array_sum(array_column($openInvoices, 'remaining_amount')), 2, '.', '');
@@ -77,3 +90,4 @@ $totalDue = number_format(array_sum(array_column($openInvoices, 'remaining_amoun
         </section>
     <?php endif; ?>
 </div>
+<?php require __DIR__ . '/../../layouts/footer.php'; ?>

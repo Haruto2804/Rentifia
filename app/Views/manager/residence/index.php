@@ -1,10 +1,23 @@
 <?php
 
-// Hiển thị cư trú R2 và phương tiện theo bộ lọc. Tệp xuất dùng cùng tham số đang chọn.
-
+use App\Controllers\Manager\ServiceResidenceController;
 use App\Core\Config;
 use App\Core\Form;
 use App\Controllers\Domain\ResidenceController;
+
+require_once __DIR__ . '/../../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD']);
+
+require_once __DIR__ . '/../../../Controllers/Manager/ServiceResidenceController.php';
+$data = ServiceResidenceController::residence();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../../layouts/header.php';
+
+// Hiển thị cư trú R2 và phương tiện theo bộ lọc. Tệp xuất dùng cùng tham số đang chọn.
 
 $resUrl = Config::url('/manager/residence/index.php');
 ?>
@@ -134,3 +147,4 @@ $resUrl = Config::url('/manager/residence/index.php');
         <?php endif; ?>
     </section>
 <?php endif; ?>
+<?php require __DIR__ . '/../../layouts/footer.php'; ?>

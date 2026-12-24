@@ -25,7 +25,7 @@ require_once __DIR__ . '/../../Services/TenantDocuments.php';
 final class TenantController
 {
     // Chọn tòa nhà và đọc danh sách hồ sơ mà tài khoản hiện tại có quyền xem.
-    public static function index(): void
+    public static function index(): ?array
     {
         $manager = AuthMiddleware::requireRole('manager');
         $db = Database::getConnection();
@@ -36,7 +36,7 @@ final class TenantController
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $residents = $buildingId === null ? [] : DomainTenantController::inBuilding($db, $manager, $buildingId);
@@ -52,12 +52,14 @@ final class TenantController
         unset($_SESSION['resident_notice']);
         $title = 'Hồ sơ cư dân';
         $dashboardUrl = AuthMiddleware::dashboardUrl('manager');
-        $pageView = __DIR__ . '/../../Views/manager/tenants/index.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildings', 'buildingId', 'building', 'residents', 'activeTenantIds',
+            'notice', 'title', 'dashboardUrl',
+        );
     }
 
     // Kiểm tra dữ liệu liên hệ và xử lý tệp tải lên trước khi lưu thông tin hồ sơ.
-    public static function edit(): void
+    public static function edit(): ?array
     {
         $manager = AuthMiddleware::requireRole('manager');
         $db = Database::getConnection();
@@ -66,7 +68,7 @@ final class TenantController
         if ($building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $id = Form::id($_GET['id'] ?? null);
@@ -74,7 +76,7 @@ final class TenantController
         if (isset($_GET['id']) && $resident === null) {
             http_response_code(404);
             echo 'Không tìm thấy hồ sơ trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $values = [];
@@ -87,7 +89,7 @@ final class TenantController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return;
+                return null;
             }
 
             foreach (array_keys($values) as $field) {
@@ -122,7 +124,7 @@ final class TenantController
                     }
                     $_SESSION['resident_notice'] = 'Đã lưu hồ sơ cư dân.';
                     header('Location: ' . $listUrl, true, 303);
-                    return;
+                    return null;
                 } catch (InvalidArgumentException $failure) {
                     $errors['cccd_' . $side] = $failure->getMessage();
                 } catch (DomainException $failure) {
@@ -148,8 +150,10 @@ final class TenantController
 
         $title = $id === null ? 'Thêm hồ sơ cư dân' : 'Sửa hồ sơ cư dân';
         $dashboardUrl = AuthMiddleware::dashboardUrl('manager');
-        $pageView = __DIR__ . '/../../Views/manager/tenants/form.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildingId', 'building', 'id', 'resident', 'values',
+            'listUrl', 'errors', 'title', 'dashboardUrl',
+        );
     }
 
     // Dùng ID hồ sơ và loại ảnh để chọn đúng tệp sau khi đã kiểm tra quyền.

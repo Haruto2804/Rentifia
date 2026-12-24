@@ -24,31 +24,33 @@ require_once __DIR__ . '/../Domain/FeedbackController.php';
 final class PortalController
 {
     // Dùng ID tài khoản hiện tại để tra hợp đồng người thuê có quyền thấy.
-    public static function contracts(): void
+    public static function contracts(): ?array
     {
         $user = AuthMiddleware::requireRole('tenant');
         $db = Database::getConnection();
         $contracts = ContractController::forAccount($db, (int) $user->getId());
         $title = 'Hợp đồng lưu trú của tôi';
         $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
-        $pageView = __DIR__ . '/../../Views/tenant/contracts.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'contracts', 'title', 'dashboardUrl',
+        );
     }
 
     // Lấy danh sách hóa đơn qua quan hệ từ tài khoản đến hồ sơ và hợp đồng.
-    public static function invoices(): void
+    public static function invoices(): ?array
     {
         $user = AuthMiddleware::requireRole('tenant');
         $db = Database::getConnection();
         $invoices = InvoiceController::forAccount($db, (int) $user->getId());
         $title = 'Hóa đơn của tôi';
         $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
-        $pageView = __DIR__ . '/../../Views/tenant/invoices.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'invoices', 'title', 'dashboardUrl',
+        );
     }
 
     // Xác nhận quyền đối với ID hóa đơn rồi mới lấy chi tiết, ảnh và mã thanh toán.
-    public static function invoiceShow(): void
+    public static function invoiceShow(): ?array
     {
         $user = AuthMiddleware::requireRole('tenant');
         $db = Database::getConnection();
@@ -57,19 +59,21 @@ final class PortalController
         if ($invoice === null) {
             http_response_code(404);
             echo 'Không tìm thấy hóa đơn trong phạm vi của bạn.';
-            return;
+            return null;
         }
         $details = InvoiceController::details($db, $id);
         $payments = InvoiceController::payments($db, $id);
         $paymentQr = InvoiceVietQr::png($invoice);
         $title = 'Hóa đơn ' . $invoice['invoice_code'];
         $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
-        $pageView = __DIR__ . '/../../Views/tenant/invoice_show.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'invoice', 'details', 'payments', 'paymentQr', 'title',
+            'dashboardUrl',
+        );
     }
 
     // Tách gửi phản ánh từ POST khỏi xem lịch sử của người thuê trên GET.
-    public static function feedbacks(): void
+    public static function feedbacks(): ?array
     {
         $user = AuthMiddleware::requireRole('tenant');
         $db = Database::getConnection();
@@ -84,7 +88,7 @@ final class PortalController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return;
+                return null;
             }
             $roomId = Form::id($_POST['room_id'] ?? null);
             $invoiceId = Form::id($_POST['invoice_id'] ?? null);
@@ -97,7 +101,7 @@ final class PortalController
                     FeedbackController::createForTenant($db, $user, $roomId, $invoiceId, $type, $content);
                     $_SESSION['tenant_fb_notice'] = 'Đã gửi phản ánh tới ban quản lý.';
                     header('Location: ' . Config::url('/tenant/feedbacks.php'), true, 303);
-                    return;
+                    return null;
                 } catch (DomainException $e) {
                     $errors[] = $e->getMessage();
                 }
@@ -110,7 +114,9 @@ final class PortalController
         unset($_SESSION['tenant_fb_notice']);
         $title = 'Phản ánh & báo hỏng';
         $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
-        $pageView = __DIR__ . '/../../Views/tenant/feedbacks.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'contracts', 'invoices', 'errors', 'feedbacks', 'notice',
+            'title', 'dashboardUrl',
+        );
     }
 }

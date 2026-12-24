@@ -68,27 +68,27 @@ Tại các đô thị lớn như TP.HCM, phần lớn các chủ trọ và đơn
 ```text
 Rentifia/
 ├── app/
-│   ├── Controllers/      # Điều phối request (Admin, Manager, Tenant, Guest, Auth)
+│   ├── Controllers/      # Kiểm tra quyền, xử lý yêu cầu và truy vấn MySQL trong Domain
 │   ├── Core/             # Cấu hình, kết nối MySQL và xử lý biểu mẫu
 │   ├── Middlewares/      # Bộ lọc xác thực và phân quyền RBAC
-│   ├── Models/           # Tương tác MySQL: Room, Contract, Invoice, MeterReading...
+│   ├── Models/           # Các lớp dữ liệu như User, Room, Contract và Invoice
 │   ├── Services/         # BillingCalculator, VietQR, CloudinaryUpload, PdfExport
-│   └── Views/            # Layouts, Partials, View nghiệp vụ và mẫu in PDF
+│   └── Views/            # Từng trang gọi Controller rồi hiển thị dữ liệu
 ├── config/               # Cấu hình CSDL, Cloudinary, VietQR, Constants
 ├── database/             # schema.sql (ERD), seeders.sql (dữ liệu mẫu)
-├── public/               # Tệp PHP công khai theo chức năng và tài nguyên CSS/JS/ảnh
+│       └── assets/       # CSS, JS và ảnh
 ├── storage/              # Lưu trữ tạm, logs hệ thống và cache PDF
 ├── composer.json         # Quản lý dependency (Dompdf, Cloudinary SDK...)
 └── .env                  # Cấu hình biến môi trường cục bộ
 
 ## 5. Chạy Rentifia trên WAMP
 
-Mỗi URL chỉ đến một tệp trong public. Ví dụ, khi truy cập /Rentifia/manager/rooms/edit.php, Apache chạy public/manager/rooms/edit.php. Tệp này nạp cấu hình, kiểm tra phương thức HTTP và gọi RoomController::edit(). Controller kiểm tra quyền và dữ liệu trước khi lưu qua Room::save(). Không cho phép truy cập trực tiếp thư mục app.
+Mở [/Rentifia/app/Views/manager/rooms/edit.php](app/Views/manager/rooms/edit.php) với tham số building_id. View kiểm tra phương thức HTTP và gọi RoomController::edit(). Controller kiểm tra quyền, đọc hoặc lưu dữ liệu qua tầng nghiệp vụ rồi trả về mảng cho View. Khi chuyển hướng hoặc báo lỗi HTTP, Controller trả null để View dừng. URL ngắn /Rentifia/manager/rooms/edit.php cũng mở cùng tệp nhờ .htaccess.
 
 Trên WAMP, bật mod_rewrite và AllowOverride All cho thư mục ứng dụng. Giữ APP_URL trỏ đến thư mục Rentifia. Các liên kết hóa đơn cũ dạng `/invoice?token=...` hoặc `/invoice/<token>` vẫn mở được khi dùng .htaccess ở thư mục gốc dự án.
 
 
-Bật Apache và MySQL. Dùng PHP 8.0 trở lên với `pdo_mysql`, `mbstring` và `fileinfo`. Nếu chưa có `.env`, tạo từ `.env.example` và điền tên CSDL, thông tin MySQL và SMTP. Đặt `APP_URL=http://localhost/Rentifia` khi chạy dưới thư mục WAMP. Với VirtualHost trỏ vào `public/`, đặt `APP_URL` theo địa chỉ VirtualHost. Hãy cập nhật dấu trang theo [danh sách file PHP](DIEU_HUONG.md).
+Bật Apache và MySQL. Dùng PHP 8.0 trở lên với `pdo_mysql`, `mbstring` và `fileinfo`. Nếu chưa có `.env`, tạo từ `.env.example` và điền tên CSDL, thông tin MySQL và SMTP. Đặt `APP_URL=http://localhost/Rentifia` khi chạy dưới thư mục WAMP. Với VirtualHost, trỏ tới thư mục gốc dự án và bật mod_rewrite cùng AllowOverride All. Hãy cập nhật dấu trang theo [danh sách file PHP](DIEU_HUONG.md).
 
 ### CSDL mới
 
@@ -143,12 +143,7 @@ Các tài khoản mẫu dùng mật khẩu `RentifiaDemo2026!`. Mở [Rentifia t
 
 Admin và Manager xem phòng, hóa đơn, phiếu thu và công nợ theo tòa nhà trong phạm vi được cấp. Bảng điều khiển dùng tổng tất cả các kỳ. Mở **Báo cáo** để lọc số phát sinh và đã thu theo kỳ hóa đơn. Khách thuê thấy hóa đơn và hợp đồng của hồ sơ đã liên kết.
 
-Để chạy bằng PHP CLI khi phát triển, dùng điểm vào trong `public/`.
-
-```powershell
-$env:APP_URL = 'http://127.0.0.1:8080'
-php -S 127.0.0.1:8080 -t public
-```
+Dùng Apache với .htaccess để chỉ mở các trang và tài nguyên cần thiết. Máy chủ PHP tích hợp bỏ qua .htaccess nên có thể làm lộ cấu hình ở thư mục gốc.
 
 Luồng OTP lấy thông tin gửi thư từ cấu hình `MAIL_*`. Với SMTP thử nghiệm chạy trong máy, đặt `MAIL_SMTP_AUTH=false`, `MAIL_ENCRYPTION=none` và điền địa chỉ người gửi. Với Gmail SMTP, giữ xác thực và mã hóa TLS như trong mẫu.
 

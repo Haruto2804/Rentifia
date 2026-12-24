@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD', 'POST']);
+
 // Hiện trạng thái phiên đăng ký và biểu mẫu xác thực hoặc gửi lại OTP.
 
 use App\Controllers\Auth\AuthController;

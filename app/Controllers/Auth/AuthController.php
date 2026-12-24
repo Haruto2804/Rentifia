@@ -22,12 +22,6 @@ class AuthController
 
         $this->userController = new UserController();
     }
-    // Dùng lại view đăng nhập cho liên kết cũ và form gửi thông tin đăng nhập.
-    public function showLoginForm()
-    {
-        $basePath = Config::basePath();
-        require_once __DIR__ . '/../../Views/auth/login.php';
-    }
     // Tìm tài khoản rồi kiểm tra trạng thái, mật khẩu đã băm và trang đích theo vai trò.
     public function login()
     {

@@ -25,19 +25,19 @@ require_once __DIR__ . '/Domain/TenantController.php';
 final class DashboardController
 {
     // Gọi bảng điều hành nhân sự với quyền xem dữ liệu của chủ trọ.
-    public static function admin(): void
+    public static function admin(): ?array
     {
-        self::staff('admin', 'Bảng điều khiển chủ trọ');
+        return self::staff('admin', 'Bảng điều khiển chủ trọ');
     }
 
     // Dùng cùng giao diện với số liệu giới hạn theo tòa nhà được phân công.
-    public static function manager(): void
+    public static function manager(): ?array
     {
-        self::staff(['manager', 'admin'], 'Bảng điều khiển quản lý');
+        return self::staff(['manager', 'admin'], 'Bảng điều khiển quản lý');
     }
 
     // Dùng đúng bộ lọc tòa nhà của phiên hiện tại khi tổng hợp phòng, hóa đơn và công nợ.
-    private static function staff(string|array $roles, string $title): void
+    private static function staff(string|array $roles, string $title): ?array
     {
         $user = AuthMiddleware::requireRole($roles);
         $db = Database::getConnection();
@@ -48,7 +48,7 @@ final class DashboardController
             && ($buildingId === null || !in_array($buildingId, array_map('intval', array_column($buildings, 'id')), true))) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
-            return;
+            return null;
         }
         if ($buildingId !== null) {
             $_SESSION['active_building_id'] = $buildingId;
@@ -59,12 +59,14 @@ final class DashboardController
         $remittanceTotals = RemittanceController::balances($db, $user, $buildingId)[0] ?? [];
         $ownerReceipts = strtolower($user->getRole()) === 'admin' ? RemittanceController::ownerReceipts($db, $user, $buildingId) : null;
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../Views/dashboard/staff.php';
-        require __DIR__ . '/../Views/layouts/workspace.php';
+        return compact(
+            'title', 'buildings', 'buildingId', 'report', 'recentInvoices',
+            'remittanceTotals', 'ownerReceipts', 'dashboardUrl',
+        );
     }
 
     // Chỉ đưa vào bảng điều hành các dữ liệu liên kết với tài khoản khách thuê đang đăng nhập.
-    public static function tenant(): void
+    public static function tenant(): ?array
     {
         $user = AuthMiddleware::requireRole('tenant');
         $db = Database::getConnection();
@@ -77,7 +79,9 @@ final class DashboardController
 
         $title = 'Bảng điều khiển khách thuê';
         $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
-        $pageView = __DIR__ . '/../Views/tenant/dashboard/index.php';
-        require __DIR__ . '/../Views/layouts/workspace.php';
+        return compact(
+            'profile', 'invoices', 'openInvoices', 'activeContracts', 'title',
+            'dashboardUrl',
+        );
     }
 }

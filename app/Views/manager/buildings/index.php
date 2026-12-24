@@ -1,4 +1,22 @@
-<?php /* Liệt kê tòa được phân công và các đường đi tới phòng, hợp đồng, cư dân, điện nước và hóa đơn. */ use App\Core\Config; ?>
+<?php
+
+use App\Controllers\Manager\BuildingAccessController;
+use App\Core\Config;
+
+require_once __DIR__ . '/../../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD']);
+
+require_once __DIR__ . '/../../../Controllers/Manager/BuildingAccessController.php';
+$data = BuildingAccessController::index();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../../layouts/header.php';
+
+/* Liệt kê tòa được phân công và các đường đi tới phòng, hợp đồng, cư dân, điện nước và hóa đơn. */
+?>
 
 <?php if (!$buildings): ?>
     <p class="panel"><?= $buildingId === null
@@ -41,3 +59,4 @@
     <?php endif; ?>
     <p><a href="<?= $escape($buildingsUrl) ?>">Về danh sách tòa nhà</a></p>
 <?php endif; ?>
+<?php require __DIR__ . '/../../layouts/footer.php'; ?>

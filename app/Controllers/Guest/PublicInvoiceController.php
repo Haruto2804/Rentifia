@@ -17,7 +17,7 @@ require_once __DIR__ . '/../../Services/InvoiceVietQr.php';
 final class PublicInvoiceController
 {
     // Tra token hợp lệ trước khi đọc các dòng tính tiền và dựng mã VietQR.
-    public static function show(): void
+    public static function show(): ?array
     {
         header('Cache-Control: private, no-store');
         header('Referrer-Policy: no-referrer');
@@ -28,12 +28,14 @@ final class PublicInvoiceController
         if ($invoice === null) {
             http_response_code(404);
             echo 'Không tìm thấy hóa đơn hoặc liên kết không hợp lệ.';
-            return;
+            return null;
         }
 
         $details = InvoiceController::details($db, (int) $invoice['id']);
         $paymentQr = InvoiceVietQr::png($invoice);
         $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
-        require __DIR__ . '/../../Views/guest/invoice.php';
+        return compact(
+            'invoice', 'details', 'paymentQr', 'escape',
+        );
     }
 }

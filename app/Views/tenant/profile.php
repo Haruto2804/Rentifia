@@ -1,4 +1,22 @@
-<?php /* Hiển thị hồ sơ cá nhân và chỉ mở các trường liên hệ được phép thay đổi. */ use App\Core\Form; ?>
+<?php
+
+use App\Controllers\Tenant\ProfileController;
+use App\Core\Form;
+
+require_once __DIR__ . '/../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD', 'POST']);
+
+require_once __DIR__ . '/../../Controllers/Tenant/ProfileController.php';
+$data = ProfileController::show();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../layouts/header.php';
+
+/* Hiển thị hồ sơ cá nhân và chỉ mở các trường liên hệ được phép thay đổi. */
+?>
 
 <?php if ($profile === null): ?>
     <p class="panel">Chưa có hồ sơ cư dân khả dụng. Vui lòng liên hệ quản lý để kiểm tra liên kết với tài khoản.</p>
@@ -22,3 +40,4 @@
         <button class="workspace-button" type="submit">Lưu thông tin liên hệ</button>
     </form>
 <?php endif; ?>
+<?php require __DIR__ . '/../layouts/footer.php'; ?>

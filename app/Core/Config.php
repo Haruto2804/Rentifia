@@ -27,7 +27,7 @@ final class Config
 
     public static function basePath(): string
     {
-        // Ví dụ http://localhost/Rentifia/public có đường dẫn ứng dụng là /Rentifia.
+        // Ví dụ http://localhost/Rentifia có đường dẫn ứng dụng là /Rentifia.
         $path = (string) parse_url(self::get('APP_URL', 'http://localhost/Rentifia'), PHP_URL_PATH);
         $path = rtrim($path, '/');
 
@@ -46,7 +46,7 @@ final class Config
     public static function url(string $path = '/'): string
     {
         // Chuẩn hóa dấu / giữa đường dẫn ứng dụng và đường dẫn màn hình.
-        return self::basePath() . '/' . ltrim($path, '/');
+        return self::basePath() . '/app/Views/' . ($path === '/' ? 'index.php' : ltrim($path, '/'));
     }
 
     private static function readEnv(): array

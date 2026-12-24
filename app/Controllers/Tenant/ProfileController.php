@@ -19,7 +19,7 @@ require_once __DIR__ . '/../Domain/TenantController.php';
 final class ProfileController
 {
     // Tìm hồ sơ theo ID tài khoản thay vì nhận ID hồ sơ từ biểu mẫu.
-    public static function show(): void
+    public static function show(): ?array
     {
         $user = AuthMiddleware::requireRole('tenant');
         $db = Database::getConnection();
@@ -32,12 +32,12 @@ final class ProfileController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực. Mở lại trang để tiếp tục.';
-                return;
+                return null;
             }
             if ($profile === null) {
                 http_response_code(404);
                 echo 'Chưa có hồ sơ liên kết với tài khoản.';
-                return;
+                return null;
             }
 
             $values = ['phone' => Form::text($_POST, 'phone'), 'email' => Form::text($_POST, 'email')];
@@ -51,7 +51,7 @@ final class ProfileController
                     ]);
                     $_SESSION['contact_notice'] = 'Đã cập nhật thông tin liên hệ.';
                     header('Location: ' . Config::url('/tenant/profile.php'), true, 303);
-                    return;
+                    return null;
                 } catch (DomainException $failure) {
                     $errors['details'] = $failure->getMessage();
                 } catch (PDOException $failure) {
@@ -68,7 +68,9 @@ final class ProfileController
         unset($_SESSION['contact_notice']);
         $title = 'Hồ sơ của tôi';
         $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');
-        $pageView = __DIR__ . '/../../Views/tenant/profile.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'profile', 'values', 'errors', 'notice', 'title',
+            'dashboardUrl',
+        );
     }
 }

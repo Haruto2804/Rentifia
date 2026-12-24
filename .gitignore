@@ -14,10 +14,6 @@
 !/storage/pdf_cache/.gitkeep
 /storage/tenant_documents/
 
-# 4. File uploads của người dùng (nếu lưu local thay vì cloud)
-/public/uploads/*
-!/public/uploads/.gitkeep
-
 # 5. File rác từ hệ điều hành & Editor / IDE
 # Windows
 Thumbs.db

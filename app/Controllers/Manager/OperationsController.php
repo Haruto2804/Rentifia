@@ -54,7 +54,7 @@ final class OperationsController
     }
 
     // Quản lý trả lời và chuyển trạng thái phản ánh theo đúng tòa nhà được giao.
-    public static function feedbacks(): void
+    public static function feedbacks(): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
@@ -65,7 +65,7 @@ final class OperationsController
         if (isset($_GET['building_id']) && $building === null) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $errors = [];
@@ -73,7 +73,7 @@ final class OperationsController
             if (!Form::hasValidToken()) {
                 http_response_code(403);
                 echo 'Phiên biểu mẫu đã hết hiệu lực.';
-                return;
+                return null;
             }
             $feedbackId = Form::id($_POST['feedback_id'] ?? null);
             $status = Form::text($_POST, 'status');
@@ -85,7 +85,7 @@ final class OperationsController
                     FeedbackController::reply($db, $user, $buildingId, $feedbackId, $status, $reply);
                     $_SESSION['feedback_notice'] = 'Đã cập nhật phản hồi cho cư dân.';
                     header('Location: ' . Config::url('/manager/feedbacks.php?building_id=' . $buildingId), true, 303);
-                    return;
+                    return null;
                 } catch (DomainException $e) {
                     $errors[] = $e->getMessage();
                 }
@@ -101,12 +101,14 @@ final class OperationsController
 
         $title = 'Phản ánh & sự cố theo phòng';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../../Views/manager/feedbacks/index.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildings', 'buildingId', 'building', 'errors', 'status',
+            'feedbacks', 'notice', 'title', 'dashboardUrl',
+        );
     }
 
     // Dùng bộ lọc kỳ và tòa nhà để lấy số liệu vận hành từ ReportController.
-    public static function reports(): void
+    public static function reports(): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $db = Database::getConnection();
@@ -117,7 +119,7 @@ final class OperationsController
         if (isset($_GET['building_id']) && $_GET['building_id'] !== '' && ($buildingId === null || !BuildingController::visible($db, $user, $buildingId))) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
-            return;
+            return null;
         }
 
         $year = isset($_GET['year']) && $_GET['year'] !== '' ? Form::id($_GET['year']) : null;
@@ -129,7 +131,9 @@ final class OperationsController
         $report = ReportController::summary($db, $user, $buildingId, $year, $month);
         $title = 'Báo cáo vận hành & công nợ';
         $dashboardUrl = AuthMiddleware::dashboardUrl($user->getRole());
-        $pageView = __DIR__ . '/../../Views/manager/reports/index.php';
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildings', 'buildingId', 'year', 'month', 'report',
+            'title', 'dashboardUrl',
+        );
     }
 }

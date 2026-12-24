@@ -1,10 +1,23 @@
 <?php
 
-// Mỗi hàng nhập điện nước bám theo ID hợp đồng để POST xác định đúng bản chốt cần lưu.
-
+use App\Controllers\Manager\MeterController;
 use App\Core\Config;
 use App\Core\Form;
 use App\Services\MeterImages;
+
+require_once __DIR__ . '/../../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD', 'POST']);
+
+require_once __DIR__ . '/../../../Controllers/Manager/MeterController.php';
+$data = MeterController::index();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../../layouts/header.php';
+
+// Mỗi hàng nhập điện nước bám theo ID hợp đồng để POST xác định đúng bản chốt cần lưu.
 
 $metersUrl = Config::url('/manager/meters/index.php');
 ?>
@@ -170,3 +183,4 @@ $metersUrl = Config::url('/manager/meters/index.php');
         });
     </script>
 <?php endif; ?>
+<?php require __DIR__ . '/../../layouts/footer.php'; ?>

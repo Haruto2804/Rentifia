@@ -1,9 +1,22 @@
 <?php
 
-// Hiển thị lịch sử phản ánh và biểu mẫu gửi về phòng, hóa đơn mà người thuê được chọn.
-
+use App\Controllers\Tenant\PortalController;
 use App\Core\Form;
 use App\Controllers\Domain\FeedbackController;
+
+require_once __DIR__ . '/../../../config/bootstrap.php';
+requireHttpMethod(['GET', 'HEAD', 'POST']);
+
+require_once __DIR__ . '/../../Controllers/Tenant/PortalController.php';
+$data = PortalController::feedbacks();
+if ($data === null) {
+    return;
+}
+extract($data, EXTR_SKIP);
+
+require __DIR__ . '/../layouts/header.php';
+
+// Hiển thị lịch sử phản ánh và biểu mẫu gửi về phòng, hóa đơn mà người thuê được chọn.
 
 ?>
 <?php if ($notice !== ''): ?>
@@ -77,3 +90,4 @@ use App\Controllers\Domain\FeedbackController;
         </div>
     <?php endif; ?>
 </section>
+<?php require __DIR__ . '/../layouts/footer.php'; ?>

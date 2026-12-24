@@ -14,7 +14,7 @@ require_once __DIR__ . '/../Domain/BuildingController.php';
 
 final class BuildingAccessController
 {
-    public static function index(): void
+    public static function index(): ?array
     {
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         $buildingId = isset($_GET['id'])
@@ -24,7 +24,7 @@ final class BuildingAccessController
         if ($buildingId === false) {
             http_response_code(400);
             echo 'Mã tòa nhà không hợp lệ.';
-            return;
+            return null;
         }
 
         $role = strtolower($user->getRole());
@@ -37,9 +37,11 @@ final class BuildingAccessController
             http_response_code(404);
         }
 
-        $pageView = __DIR__ . '/../../Views/manager/buildings/index.php';
         $dashboardUrl = AuthMiddleware::dashboardUrl($role);
         $buildingsUrl = Config::url('/manager/buildings/index.php');
-        require __DIR__ . '/../../Views/layouts/workspace.php';
+        return compact(
+            'buildingId', 'buildings', 'floors', 'title', 'dashboardUrl',
+            'buildingsUrl',
+        );
     }
 }
