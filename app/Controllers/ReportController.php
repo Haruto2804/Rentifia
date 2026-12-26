@@ -58,6 +58,7 @@ final class ReportController
             ];
         }
 
+        // Dùng các ID đã được kiểm tra quyền làm phạm vi chung cho tất cả câu tổng hợp.
         $ids = array_map('intval', array_column($buildings, 'id'));
         $placeholders = implode(', ', array_fill(0, count($ids), '?'));
 
@@ -82,7 +83,7 @@ final class ReportController
         $billedStmt->execute(array_merge($ids, $periodParams));
         $billedMap = $billedStmt->fetchAll(PDO::FETCH_KEY_PAIR);
 
-        // Thực thu theo phiếu thu (lọc theo kỳ hóa đơn hoặc tháng/năm thu)
+        // Cộng phiếu thu theo kỳ của hóa đơn được thanh toán. Một hóa đơn có thể có nhiều phiếu.
         $payPeriod = '';
         $payParams = [];
         if ($year !== null) {
@@ -129,6 +130,7 @@ final class ReportController
             $rooms = (int) ($b['room_count'] ?? 0);
             $occ = (int) ($b['occupied_count'] ?? 0);
             $avail = (int) ($b['available_count'] ?? 0);
+            // Một tòa có thể chưa phát sinh hóa đơn hoặc phiếu thu nên chưa có trong mảng tổng hợp.
             $billed = (float) ($billedMap[$bid] ?? 0);
             $collected = (float) ($paidMap[$bid] ?? 0);
             $debt = (float) ($debtMap[$bid]['outstanding_debt'] ?? 0);
@@ -142,6 +144,7 @@ final class ReportController
             $totDebt += $debt;
             $totOverdue += $overdue;
 
+            // Ghép kết quả vào dòng của từng tòa, còn các biến tot được trả về ở phần tổng cộng.
             $rows[] = $b + [
                 'occupancy_rate' => $rooms > 0 ? round(($occ / $rooms) * 100, 1) : 0.0,
                 'total_billed' => number_format($billed, 2, '.', ''),

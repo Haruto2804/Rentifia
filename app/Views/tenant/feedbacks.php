@@ -5,6 +5,7 @@ requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../Controllers/FeedbackController.php';
 
+// GET xem phản ánh của phiên hiện tại. POST chuyển phòng, hóa đơn tùy chọn và nội dung cần gửi.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $data = FeedbackController::sendFeedback($_POST);
 } else {

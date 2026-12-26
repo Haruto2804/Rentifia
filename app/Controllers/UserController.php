@@ -12,7 +12,7 @@ final class UserController
         $this->conn = Database::getConnection();
     }
 
-    // Trả các tài khoản dưới dạng đối tượng User, cùng kiểu dữ liệu với thao tác tìm một tài khoản.
+    // Trả danh sách tài khoản dưới dạng mảng, mỗi dòng dùng tên cột làm khóa.
     public function getAll(): array
     {
         try {
@@ -31,6 +31,7 @@ final class UserController
     {
         try {
             $statement = $this->conn->prepare("SELECT * FROM users WHERE id = :id LIMIT 1");
+            // Gắn ID vào :id rồi đọc hàng kết quả. fetch() trả false khi không có hàng.
             $statement->execute(['id' => $id]);
             $data = $statement->fetch(PDO::FETCH_ASSOC);
             // Kiểm tra nếu không có bản ghi thì return null ngay
@@ -172,6 +173,7 @@ final class UserController
     // Chuyển hàng MySQL thành đối tượng User với đúng kiểu cho ID, trạng thái và vai trò.
     private function hydrateUser(array $data): User
     {
+        // Các setter trả lại cùng đối tượng User để có thể điền liên tiếp từng thuộc tính.
         return (new User())
             ->setId((int) $data['id'])
             ->setUsername((string) $data['username'])

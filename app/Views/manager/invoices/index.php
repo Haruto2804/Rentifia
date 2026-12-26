@@ -5,6 +5,7 @@ requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/InvoiceController.php';
 
+// Nút xem nháp và phát hành gửi cùng một URL. Giá trị POST action chọn thao tác trong controller.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $data = InvoiceController::processInvoices($_GET, $_POST);
 } else {

@@ -621,6 +621,7 @@ final class InvoiceController
             throw new DomainException('Chỉ tính hóa đơn cho hợp đồng đang hiệu lực trong tòa nhà.');
         }
 
+        // date('t') cho số ngày của tháng, kể cả tháng 2 năm nhuận. Bỏ trống nghĩa là ở đủ tháng.
         $daysInMonth = (int) date('t', mktime(0, 0, 0, $month, 1, $year));
         $stayDays = $actualStayDays ?? $daysInMonth;
         if ($stayDays < 1 || $stayDays > $daysInMonth) {
@@ -655,41 +656,34 @@ final class InvoiceController
         $meterPrices = self::resolveMeterPrices($services);
         $utilityAmount = 0.0;
         if ($reading) {
-            $oldElectricIndex = (int) $reading['electric_old'];
-            $newElectricIndex = (int) $reading['electric_new'];
-            $electricUsage = max(0, $newElectricIndex - $oldElectricIndex);
-            if ($electricUsage > 0 && $meterPrices['electric'] === null) {
-                throw new DomainException('Chưa cấu hình dịch vụ đơn giá Điện (kWh) cho tòa nhà.');
-            }
-            $electricUnitPrice = $meterPrices['electric'] ?? 0.0;
-            $electricSubtotal = round($electricUsage * $electricUnitPrice, 2);
-            $utilityAmount += $electricSubtotal;
-            $details[] = [
-                'item_name' => 'Tiền điện',
-                'old_index' => number_format($oldElectricIndex, 2, '.', ''),
-                'new_index' => number_format($newElectricIndex, 2, '.', ''),
-                'quantity' => number_format($electricUsage, 2, '.', ''),
-                'unit_price_snapshot' => number_format($electricUnitPrice, 2, '.', ''),
-                'subtotal' => number_format($electricSubtotal, 2, '.', ''),
+            $meters = [
+                'electric' => ['item_name' => 'Tiền điện', 'price_name' => 'Điện (kWh)'],
+                'water' => ['item_name' => 'Tiền nước', 'price_name' => 'Nước (m3)'],
             ];
+            foreach ($meters as $meterType => $meter) {
+                // Ghép loại công tơ với tên cột, ví dụ electric_old và electric_new của bản chốt.
+                $oldIndex = (int) $reading[$meterType . '_old'];
+                $newIndex = (int) $reading[$meterType . '_new'];
+                $usage = max(0, $newIndex - $oldIndex);
+                $unitPrice = $meterPrices[$meterType];
+                // Có tiêu thụ thì phải có đơn giá. Không tiêu thụ vẫn có thể in dòng tiền 0.
+                if ($usage > 0 && $unitPrice === null) {
+                    throw new DomainException('Chưa cấu hình dịch vụ đơn giá ' . $meter['price_name'] . ' cho tòa nhà.');
+                }
 
-            $oldWaterIndex = (int) $reading['water_old'];
-            $newWaterIndex = (int) $reading['water_new'];
-            $waterUsage = max(0, $newWaterIndex - $oldWaterIndex);
-            if ($waterUsage > 0 && $meterPrices['water'] === null) {
-                throw new DomainException('Chưa cấu hình dịch vụ đơn giá Nước (m3) cho tòa nhà.');
+                $unitPrice = $unitPrice ?? 0.0;
+                $subtotal = round($usage * $unitPrice, 2);
+                $utilityAmount += $subtotal;
+                // Lưu chỉ số, lượng dùng và đơn giá thành các cột riêng để tra lại cách tính.
+                $details[] = [
+                    'item_name' => $meter['item_name'],
+                    'old_index' => number_format($oldIndex, 2, '.', ''),
+                    'new_index' => number_format($newIndex, 2, '.', ''),
+                    'quantity' => number_format($usage, 2, '.', ''),
+                    'unit_price_snapshot' => number_format($unitPrice, 2, '.', ''),
+                    'subtotal' => number_format($subtotal, 2, '.', ''),
+                ];
             }
-            $waterUnitPrice = $meterPrices['water'] ?? 0.0;
-            $waterSubtotal = round($waterUsage * $waterUnitPrice, 2);
-            $utilityAmount += $waterSubtotal;
-            $details[] = [
-                'item_name' => 'Tiền nước',
-                'old_index' => number_format($oldWaterIndex, 2, '.', ''),
-                'new_index' => number_format($newWaterIndex, 2, '.', ''),
-                'quantity' => number_format($waterUsage, 2, '.', ''),
-                'unit_price_snapshot' => number_format($waterUnitPrice, 2, '.', ''),
-                'subtotal' => number_format($waterSubtotal, 2, '.', ''),
-            ];
         }
 
         // Số lượng dịch vụ cố định lấy từ đăng ký. Dịch vụ theo người nhân thêm số cư dân.
@@ -729,6 +723,7 @@ final class InvoiceController
         $previousDebt = 0.0;
         $rolloverIds = [];
         foreach ($findPreviousDebt->fetchAll() as $prior) {
+            // Chuyển phần còn thiếu. Danh sách ID dùng để đánh dấu hóa đơn cũ sau khi phát hành.
             $rem = round((float) $prior['total_amount'] - (float) $prior['paid_amount'], 2);
             if ($rem > 0) {
                 $previousDebt += $rem;
@@ -736,6 +731,7 @@ final class InvoiceController
             }
         }
 
+        // Giảm trừ và tổng tiền phải thu đều được giới hạn tối thiểu bằng 0.
         $discountAmount = max(0.0, round((float) $discount, 2));
         $totalAmount = max(0.0, round($roomAmount + $utilityAmount + $serviceAmount + $previousDebt - $discountAmount, 2));
 
@@ -786,6 +782,7 @@ final class InvoiceController
             $findExistingInvoice->execute(['cid' => $contractId, 'y' => $year, 'm' => $month]);
             $existing = $findExistingInvoice->fetch();
             if ($existing) {
+                // Gửi lại cùng hợp đồng và kỳ thì nhận hóa đơn cũ. commit() giải phóng khóa đọc.
                 $db->commit();
                 return ['invoice' => $existing, 'already_issued' => true];
             }
@@ -794,9 +791,11 @@ final class InvoiceController
             $calculation = self::calculate($db, $user, $buildingId, $contractId, $year, $month, $discount, $actualStayDays, true);
             $roomSlug = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $contract['room_code'])) ?: 'R' . $contract['room_id'];
             $invoiceCode = sprintf('INV-%04d%02d-%s-%d', $year, $month, $roomSlug, $contractId);
+            // Mã hóa đơn để tra cứu. Token riêng để mở liên kết công khai của đúng hóa đơn này.
             $token = bin2hex(random_bytes(24));
 
             if ($dueDate === null || $dueDate === '') {
+                // Mặc định hạn ngày 5 tháng sau. Tháng 12 cần tăng cả năm.
                 $nextM = $month === 12 ? 1 : $month + 1;
                 $nextY = $month === 12 ? $year + 1 : $year;
                 $dueDate = sprintf('%04d-%02d-05', $nextY, $nextM);

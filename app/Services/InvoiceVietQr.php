@@ -23,6 +23,7 @@ final class InvoiceVietQr
             return null;
         }
 
+        // Composer nạp thư viện tạo mã. GD hỗ trợ kết xuất ảnh PNG.
         $autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
         if (PHP_VERSION_ID < 80100 || !is_readable($autoload) || !extension_loaded('gd')) {
             return null;
@@ -41,6 +42,7 @@ final class InvoiceVietQr
         // Bốn ký tự cuối giúp ứng dụng ngân hàng phát hiện dữ liệu QR bị lỗi.
         $payload .= sprintf('%04X', self::crc($payload));
 
+        // Dùng thư viện đổi chuỗi dữ liệu thanh toán thành ảnh, rồi trả byte PNG về nơi gọi.
         $qr = QrCode::create($payload)->setEncoding(new Encoding('ISO-8859-1'))->setSize(280)->setMargin(24);
         return (new PngWriter())->write($qr)->getString();
     }

@@ -6,7 +6,6 @@ require_once __DIR__ . '/../Core/Config.php';
 require_once __DIR__ . '/../Core/Form.php';
 require_once __DIR__ . '/../Models/User.php';
 require_once __DIR__ . '/BuildingController.php';
-require_once __DIR__ . '/ResidenceController.php';
 require_once __DIR__ . '/RoomController.php';
 require_once __DIR__ . '/ServiceController.php';
 require_once __DIR__ . '/TenantController.php';
@@ -136,15 +135,18 @@ final class ContractController
             return null;
         }
 
-        $rooms = array_values(array_filter(
-            RoomController::inBuilding($db, $buildingId),
-            static fn (array $r): bool => in_array(strtoupper($r['status'] ?? ''), ['AVAILABLE', 'RESERVED'], true)
-        ));
+        $rooms = [];
+        $roomsById = [];
+        // View cần danh sách để dựng dropdown. Controller tra theo ID để tìm phòng đã chọn.
+        foreach (RoomController::inBuilding($db, $buildingId) as $room) {
+            $status = strtoupper($room['status'] ?? '');
+            if (in_array($status, ['AVAILABLE', 'RESERVED'], true)) {
+                $rooms[] = $room;
+                $roomsById[(int) $room['id']] = $room;
+            }
+        }
         $tenants = self::selectableTenants($db, $user, $buildingId);
-        $buildingServices = array_values(array_filter(
-            ServiceController::inBuilding($db, $user, $buildingId, true),
-            static fn (array $s): bool => strtoupper($s['calc_type'] ?? '') !== 'METER'
-        ));
+        $buildingServices = self::selectableServices($db, $user, $buildingId);
         $lastMeterByRoom = [];
         $mStmt = $db->prepare('SELECT ur.room_id, ur.electric_new, ur.water_new
             FROM utility_readings ur
@@ -153,18 +155,21 @@ final class ContractController
             ORDER BY ur.billing_year DESC, ur.billing_month DESC, ur.id DESC');
         $mStmt->execute(['b' => $buildingId]);
         foreach ($mStmt->fetchAll() as $mr) {
+            // SQL sắp bản chốt mới nhất trước. Chỉ gán lần đầu gặp mỗi phòng để lấy số bàn giao.
             $lastMeterByRoom[(int) $mr['room_id']] ??= [
                 'electric' => (int) $mr['electric_new'],
                 'water' => (int) $mr['water_new'],
             ];
         }
 
-        $preferredRoom = Form::id($get['room_id'] ?? null);
-        $roomMap = [];
-        foreach ($rooms as $r) {
-            $roomMap[(int) $r['id']] = $r;
+        $preferredRoomId = Form::id($get['room_id'] ?? null);
+        // Nếu đi từ nút lập hợp đồng ở sơ đồ, ưu tiên phòng được truyền qua URL khi còn chọn được.
+        $selectedRoom = $rooms[0] ?? null;
+        if ($preferredRoomId !== null && isset($roomsById[$preferredRoomId])) {
+            $selectedRoom = $roomsById[$preferredRoomId];
         }
-        $selectedRoomId = $preferredRoom !== null && isset($roomMap[$preferredRoom]) ? $preferredRoom : (int) ($rooms[0]['id'] ?? 0);
+        $selectedRoomId = (int) ($selectedRoom['id'] ?? 0);
+        $basePrice = (string) ($selectedRoom['base_price'] ?? '');
         $selectedMeter = $lastMeterByRoom[$selectedRoomId] ?? ['electric' => 0, 'water' => 0];
 
         $values = [
@@ -173,8 +178,8 @@ final class ContractController
             'contract_code' => '',
             'start_date' => date('Y-m-d'),
             'end_date' => date('Y-m-d', strtotime('+1 year')),
-            'agreed_rent_price' => (string) ($roomMap[$selectedRoomId]['base_price'] ?? ''),
-            'deposit_amount' => (string) ($roomMap[$selectedRoomId]['base_price'] ?? ''),
+            'agreed_rent_price' => $basePrice,
+            'deposit_amount' => $basePrice,
             'initial_electric_index' => (string) $selectedMeter['electric'],
             'initial_water_index' => (string) $selectedMeter['water'],
             'status' => 'ACTIVE',
@@ -321,11 +326,7 @@ final class ContractController
         $members = self::members($db, $id);
         $deposits = self::deposits($db, $id);
         $contractServices = ServiceController::forContract($db, $id);
-        $buildingServices = array_values(array_filter(
-            ServiceController::inBuilding($db, $user, $buildingId, true),
-            static fn (array $s): bool => strtoupper($s['calc_type'] ?? '') !== 'METER'
-        ));
-        $vehicles = ResidenceController::vehicles($db, $user, $buildingId, $id);
+        $buildingServices = self::selectableServices($db, $user, $buildingId);
         $occupantCount = count(self::activeOccupantIds($db, $id));
         $selectableTenants = self::selectableTenants($db, $user, $buildingId);
         $notice = $_SESSION['contract_notice'] ?? '';
@@ -338,6 +339,18 @@ final class ContractController
             'deposits', 'contractServices', 'buildingServices', 'occupantCount', 'selectableTenants',
             'notice', 'listUrl', 'title', 'dashboardUrl',
         );
+    }
+
+    // Điện và nước tính từ công tơ. Biểu mẫu chỉ cho đăng ký các dịch vụ còn lại.
+    private static function selectableServices(PDO $db, User $user, int $buildingId): array
+    {
+        $services = [];
+        foreach (ServiceController::inBuilding($db, $user, $buildingId, true) as $service) {
+            if (strtoupper($service['calc_type'] ?? '') !== 'METER') {
+                $services[] = $service;
+            }
+        }
+        return $services;
     }
 
     // Dùng danh sách hồ sơ trong phạm vi tòa để làm lựa chọn người đại diện hoặc người ở ghép.
@@ -524,6 +537,7 @@ final class ContractController
                 throw new DomainException('Phòng đang bảo trì, không thể lập hợp đồng.');
             }
 
+            // Dùng hồ sơ hợp lệ và kiểm tra thời gian có bị trùng hợp đồng đã có ở cùng phòng.
             self::assertTenantAllowed($db, $user, $buildingId, (int) $data['representative_id']);
             self::assertNoOverlap($db, (int) $data['room_id'], $data['start_date'], $data['end_date'], null);
 
@@ -533,6 +547,7 @@ final class ContractController
             }
 
             $code = trim((string) ($data['contract_code'] ?? ''));
+            // Người dùng có thể tự nhập mã. Form bỏ trống thì tạo mã tự động theo ngày.
             if ($code === '') {
                 $code = 'HD-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
             }
@@ -558,6 +573,7 @@ final class ContractController
             ]);
             $contractId = (int) $db->lastInsertId();
 
+            // Người đại diện cũng là thành viên cư trú và được tính trong sức chứa phòng.
             $member = $db->prepare('INSERT INTO contract_members (contract_id, tenant_id, joined_at, is_active)
                 VALUES (:contract_id, :tenant_id, :joined_at, 1)
                 ON DUPLICATE KEY UPDATE is_active = 1, joined_at = VALUES(joined_at), left_at = NULL');
@@ -567,10 +583,12 @@ final class ContractController
                 'joined_at' => $data['start_date'],
             ]);
 
+            // Mức cọc thỏa thuận đã lưu. Chỉ tạo thêm biên nhận khi thực tế có thu cọc.
             if ($depositReceipt !== null && (float) ($depositReceipt['amount'] ?? 0) > 0) {
                 self::insertDepositReceipt($db, $contractId, (int) $user->getId(), $depositReceipt);
             }
 
+            // Đồng bộ trạng thái phòng trong giao dịch đang lưu hợp đồng và thành viên.
             self::syncRoomStatus($db, (int) $data['room_id']);
             $db->commit();
             return $contractId;

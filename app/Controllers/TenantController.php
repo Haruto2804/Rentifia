@@ -96,10 +96,12 @@ final class TenantController
         $values = $data['values'];
         $listUrl = $data['listUrl'];
 
+        // Chỉ đọc các khóa đã có trong mảng biểu mẫu. POST không tự thêm được cột mới để lưu.
         foreach (array_keys($values) as $field) {
             $values[$field] = Form::text($post, $field);
         }
 
+        // Chuẩn hóa về cùng một dạng trước khi kiểm tra trùng số điện thoại.
         $phone = self::normalizePhone($values['phone']);
         $errors = self::validate($values, $phone);
         if (!$errors) {
@@ -124,6 +126,7 @@ final class TenantController
                 ], $documents);
                 $stored = true;
                 foreach ($result['replaced'] as $old) {
+                    // Dọn ảnh cũ sau khi dữ liệu đã trỏ đến ảnh mới.
                     TenantDocuments::remove($old);
                 }
                 $_SESSION['resident_notice'] = 'Đã lưu hồ sơ cư dân.';
@@ -143,6 +146,7 @@ final class TenantController
                     : 'Số điện thoại đã có trong một hồ sơ khác.';
             } finally {
                 if (!$stored) {
+                    // Nếu chỉ tải ảnh thành công nhưng lưu hồ sơ thất bại, dọn ảnh vừa tải.
                     foreach ($documents as $key) {
                         TenantDocuments::remove($key);
                     }
@@ -388,6 +392,7 @@ final class TenantController
 
             $current = null;
             if ($id !== null) {
+                // Khi sửa, khóa hồ sơ để hai lượt cập nhật không cùng thay hoặc xóa ảnh cũ.
                 $lock = $db->prepare('SELECT cccd_front_key, cccd_back_key FROM tenants WHERE id = :id FOR UPDATE');
                 $lock->execute(['id' => $id]);
                 $current = $lock->fetch();
@@ -402,12 +407,14 @@ final class TenantController
                 'back' => $documents['back'] ?? null,
             ];
             if ($id === null) {
+                // Hồ sơ mới thuộc tòa tiếp nhận. Hồ sơ có thể chưa được đưa vào hợp đồng hoặc gắn tài khoản.
                 $insert = $db->prepare('INSERT INTO tenants (intake_building_id, full_name, cccd, phone, email, hometown,
                         cccd_front_key, cccd_back_key)
                     VALUES (:building, :full_name, :cccd, :phone, :email, :hometown, :front, :back)');
                 $insert->execute($parameters + ['building' => $buildingId]);
                 $id = (int) $db->lastInsertId();
             } else {
+                // COALESCE giữ khóa ảnh cũ khi người dùng sửa hồ sơ mà không chọn ảnh thay thế.
                 $update = $db->prepare('UPDATE tenants SET full_name = :full_name, cccd = :cccd, phone = :phone,
                     email = :email, hometown = :hometown, cccd_front_key = COALESCE(:front, cccd_front_key),
                     cccd_back_key = COALESCE(:back, cccd_back_key) WHERE id = :id');
@@ -463,11 +470,13 @@ final class TenantController
             $profile = $db->prepare('SELECT user_id, COALESCE(is_archived, 0) AS is_archived FROM tenants WHERE id = :id FOR UPDATE');
             $profile->execute(['id' => $tenantId]);
             $row = $profile->fetch();
+            // Từ chối khi hồ sơ không còn, đã lưu trữ hoặc đã được gắn tài khoản.
             if (!$row || $row['user_id'] !== null || (int) $row['is_archived'] === 1) {
                 throw new DomainException('Chọn hồ sơ cư dân chưa lưu trữ và chưa có tài khoản.');
             }
             $duplicate = $db->prepare('SELECT id FROM tenants WHERE user_id = :user LIMIT 1');
             $duplicate->execute(['user' => $userId]);
+            // Kiểm tra chiều ngược lại để cùng một tài khoản không được gắn vào hai hồ sơ.
             if ($duplicate->fetchColumn()) {
                 throw new DomainException('Tài khoản Tenant đã liên kết với hồ sơ khác.');
             }

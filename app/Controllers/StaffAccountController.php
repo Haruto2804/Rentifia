@@ -28,6 +28,7 @@ final class StaffAccountController
             http_response_code(403);
             $errors[] = 'Phiên biểu mẫu đã hết hiệu lực. Vui lòng gửi lại.';
         } else {
+            // Chuẩn hóa tên đăng nhập và email trước khi tra trùng. Mật khẩu giữ dạng người dùng nhập.
             $values = [
                 'username' => strtolower(trim(self::field($post, 'username'))),
                 'email' => strtolower(trim(self::field($post, 'email'))),
@@ -41,18 +42,21 @@ final class StaffAccountController
                 if (self::alreadyExists($accounts, $values)) {
                     $errors[] = 'Tên đăng nhập hoặc email đã được sử dụng.';
                 } else {
+                    // User là đối tượng truyền dữ liệu sang UserController để lưu bảng users.
                     $user = (new User())
                         ->setUsername($values['username'])
                         ->setPasswordHash(password_hash($password, PASSWORD_DEFAULT))
                         ->setEmail($values['email'])
                         ->setRole($values['role']);
                     if ($accounts->addUser($user)) {
+                        // Xóa mã form đã dùng và báo kết quả ở GET kế tiếp sau chuyển hướng 303.
                         unset($_SESSION['staff_account_csrf']);
                         $_SESSION['staff_account_notice'] = 'Đã cấp tài khoản ' . $values['username'] . '.';
                         header('Location: ' . $staffUrl, true, 303);
                         return null;
                     }
 
+                    // Có thể một yêu cầu khác vừa tạo trùng sau lần kiểm tra đầu tiên.
                     if (self::alreadyExists($accounts, $values)) {
                         $errors[] = 'Tên đăng nhập hoặc email đã được sử dụng.';
                     } else {

@@ -106,10 +106,12 @@ final class AuthController
     public function login(array $post)
     {
 
+        // Mở phiên nếu trang chưa mở. Khi đăng nhập thành công, ID tài khoản được lưu trong phiên này.
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
 
+        // Tên trường trong login.php trở thành khóa của mảng POST.
         $username = Form::text($post, 'username');
         $password = Form::text($post, 'password');
         if (!$username || !$password) {
@@ -132,6 +134,7 @@ final class AuthController
                 exit;
             }
 
+            // So mật khẩu người dùng vừa gửi với bản băm đã lưu trong bảng users.
             $result = password_verify($password, $user->getPasswordHash());
             if (!$result) {
                 $_SESSION["flash_error"] = "Mật khẩu không chính xác. Vui lòng kiểm tra lại!";
@@ -139,6 +142,7 @@ final class AuthController
                 exit;
             }
 
+            // Đọc vai trò từ bản ghi tài khoản để quyết định trang đích.
             $role = strtolower($user->getRole());
             $redirectUrl = AuthMiddleware::dashboardUrl($role);
             if ($redirectUrl === null) {
@@ -147,6 +151,7 @@ final class AuthController
                 exit;
             }
 
+            // Đổi ID phiên khi cấp quyền đăng nhập. Những GET sau dùng user_id để đọc lại tài khoản.
             session_regenerate_id(true);
             $_SESSION['user_id'] = $user->getId();
             $_SESSION['username'] = $user->getUsername();
@@ -157,6 +162,7 @@ final class AuthController
             header("Location: " . $redirectUrl);
             exit;
         } catch (PDOException $e) {
+            // Lưu lỗi nội bộ vào nhật ký. Trang đăng nhập nhận thông báo để thử lại.
             error_log($e->getMessage());
             $_SESSION["flash_error"] = "Chưa thể đăng nhập. Vui lòng thử lại.";
             header('Location: ' . Config::url('/auth/login.php'));

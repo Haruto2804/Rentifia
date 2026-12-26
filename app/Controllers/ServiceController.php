@@ -153,6 +153,7 @@ final class ServiceController
         if (!BuildingController::visible($db, $user, $buildingId)) {
             return [];
         }
+        // Màn quản lý cần thấy cả dịch vụ ngưng. Form hợp đồng và tính công tơ dùng danh sách đang hoạt động.
         $sql = 'SELECT id, building_id, name, calc_type, current_price, unit, COALESCE(is_active, 1) AS is_active
             FROM services
             WHERE building_id = :building' . ($activeOnly ? ' AND COALESCE(is_active, 1) = 1' : '') . '
@@ -189,6 +190,7 @@ final class ServiceController
                 ]);
                 $serviceId = (int) $db->lastInsertId();
             } else {
+                // Khóa theo cả ID dịch vụ và tòa để chỉnh đúng bảng giá.
                 $check = $db->prepare('SELECT id FROM services WHERE id = :id AND building_id = :building FOR UPDATE');
                 $check->execute(['id' => $serviceId, 'building' => $buildingId]);
                 if (!$check->fetchColumn()) {
@@ -222,6 +224,7 @@ final class ServiceController
     // Trả dịch vụ đã đăng ký kèm số lượng, loại tính và giá để tính hóa đơn.
     public static function forContract(PDO $db, int $contractId): array
     {
+        // contract_services có số lượng đã đăng ký. services có tên, đơn giá và cách tính.
         $statement = $db->prepare('SELECT cs.id, cs.contract_id, cs.service_id, cs.quantity,
                 s.name, s.calc_type, s.current_price, s.unit
             FROM contract_services cs
@@ -263,6 +266,7 @@ final class ServiceController
                 throw new DomainException('Dịch vụ điện/nước theo công tơ được tính tự động từ bản chốt chỉ số.');
             }
 
+            // Khóa hợp đồng + dịch vụ chỉ có một dòng. Đăng ký lại cập nhật số lượng dòng đó.
             $upsert = $db->prepare('INSERT INTO contract_services (contract_id, service_id, quantity)
                 VALUES (:contract_id, :service_id, :quantity)
                 ON DUPLICATE KEY UPDATE quantity = VALUES(quantity)');

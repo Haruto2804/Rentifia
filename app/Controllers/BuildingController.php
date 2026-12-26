@@ -63,21 +63,37 @@ final class BuildingController
         $submitted = $post['floors'] ?? [];
         $submittedNew = $post['new_floors'] ?? [];
         $submittedRemoved = $post['remove_floors'] ?? [];
+        // HTML gửi nhóm ô có dấu [] dưới dạng mảng. Từ chối nếu dữ liệu gửi lên sai dạng.
         if (!is_array($submitted) || !is_array($submittedNew) || !is_array($submittedRemoved)) {
             http_response_code(422);
             echo 'Dữ liệu tầng không hợp lệ.';
             return null;
         }
-        foreach ($floorNames as $floorId => $name) {
+        // Chỉ nhận đổi tên cho các ID tầng controller vừa đọc từ tòa này.
+        foreach (array_keys($floorNames) as $floorId) {
             if (array_key_exists($floorId, $submitted)) {
                 $floorNames[$floorId] = Form::text($submitted, (string) $floorId);
             }
         }
-        $newFloors = array_values(array_map(
-            static fn($name) => is_string($name) ? trim($name) : '',
-            $submittedNew
-        ));
-        $removed = array_values(array_filter(array_map([Form::class, 'id'], $submittedRemoved), static fn($id) => $id !== null));
+        $newFloors = [];
+        $floorsToAdd = [];
+        foreach ($submittedNew as $name) {
+            $name = is_string($name) ? trim($name) : '';
+            // Giữ ô trống để dựng lại form khi có lỗi. Chỉ chuyển tên có nội dung sang hàm lưu.
+            $newFloors[] = $name;
+            if ($name !== '') {
+                $floorsToAdd[] = $name;
+            }
+        }
+
+        $removed = [];
+        foreach ($submittedRemoved as $rawFloorId) {
+            // Checkbox chỉ gửi ID được đánh dấu. Chuyển ID hợp lệ thành số nguyên.
+            $floorId = Form::id($rawFloorId);
+            if ($floorId !== null) {
+                $removed[] = $floorId;
+            }
+        }
 
         $managerId = Form::id($values['manager_id']);
         $errors = self::validate($values, $managerId, $floorNames, $newFloors, $removed);
@@ -90,7 +106,8 @@ final class BuildingController
                     'bank_id' => $values['bank_id'] === '' ? null : $values['bank_id'],
                     'bank_account_no' => $values['bank_account_no'] === '' ? null : $values['bank_account_no'],
                     'bank_account_name' => $values['bank_account_name'] === '' ? null : $values['bank_account_name'],
-                ], $floorNames, array_values(array_filter($newFloors, static fn ($name) => $name !== '')), $removed);
+                ], $floorNames, $floorsToAdd, $removed);
+                // Tạo bảng giá mẫu theo lựa chọn lúc thêm tòa. Khi sửa thì dùng bảng giá hiện có.
                 if ($id === null && isset($post['seed_default_services'])) {
                     foreach ([
                         ['name' => 'Điện sinh hoạt', 'calc_type' => 'METER', 'current_price' => '3500.00', 'unit' => 'kWh', 'is_active' => 1],
@@ -340,6 +357,7 @@ final class BuildingController
         }
 
         $ids = array_column($buildings, 'id');
+        // Mỗi ID tòa cần một dấu ? để MySQL nhận từng giá trị riêng trong mệnh đề IN.
         $bindings = implode(', ', array_fill(0, count($ids), '?'));
         $statement = $db->prepare("SELECT f.building_id,
                 COUNT(DISTINCT f.id) AS floor_count, COUNT(r.id) AS room_count,
@@ -349,10 +367,15 @@ final class BuildingController
             WHERE f.building_id IN ($bindings)
             GROUP BY f.building_id");
         $statement->execute($ids);
+        // Cột đầu là ID tòa, dùng làm khóa để ghép số liệu với từng tòa trong danh sách.
         $counts = $statement->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
         $empty = ['floor_count' => 0, 'room_count' => 0, 'available_count' => 0, 'occupied_count' => 0];
 
-        return array_map(static fn (array $building): array => $building + ($counts[$building['id']] ?? $empty), $buildings);
+        foreach ($buildings as $index => $building) {
+            $buildingCounts = $counts[$building['id']] ?? $empty;
+            $buildings[$index] = $building + $buildingCounts;
+        }
+        return $buildings;
     }
 
     // Chọn tòa nhà đang thao tác từ yêu cầu hoặc phiên, trong danh sách tòa đã kiểm tra quyền.

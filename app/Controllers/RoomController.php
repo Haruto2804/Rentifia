@@ -13,13 +13,16 @@ final class RoomController
     // Dùng quyền theo tòa và mã CSRF khi nhận thao tác thay đổi trạng thái vận hành của phòng.
     public static function changeStatus(array $post): void
     {
+        // Chỉ quản lý và chủ trọ được thao tác. Quyền với từng tòa được kiểm tra lại khi lưu.
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
+        // Mã của form phải khớp phiên đăng nhập để chấp nhận yêu cầu thay đổi dữ liệu.
         if (!Form::hasValidToken($post)) {
             http_response_code(403);
             echo 'Phiên biểu mẫu đã hết hiệu lực.';
             return;
         }
         $db = Database::getConnection();
+        // Form trạng thái trên sơ đồ gửi cả hai ID và trạng thái mới trong các ô ẩn.
         $buildingId = Form::id($post['building_id'] ?? null);
         $roomId = Form::id($post['room_id'] ?? null);
         $target = Form::text($post, 'status');
@@ -29,13 +32,14 @@ final class RoomController
             return;
         }
         try {
+            // Quy tắc chuyển trạng thái nằm cùng nghiệp vụ hợp đồng vì phòng có thể đang có người thuê.
             ContractController::setRoomOperationalStatus($db, $user, $buildingId, $roomId, $target);
             $_SESSION['room_notice'] = 'Đã cập nhật trạng thái phòng.';
-            header('Location: ' . Config::url('/manager/rooms/index.php?building_id=' . $buildingId), true, 303);
         } catch (DomainException $e) {
             $_SESSION['room_notice'] = $e->getMessage();
-            header('Location: ' . Config::url('/manager/rooms/index.php?building_id=' . $buildingId), true, 303);
         }
+        // Dùng GET sau POST để tải lại sơ đồ và hiển thị thông báo trong phiên.
+        header('Location: ' . Config::url('/manager/rooms/index.php?building_id=' . $buildingId), true, 303);
     }
 
     // Kết hợp tòa nhà đang chọn với bộ lọc tầng và trạng thái để dựng sơ đồ.
@@ -46,6 +50,7 @@ final class RoomController
 
         // Chọn tòa nhà trong phạm vi được quản lý.
         $requestedId = Form::id($get['building_id'] ?? null);
+        // Phân biệt URL bỏ trống tham số với URL cố tình gửi ID sai hoặc ngoài quyền.
         $hasBuildingFilter = isset($get['building_id']);
         $buildingContext = BuildingController::resolveContext($db, $user, $requestedId, $hasBuildingFilter);
         $buildings = $buildingContext['buildings'];
@@ -65,6 +70,7 @@ final class RoomController
         // Bỏ trống bộ lọc nghĩa là xem tất cả các tầng.
         $floorId = Form::id($get['floor_id'] ?? null);
         $floorFilter = Form::text($get, 'floor_id');
+        // Không được dùng tầng thuộc tòa khác để lọc sơ đồ đang mở.
         if ($floorFilter !== '' && !self::hasFloor($floors, $floorId)) {
             http_response_code(404);
             echo 'Không tìm thấy tầng thuộc tòa nhà.';
@@ -72,6 +78,7 @@ final class RoomController
         }
 
         $status = Form::text($get, 'status');
+        // Chỉ lọc theo bốn trạng thái mà sơ đồ hỗ trợ.
         if (!isset(self::STATUSES[$status])) {
             $status = '';
         }
@@ -80,6 +87,7 @@ final class RoomController
         $activeContractsByRoom = [];
         if ($buildingId !== null) {
             $rooms = self::inBuilding($db, $buildingId, $floorId, $status);
+            // Mỗi ID hợp đồng dùng để dựng nút xem hợp đồng bên cạnh phòng tương ứng.
             $activeContractsByRoom = self::latestContractIdsByRoom($db, $buildingId);
         }
 
@@ -98,6 +106,7 @@ final class RoomController
         }
 
         $notice = $_SESSION['room_notice'] ?? '';
+        // Đọc xong thì xóa thông báo để lần tải trang sau không lặp lại.
         unset($_SESSION['room_notice']);
         $canDeleteRooms = strtolower($user->getRole()) === 'admin';
         $title = 'Sơ đồ phòng';
@@ -118,6 +127,7 @@ final class RoomController
 
     public static function saveRoom(array $get, array $post): ?array
     {
+        // Một đường dẫn dùng chung cho thêm và sửa. Quyền và mã form được kiểm tra ở cả hai trường hợp.
         $user = AuthMiddleware::requireRole(['manager', 'admin']);
         if (!Form::hasValidToken($post)) {
             http_response_code(403);
@@ -125,6 +135,7 @@ final class RoomController
             return null;
         }
 
+        // Lấy tòa và phòng từ URL sau khi kiểm tra phạm vi. Không dùng ID từ các ô người dùng nhập.
         $data = self::loadForm($user, $get);
         if ($data === null) {
             return null;
@@ -135,17 +146,20 @@ final class RoomController
         $floors = $data['floors'];
         $boardUrl = $data['boardUrl'];
 
+        // Giữ chuỗi gốc đã được chuẩn hóa để có thể điền lại biểu mẫu khi báo lỗi.
         $values = [
             'floor_id' => Form::text($post, 'floor_id'),
             'room_code' => mb_strtoupper(Form::text($post, 'room_code'), 'UTF-8'),
             'base_price' => Form::text($post, 'base_price'),
             'max_occupants' => Form::text($post, 'max_occupants'),
         ];
+        // Hai trường này cần số nguyên dương để đối chiếu với MySQL và giới hạn sức chứa.
         $floorId = Form::id($values['floor_id']);
         $capacity = Form::id($values['max_occupants']);
         $errors = self::validate($values, $floors, $floorId, $capacity);
         if (!$errors) {
             try {
+                // Chỉ gửi các trường được phép sửa. save() kiểm tra lại phạm vi trong giao dịch.
                 self::save($db, $user, $buildingId, $roomId, [
                     'floor_id' => $floorId,
                     'room_code' => $values['room_code'],
@@ -164,6 +178,7 @@ final class RoomController
                 $errors['room_code'] = 'Mã phòng đã tồn tại trong tòa nhà này.';
             }
         }
+        // Form nhận lại giá trị đã nhập và danh sách lỗi theo đúng tên trường.
         http_response_code(422);
         $data['values'] = $values;
         $data['errors'] = $errors;
@@ -176,6 +191,7 @@ final class RoomController
         $buildingId = Form::id($get['building_id'] ?? null);
         $building = null;
         if ($buildingId !== null) {
+            // visible() trả danh sách nên phần tử đầu là tòa cần tìm nếu tài khoản có quyền.
             $buildings = BuildingController::visible($db, $user, $buildingId);
             $building = $buildings[0] ?? null;
         }
@@ -191,6 +207,7 @@ final class RoomController
         if ($roomId !== null) {
             $room = self::findInBuilding($db, $buildingId, $roomId);
         }
+        // URL có id nhưng tra không ra phòng thì dừng. Không rơi xuống nhánh tạo phòng mới.
         if (isset($get['id']) && $room === null) {
             http_response_code(404);
             echo 'Không tìm thấy phòng trong phạm vi của bạn.';
@@ -237,6 +254,7 @@ final class RoomController
         } elseif ($saveAndNext) {
             $nextCode = self::suggestNextRoomCode($values['room_code']);
             $_SESSION['room_notice'] = "Đã thêm phòng {$values['room_code']}. Tiếp tục nhập phòng mới.";
+            // Chuyển thông tin gợi ý sang URL của form mới để loadForm() đọc bằng GET.
             $query = http_build_query([
                 'building_id' => $buildingId,
                 'floor_id' => (int) $values['floor_id'],
@@ -261,6 +279,7 @@ final class RoomController
 
     public static function deleteRoom(array $get, array $post): ?array
     {
+        // Xóa là thao tác riêng của chủ trọ, dù Manager có thể tạo hoặc sửa phòng.
         $admin = AuthMiddleware::requireRole('admin');
         if (!Form::hasValidToken($post)) {
             http_response_code(403);
@@ -283,6 +302,7 @@ final class RoomController
             header('Location: ' . $cancelUrl, true, 303);
             return null;
         } catch (DomainException $failure) {
+            // Trả lại màn hình xác nhận với lý do xóa thất bại, ví dụ phòng còn hợp đồng.
             $error = $failure->getMessage();
             http_response_code(409);
         }
@@ -302,6 +322,7 @@ final class RoomController
         }
         $room = null;
         if ($building !== null && $id !== null) {
+            // Kiểm tra cặp tòa và phòng để URL không ghép phòng của tòa khác vào thao tác xóa.
             $room = self::findInBuilding($db, $buildingId, $id);
         }
         if ($room === null) {
@@ -334,6 +355,7 @@ final class RoomController
         if ($values['room_code'] === '' || mb_strlen($values['room_code'], 'UTF-8') > 20) {
             $errors['room_code'] = 'Nhập mã phòng, tối đa 20 ký tự.';
         }
+        // Chỉ chấp nhận số tiền dạng thập phân thường, tối đa 16 chữ số nguyên và 2 chữ số lẻ.
         if (!preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,2})?$/D', $values['base_price'])) {
             $errors['base_price'] = 'Giá niêm yết cần là số không âm, tối đa 2 số thập phân.';
         }
@@ -368,6 +390,7 @@ final class RoomController
     // Các nơi gọi xác định quyền tòa nhà trước. Hàm này chỉ trả phòng trong tòa được truyền vào.
     public static function inBuilding(PDO $db, int $buildingId, ?int $floorId = null, string $status = '', ?int $id = null, bool $lock = false): array
     {
+        // Điều kiện tòa luôn có. Mỗi bộ lọc bổ sung đồng thời thêm tham số cho câu SQL.
         $conditions = ['f.building_id = :building'];
         $params = ['building' => $buildingId];
         if ($floorId !== null) {
@@ -395,6 +418,7 @@ final class RoomController
         }
 
         $statement = $db->prepare($sql);
+        // PDO gắn giá trị với các tên :building, :floor, :status hoặc :id đã khai báo.
         $statement->execute($params);
         return $statement->fetchAll();
     }
@@ -443,6 +467,7 @@ final class RoomController
     {
         $db->beginTransaction();
         try {
+            // Đọc có khóa để giữ ổn định bản ghi tòa trong khi kiểm tra và lưu phòng.
             if (!BuildingController::visible($db, $user, $buildingId, true)) {
                 throw new DomainException('Tòa nhà không còn trong phạm vi của bạn.');
             }
@@ -454,6 +479,7 @@ final class RoomController
             }
 
             if ($roomId === null) {
+                // Thiếu ID phòng nghĩa là thêm bản ghi. Phòng mới bắt đầu ở trạng thái trống.
                 $statement = $db->prepare("INSERT INTO rooms (building_id, floor_id, room_code, base_price, max_occupants, status)
                     VALUES (:building, :floor_id, :room_code, :base_price, :max_occupants, 'AVAILABLE')");
                 $statement->execute($values + ['building' => $buildingId]);
@@ -464,6 +490,7 @@ final class RoomController
                 }
                 $newCapacity = $values['max_occupants'];
                 $oldCapacity = (int) $original['max_occupants'];
+                // Chỉ tra số cư dân khi sức chứa thay đổi. Không thể lưu ít chỗ hơn số người đang ở.
                 if ($newCapacity !== $oldCapacity && $newCapacity < self::activeOccupants($db, $roomId)) {
                     throw new DomainException('Sức chứa phải đủ cho số người đang cư trú trong phòng.');
                 }
@@ -473,8 +500,10 @@ final class RoomController
                 $statement->execute($values + ['building' => $buildingId, 'id' => $roomId]);
             }
 
+            // Chỉ xác nhận thay đổi sau khi toàn bộ kiểm tra và truy vấn thành công.
             $db->commit();
         } catch (Throwable $failure) {
+            // Hoàn tác thay đổi rồi chuyển lỗi lên saveRoom() để báo trên form.
             $db->rollBack();
             throw $failure;
         }
@@ -503,6 +532,7 @@ final class RoomController
             if ($db->inTransaction()) {
                 $db->rollBack();
             }
+            // MySQL báo 1451 khi còn bản ghi khác tham chiếu phòng qua khóa ngoại.
             if ($failure instanceof PDOException && (int) ($failure->errorInfo[1] ?? 0) === 1451) {
                 throw new DomainException('Phòng có hợp đồng, hóa đơn, chỉ số hoặc phản ánh liên quan.', 0, $failure);
             }

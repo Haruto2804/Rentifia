@@ -42,6 +42,7 @@ final class FeedbackController
         $errors = $data['errors'];
 
         $feedbackId = Form::id($post['feedback_id'] ?? null);
+        // ID cho biết phản ánh cần trả lời. Trạng thái và nội dung trả lời là hai giá trị cần cập nhật.
         $status = Form::text($post, 'status');
         $reply = Form::text($post, 'manager_reply');
         if ($feedbackId === null) {
@@ -111,6 +112,7 @@ final class FeedbackController
         $errors = $data['errors'];
 
         $roomId = Form::id($post['room_id'] ?? null);
+        // Người thuê có thể gửi phản ánh chung theo phòng hoặc kèm một hóa đơn cụ thể.
         $invoiceId = Form::id($post['invoice_id'] ?? null);
         $type = Form::text($post, 'type');
         $content = Form::text($post, 'content');
@@ -134,14 +136,18 @@ final class FeedbackController
     private static function loadTenantFeedbacks(User $user): array
     {
         $db = Database::getConnection();
-        $contracts = array_values(array_filter(
-            ContractController::forAccount($db, (int) $user->getId()),
-            static fn (array $c): bool => strtoupper($c['status'] ?? '') === 'ACTIVE'
-        ));
-        $invoices = InvoiceController::forAccount($db, (int) $user->getId());
+        $userId = (int) $user->getId();
+        $contracts = [];
+        // Form chỉ hiện phòng từ hợp đồng hiệu lực của tài khoản đang đăng nhập.
+        foreach (ContractController::forAccount($db, $userId) as $contract) {
+            if (strtoupper($contract['status'] ?? '') === 'ACTIVE') {
+                $contracts[] = $contract;
+            }
+        }
+        $invoices = InvoiceController::forAccount($db, $userId);
         $errors = [];
 
-        $feedbacks = self::forAccount($db, (int) $user->getId());
+        $feedbacks = self::forAccount($db, $userId);
         $notice = $_SESSION['tenant_fb_notice'] ?? '';
         unset($_SESSION['tenant_fb_notice']);
         $title = 'Phản ánh & báo hỏng';

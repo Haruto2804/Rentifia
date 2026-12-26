@@ -10,15 +10,18 @@ final class MeterImages
     // Kiểm tra tệp tải lên rồi sinh khóa lưu trữ thay cho tên tệp do trình duyệt gửi.
     public static function upload(?array $file): ?string
     {
+        // Không chọn ảnh là trường hợp hợp lệ khi gửi form chốt chỉ số.
         if ($file === null || ($file['error'] ?? null) === UPLOAD_ERR_NO_FILE) {
             return null;
         }
 
+        // tmp_name là vị trí tệp PHP đã nhận. Chỉ chấp nhận tệp upload hợp lệ trong giới hạn 2 MB.
         $source = $file['tmp_name'] ?? null;
         if (($file['error'] ?? null) !== UPLOAD_ERR_OK || !is_string($source)
             || !is_uploaded_file($source) || ($file['size'] ?? 0) > self::MAX_BYTES) {
             throw new InvalidArgumentException('Chọn ảnh công tơ JPEG, PNG hoặc WebP tối đa 2 MB.');
         }
+        // Đọc loại tệp từ dữ liệu ảnh rồi kiểm tra PHP có nhận được kích thước ảnh hay không.
         $mime = (new finfo(FILEINFO_MIME_TYPE))->file($source);
         if (!is_string($mime) || !isset(self::TYPES[$mime]) || @getimagesize($source) === false) {
             throw new InvalidArgumentException('Ảnh công tơ cần là tệp JPEG, PNG hoặc WebP hợp lệ.');
@@ -29,6 +32,7 @@ final class MeterImages
             throw new RuntimeException('Không tạo được kho ảnh công tơ.');
         }
 
+        // MySQL giữ khóa này. Tệp thật được chuyển từ thư mục tạm sang kho ảnh công tơ.
         $key = bin2hex(random_bytes(24)) . '.' . self::TYPES[$mime];
         if (!move_uploaded_file($source, $directory . '/' . $key)) {
             throw new RuntimeException('Không lưu được ảnh công tơ.');
@@ -44,6 +48,7 @@ final class MeterImages
             return false;
         }
 
+        // Đổi đuôi tệp do máy chủ đặt thành loại MIME rồi trả nội dung ảnh cho trình duyệt.
         $type = array_search(pathinfo($path, PATHINFO_EXTENSION), self::TYPES, true);
         header('Content-Type: ' . $type);
         header('Cache-Control: private, no-store');

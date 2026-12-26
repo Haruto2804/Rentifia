@@ -5,11 +5,13 @@ requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../Controllers/AuthController.php';
 
+// Khi nhấn Đăng nhập, submitLogin() nhận thông tin từ form. GET chỉ chuẩn bị dữ liệu hiển thị.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $data = AuthController::submitLogin($_POST);
 } else {
     $data = AuthController::loginPage($_GET);
 }
+// Mảng trả về chứa các biến của trang, chẳng hạn thông báo và tên đăng nhập đã nhập trước đó.
 extract($data, EXTR_SKIP);
 ?>
 

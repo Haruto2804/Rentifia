@@ -30,15 +30,17 @@ final class DashboardController
         $user = AuthMiddleware::requireRole($roles);
         $db = Database::getConnection();
         $buildings = BuildingController::visible($db, $user);
-        $filter = Form::text($get, 'building_id');
-        $buildingId = Form::id($filter);
-        if (isset($get['building_id']) && $get['building_id'] !== ''
-            && ($buildingId === null || !in_array($buildingId, array_map('intval', array_column($buildings, 'id')), true))) {
+        // Khi bỏ trống bộ lọc, các truy vấn tổng hợp vẫn tự giới hạn theo vai trò.
+        $buildingId = Form::id(Form::text($get, 'building_id'));
+        $hasBuildingFilter = isset($get['building_id']) && $get['building_id'] !== '';
+        $visibleBuildingIds = array_map('intval', array_column($buildings, 'id'));
+        if ($hasBuildingFilter && !in_array($buildingId, $visibleBuildingIds, true)) {
             http_response_code(404);
             echo 'Không tìm thấy tòa nhà trong phạm vi của bạn.';
             return null;
         }
         if ($buildingId !== null) {
+            // Ghi lựa chọn hợp lệ vào phiên để màn hình nghiệp vụ nhớ tòa đang làm việc.
             $_SESSION['active_building_id'] = $buildingId;
         }
 
@@ -62,13 +64,24 @@ final class DashboardController
         $db = Database::getConnection();
         $userId = (int) $user->getId();
         $profile = TenantController::forAccount($db, $userId);
-        $invoices = InvoiceController::forAccount($db, $userId);
-        $contracts = ContractController::forAccount($db, $userId);
-        foreach ($invoices as $i => $invoice) {
-            $invoices[$i]['amount_due'] = InvoiceController::amountToCollect($invoice);
+        $invoices = [];
+        $openInvoices = [];
+        foreach (InvoiceController::forAccount($db, $userId) as $invoice) {
+            // Tính số còn phải thu một lần và chuẩn bị hai danh sách để View dùng.
+            $invoice['amount_due'] = InvoiceController::amountToCollect($invoice);
+            $invoices[] = $invoice;
+            if ($invoice['amount_due'] !== null) {
+                $openInvoices[] = $invoice;
+            }
         }
-        $openInvoices = array_values(array_filter($invoices, static fn (array $invoice): bool => $invoice['amount_due'] !== null));
-        $activeContracts = array_filter($contracts, static fn (array $contract): bool => strtoupper((string) $contract['status']) === 'ACTIVE');
+
+        $contracts = ContractController::forAccount($db, $userId);
+        $activeContracts = [];
+        foreach ($contracts as $index => $contract) {
+            if (strtoupper((string) $contract['status']) === 'ACTIVE') {
+                $activeContracts[$index] = $contract;
+            }
+        }
 
         $title = 'Bảng điều khiển khách thuê';
         $dashboardUrl = AuthMiddleware::dashboardUrl('tenant');

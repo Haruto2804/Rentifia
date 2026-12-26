@@ -80,6 +80,7 @@ final class PaymentController
 
         $db->beginTransaction();
         try {
+            // Invoice có room_id. Đi qua phòng để tìm tòa rồi kiểm tra quyền trước khi ghi phiếu.
             $location = $db->prepare('SELECT r.building_id FROM invoices i JOIN rooms r ON r.id = i.room_id WHERE i.id = ?');
             $location->execute([$invoiceId]);
             $buildingId = (int) $location->fetchColumn();
@@ -91,6 +92,7 @@ final class PaymentController
             $invoice = self::lockInvoice($db, $invoiceId, $buildingId, $amount);
 
             $status = strtoupper($invoice['status'] ?? '');
+            // Đã thanh toán, hủy hoặc dồn nợ sang kỳ sau đều không thể thu tiếp trên hóa đơn này.
             if (in_array($status, ['PAID', 'ROLLED_OVER', 'CANCELLED'], true)) {
                 throw new DomainException('Hóa đơn không ở trạng thái có thể ghi nhận thu tiền.');
             }
@@ -100,6 +102,7 @@ final class PaymentController
             }
 
             $role = strtolower($user->getRole());
+            // Xác định tiền chuyển vào tài khoản chủ, tài khoản quản lý hay tài khoản cũ theo hóa đơn.
             $ownerTransfer = $method === 'BANK_TRANSFER' && InvoiceController::usesOwnerBankAccount($invoice);
             if ($ownerTransfer) {
                 if (!in_array($role, ['admin', 'manager'], true) || empty($invoice['owner_bank_id']) || empty($invoice['owner_bank_account_no']) || $bankDestination !== '') {
@@ -134,6 +137,7 @@ final class PaymentController
                 'recipient_role' => $recipientRole,
                 'recipient_manager_id' => $managerId,
             ]);
+            // Phiếu thu và số đã trả trên hóa đơn chỉ có hiệu lực khi cả hai ghi thành công.
             $db->commit();
             return $receipt;
         } catch (PDOException $failure) {

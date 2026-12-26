@@ -487,6 +487,7 @@ final class UtilityReadingController
         int $waterNew,
         array $images = []
     ): int {
+        // Tháng và năm là một phần khóa của bản chốt. Loại kỳ sai trước khi truy cập MySQL.
         if ($month < 1 || $month > 12 || $year < 2000 || $year > 2100) {
             throw new DomainException('Kỳ chốt tháng/năm không hợp lệ.');
         }
@@ -496,6 +497,7 @@ final class UtilityReadingController
             if (!BuildingController::visible($db, $user, $buildingId, true)) {
                 throw new DomainException('Tòa nhà không còn trong phạm vi quản lý.');
             }
+            // Chỉ lấy hợp đồng ở đúng tòa đã được phép và khóa bản ghi trong lúc chốt.
             $contract = ContractController::inBuilding($db, $user, $buildingId, '', $contractId, true)[0] ?? null;
             if ($contract === null || strtoupper($contract['status'] ?? '') !== 'ACTIVE') {
                 throw new DomainException('Chỉ chốt điện nước cho hợp đồng đang hiệu lực.');
@@ -523,6 +525,7 @@ final class UtilityReadingController
                     :recorded_by, NOW()
                 )');
             $statement->execute([
+                // ID phòng lấy từ hợp đồng đã kiểm tra. Các giá trị mới lấy từ form ghi chỉ số.
                 'room_id' => (int) $contract['room_id'],
                 'contract_id' => $contractId,
                 'month' => $month,
@@ -535,6 +538,7 @@ final class UtilityReadingController
                 'water_img' => $images['water'] ?? null,
                 'recorded_by' => $user->getId(),
             ]);
+            // Trả ID vừa tạo cho luồng gọi để theo dõi bản chốt vừa được ghi.
             $id = (int) $db->lastInsertId();
             $db->commit();
             return $id;
@@ -542,6 +546,7 @@ final class UtilityReadingController
             if ($db->inTransaction()) {
                 $db->rollBack();
             }
+            // Khóa duy nhất trong MySQL vẫn chặn chốt trùng kỳ khi hai yêu cầu đến gần nhau.
             if ((int) ($failure->errorInfo[1] ?? 0) === 1062) {
                 throw new DomainException("Hợp đồng này đã có bản chốt điện/nước trong kỳ {$month}/{$year}.", 0, $failure);
             }

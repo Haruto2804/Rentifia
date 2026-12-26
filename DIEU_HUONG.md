@@ -1,5 +1,29 @@
 # Tìm chức năng trong Rentifia
 
+## Tập tự viết lại chức năng thêm phòng (F1, FR01–FR04)
+
+1. Mở [biểu mẫu phòng](app/Views/manager/rooms/edit.php). Tìm nhánh GET gọi `RoomController::edit()` và nhánh POST gọi `RoomController::saveRoom()`. Tự viết form có bốn trường `floor_id`, `room_code`, `base_price`, `max_occupants` và trường ẩn `csrf_token`.
+2. Trong [RoomController](app/Controllers/RoomController.php), tập viết phần nhận POST theo thứ tự kiểm tra vai trò, kiểm tra CSRF và tra tòa nhà mà tài khoản được phép quản lý. Sau đó đọc từng trường bằng `Form::text()` hoặc `Form::id()`. Trả lại dữ liệu vừa nhập cùng lỗi nếu tầng, mã phòng, giá hoặc sức chứa không hợp lệ.
+3. Tập viết câu `INSERT INTO rooms ... VALUES (...)` trong `RoomController::save()`. Dùng PDO `prepare()` và `execute()` với tham số. Phòng mới có trạng thái `AVAILABLE`. Giữ giao dịch kiểm tra lại quyền và tầng trước khi ghi. Khi lưu xong, trả chuyển hướng 303 về sơ đồ phòng.
+4. Chạy thử thêm một phòng hợp lệ, gửi lại mã phòng đó trong cùng tòa, và dùng tài khoản quản lý tòa khác mở đường dẫn thêm phòng. Kết quả lần lượt là phòng xuất hiện, biểu mẫu báo trùng mã và trang trả về 404.
+
+Khi đã tự viết được luồng thêm phòng, tập tiếp với [lập hợp đồng](app/Views/manager/contracts/create.php), [chốt điện nước](app/Views/manager/meters/index.php) và [phát hành hóa đơn](app/Views/manager/invoices/index.php). Với hóa đơn, bắt đầu từ tiền phòng, sau đó cộng lượng điện và nước đã dùng nhân đơn giá, phí dịch vụ, nợ chuyển kỳ và trừ giảm giá. Đối chiếu phần tính trong `InvoiceController::calculate()` trước khi đọc `issue()`, phần lưu hóa đơn và chi tiết trong MySQL.
+
+### Các dòng PHP cần hiểu để tự viết lại
+
+| Dòng hoặc cú pháp | Vai trò trong luồng thêm phòng |
+|---|---|
+| `name="room_code"` | PHP nhận nội dung ô nhập qua `$_POST['room_code']` khi gửi form. |
+| `method="post"` và không có `action` | Trình duyệt gửi form đến URL hiện tại, gồm `?building_id=...` và `id` khi sửa. |
+| `Form::id($get['id'] ?? null)` | Đọc ID nếu khóa có mặt. `Form::id()` chỉ giữ số nguyên dương. Kiểm tra `isset($get['id'])` giúp biết URL đã gửi ID sai hay đang mở form thêm mới. |
+| `Form::text($post, 'room_code')` | Lấy chuỗi từ trường `room_code` rồi cắt khoảng trắng hai đầu. Dữ liệu không phải chuỗi thành chuỗi rỗng. |
+| `$errors['room_code'] = ...` | Gắn lỗi vào đúng trường để View hiển thị bên dưới ô mã phòng. |
+| `$db->prepare($sql)` | Chuẩn bị mẫu SQL có tham số, ví dụ `:room_code`. |
+| `$statement->execute($values)` | Gửi từng giá trị cho tham số tương ứng và thực thi câu lệnh đã chuẩn bị. |
+| `$db->commit()` và `$db->rollBack()` | Chốt thay đổi của giao dịch khi thành công hoặc hoàn tác nếu có lỗi. |
+| `header('Location: ' . $boardUrl, true, 303)` | Sau khi lưu, trình duyệt mở lại sơ đồ bằng GET. |
+| `extract($data, EXTR_SKIP)` và `$escape($values['room_code'])` | Đưa dữ liệu controller chuẩn bị vào View và mã hóa nội dung trước khi chèn vào HTML. |
+
 ## Theo dõi một lần sửa tòa nhà
 
 Mở [edit.php](app/Views/admin/buildings/edit.php) với URL ví dụ `http://localhost/Rentifia/app/Views/admin/buildings/edit.php?id=5`.

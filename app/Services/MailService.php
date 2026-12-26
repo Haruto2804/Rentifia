@@ -18,6 +18,7 @@ class MailService
     // Dựng đối tượng SMTP bằng cấu hình của ứng dụng và dùng chung cách thiết lập bảo mật.
     private static function getMailer(): PHPMailer
     {
+        // true để PHPMailer báo lỗi qua exception, lần gửi thư có thể bắt lỗi và trả kết quả cho controller.
         $mail = new PHPMailer(true);
         $mail->isSMTP();
         $mail->Host = Config::get('MAIL_HOST', 'smtp.gmail.com');
@@ -33,6 +34,7 @@ class MailService
         $mail->Port = (int) Config::get('MAIL_PORT', '587');
         $mail->CharSet = 'UTF-8';
 
+        // Nếu cấu hình bỏ trống địa chỉ gửi, dùng tài khoản SMTP đang đăng nhập.
         $fromAddress = Config::get('MAIL_FROM_ADDRESS') ?: $mail->Username;
         $fromName = Config::get('MAIL_FROM_NAME', 'Rentifia');
         $mail->setFrom($fromAddress, $fromName);
@@ -47,6 +49,7 @@ class MailService
     {
         try {
             $mail = self::getMailer();
+            // Địa chỉ này lấy từ biểu mẫu đăng ký đã được kiểm tra trong AuthController.
             $mail->addAddress($recipientEmail);
             $mail->isHTML(true);
             $mail->Subject = "[$otpCode] Mã xác thực đăng ký tài khoản - Rentifia";

@@ -9,6 +9,7 @@ class AuthMiddleware
     public static function currentUser(): ?User
     {
         if (session_status() === PHP_SESSION_NONE) {
+            // Đọc dữ liệu phiên dựa trên cookie của trình duyệt rồi mở quyền truy cập $_SESSION.
             session_start();
         }
         if (empty($_SESSION['logged_in'])) {
@@ -27,6 +28,7 @@ class AuthMiddleware
             return null;
         }
 
+        // Đồng bộ dữ liệu hiển thị trong phiên với bản ghi vừa đọc từ CSDL.
         $_SESSION['username'] = $user->getUsername();
         $_SESSION['role'] = strtolower($user->getRole());
         $_SESSION['email'] = $user->getEmail();
@@ -44,6 +46,7 @@ class AuthMiddleware
             exit;
         }
 
+        // Controller có thể truyền một vai trò hoặc một mảng. Ép về mảng để kiểm tra chung.
         $normalizedRoles = array_map('strtolower', (array) $allowedRoles);
         $userRole = strtolower($user->getRole());
         if (!in_array($userRole, $normalizedRoles, true)) {

@@ -152,6 +152,8 @@ final class RemittanceController
         $managerId = self::managerScope($user);
         [$receiptsScope, $receiptsParams] = self::scope('collection_building_id', 'recipient_manager_id', $buildingId, $managerId);
         [$remittancesScope, $remittancesParams] = self::scope('building_id', 'manager_id', $buildingId, $managerId);
+        // receipts cộng tiền quản lý đang giữ theo tòa. transfers cộng tiền đã nộp và tiền chờ duyệt.
+        // balances trừ cả hai phần này để một khoản đang chờ duyệt không được lập báo nộp thêm lần nữa.
         $query = $db->prepare("WITH receipts AS (
             SELECT collection_building_id AS building_id, recipient_manager_id AS manager_id, SUM(amount_paid) AS collected
             FROM payments WHERE recipient_role = 'MANAGER'$receiptsScope
@@ -265,12 +267,14 @@ final class RemittanceController
             if (!hash_equals(self::destinationKey($ownerAccount), $input['destination_key'])) {
                 throw new DomainException('Tài khoản nhận của chủ trọ đã đổi. Đối chiếu sao kê và tài khoản hiện tại trước khi lưu.');
             }
+            // So tiền theo DECIMAL trong MySQL để so đúng phần lẻ khi kiểm tra khoản được nộp.
             $balance = self::balances($db, $manager, $buildingId)[0];
             $check = $db->prepare('SELECT CAST(? AS DECIMAL(18,2)) <= CAST(? AS DECIMAL(32,2))');
             $check->execute([$input['amount'], $balance['available']]);
             if (!$check->fetchColumn()) {
                 throw new DomainException('Số tiền vượt quá khoản còn phải chuyển của tòa nhà.');
             }
+            // Ghi bản sao thông tin tài khoản nhận để giữ chứng từ chính xác kể cả khi tòa đổi tài khoản.
             $insert = $db->prepare('INSERT INTO manager_remittances
                 (building_id, manager_id, amount, transaction_ref, transfer_date, owner_bank_id, owner_bank_account_no,
                     owner_bank_account_name, manager_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
@@ -297,6 +301,7 @@ final class RemittanceController
         if (($decision === 'REJECTED' && $note === '') || mb_strlen($note, 'UTF-8') > 255) {
             throw new DomainException('Nhập lý do khi từ chối, tối đa 255 ký tự.');
         }
+        // Điều kiện PENDING nằm ngay trên UPDATE để một khoản chỉ được xử lý một lần.
         $update = $db->prepare("UPDATE manager_remittances SET status = ?, review_note = ?, reviewed_by = ?, reviewed_at = NOW()
             WHERE id = ? AND status = 'PENDING' AND manager_id <> ?");
         $update->execute([$decision, $note === '' ? null : $note, $owner->getId(), $remittanceId, $owner->getId()]);

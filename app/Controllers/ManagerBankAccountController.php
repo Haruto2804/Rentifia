@@ -92,6 +92,7 @@ final class ManagerBankAccountController
         $managerId = (int) $manager->getId();
         $db->beginTransaction();
         try {
+            // Khóa tòa liên quan và xác minh tài khoản quản lý còn hiệu lực ngay trong giao dịch.
             BuildingController::visible($db, $manager, null, true);
             $actor = $db->prepare("SELECT id FROM users WHERE id = ? AND LOWER(role) = 'manager' AND is_active = 1 FOR UPDATE");
             $actor->execute([$managerId]);
@@ -99,6 +100,7 @@ final class ManagerBankAccountController
                 throw new DomainException('Tài khoản quản lý không còn hiệu lực.');
             }
 
+            // Giữ ID hiện tại nếu thông tin giống nhau. Tạo bản ghi mới khi thay đổi thông tin nhận tiền.
             $current = self::current($db, $managerId);
             if ($current !== null && $current['bank_id'] === $account['bank_id']
                 && $current['bank_account_no'] === $account['bank_account_no']
@@ -128,6 +130,7 @@ final class ManagerBankAccountController
         if ($buildingId !== null) {
             $params['building_id'] = $buildingId;
         }
+        // Hóa đơn phải còn dư nợ, dùng tài khoản quản lý và chưa lưu tài khoản nhận thì mới được gắn.
         $update = $db->prepare("UPDATE invoices i JOIN rooms r ON r.id = i.room_id JOIN buildings b ON b.id = r.building_id
             SET i.manager_bank_account_id = :account_id
             WHERE b.manager_id = :manager_id AND i.manager_bank_account_id IS NULL AND i.uses_owner_bank = 0

@@ -149,6 +149,7 @@ final class ResidenceController
             return [];
         }
 
+        // R2 trả danh sách theo ngày kiểm tra yêu cầu. Nếu bỏ trống thì tra ngày hiện tại.
         $date = $checkDate !== '' ? $checkDate : date('Y-m-d');
         $params = [
             'd1' => $date,
@@ -170,6 +171,8 @@ final class ResidenceController
             $params['floor_id_b'] = $floorId;
         }
 
+        // Ghép hai nhóm cư trú, người đại diện và người ở ghép. Bỏ người đại diện khỏi nhóm thứ hai để tránh trùng.
+        // Sau UNION ALL, ghép hồ sơ cá nhân và gộp phương tiện đang hoạt động của từng người.
         $sql = "SELECT occ.contract_id, occ.contract_code, occ.room_id, occ.room_code, occ.floor_id, occ.floor_name,
                 occ.tenant_id, occ.is_representative, occ.joined_at,
                 t.full_name, t.cccd, t.phone, t.hometown,
@@ -259,11 +262,13 @@ final class ResidenceController
                 throw new DomainException('Chỉ đăng ký phương tiện cho hợp đồng đang hiệu lực.');
             }
 
+            // Chỉ người đang cư trú trong hợp đồng mới được đăng ký xe cho hợp đồng đó.
             $occupants = ContractController::activeOccupantIds($db, $contractId);
             if (!in_array($tenantId, $occupants, true)) {
                 throw new DomainException('Cư dân không thuộc hợp đồng này.');
             }
 
+            // Biển số đang hoạt động chỉ được dùng một lần trong cùng tòa, kể cả ở phòng khác.
             $dup = $db->prepare('SELECT v.id FROM vehicles v
                 JOIN contracts c ON c.id = v.contract_id
                 JOIN rooms r ON r.id = c.room_id

@@ -5,6 +5,7 @@ requireHttpMethod(['GET', 'HEAD', 'POST']);
 
 require_once __DIR__ . '/../../../Controllers/UtilityReadingController.php';
 
+// GET chọn kỳ và tòa. POST gửi chỉ số theo hợp đồng, còn ảnh tải lên đi qua $_FILES.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $data = UtilityReadingController::recordReadings($_GET, $_POST, $_FILES);
 } else {

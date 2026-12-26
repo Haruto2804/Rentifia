@@ -29,6 +29,7 @@ final class TenantLinkController
         $url = $data['url'];
         $errors = $data['errors'];
 
+        // Hai danh sách chọn gửi riêng mã hồ sơ cư dân và mã tài khoản muốn gắn.
         $tenantId = Form::id($post['tenant_id'] ?? null);
         $userId = Form::id($post['user_id'] ?? null);
         if ($tenantId === null || $userId === null) {
@@ -65,7 +66,14 @@ final class TenantLinkController
 
         $profiles = $db->query('SELECT t.id, t.full_name, RIGHT(t.cccd, 4) AS cccd_tail, t.user_id, u.username
             FROM tenants t LEFT JOIN users u ON u.id = t.user_id ORDER BY t.full_name, t.id')->fetchAll();
-        $unlinked = array_filter($profiles, static fn ($profile) => $profile['user_id'] === null);
+        // Tách nhóm hồ sơ chưa gắn tài khoản để đưa vào danh sách lựa chọn.
+        $unlinked = [];
+        foreach ($profiles as $index => $profile) {
+            if ($profile['user_id'] === null) {
+                $unlinked[$index] = $profile;
+            }
+        }
+        // NOT EXISTS lọc tài khoản Tenant chưa xuất hiện trong user_id của bất kỳ hồ sơ nào.
         $accounts = $db->query("SELECT u.id, u.username, u.email FROM users u
             WHERE u.role = 'tenant' AND COALESCE(u.is_active, 1) = 1
               AND NOT EXISTS (SELECT 1 FROM tenants t WHERE t.user_id = u.id)
