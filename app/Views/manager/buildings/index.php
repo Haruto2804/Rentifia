@@ -9,7 +9,12 @@ $data = BuildingController::assigned($_GET);
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$buildingId = $data['buildingId'];
+$buildings = $data['buildings'];
+$floors = $data['floors'];
+$title = $data['title'];
+$dashboardUrl = $data['dashboardUrl'];
+$buildingsUrl = $data['buildingsUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 

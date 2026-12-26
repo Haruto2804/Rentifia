@@ -13,7 +13,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$buildingId = $data['buildingId'];
+$id = $data['id'];
+$contract = $data['contract'];
+$errors = $data['errors'];
+$members = $data['members'];
+$deposits = $data['deposits'];
+$contractServices = $data['contractServices'];
+$buildingServices = $data['buildingServices'];
+$occupantCount = $data['occupantCount'];
+$selectableTenants = $data['selectableTenants'];
+$notice = $data['notice'];
+$listUrl = $data['listUrl'];
+$title = $data['title'];
+$dashboardUrl = $data['dashboardUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 

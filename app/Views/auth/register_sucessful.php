@@ -6,7 +6,8 @@ requireHttpMethod(['GET', 'HEAD']);
 require_once __DIR__ . '/../../Controllers/AuthController.php';
 
 $data = AuthController::registrationSuccess($_GET);
-extract($data, EXTR_SKIP);
+$registeredUsername = $data['registeredUsername'];
+$successMessage = $data['successMessage'];
 ?>
 <!DOCTYPE html>
 <html lang="vi">

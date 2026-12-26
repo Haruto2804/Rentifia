@@ -9,7 +9,20 @@ $data = RoomController::index($_GET);
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$buildings = $data['buildings'];
+$buildingId = $data['buildingId'];
+$building = $data['building'];
+$floors = $data['floors'];
+$floorId = $data['floorId'];
+$status = $data['status'];
+$rooms = $data['rooms'];
+$activeContractsByRoom = $data['activeContractsByRoom'];
+$counts = $data['counts'];
+$groups = $data['groups'];
+$notice = $data['notice'];
+$canDeleteRooms = $data['canDeleteRooms'];
+$title = $data['title'];
+$dashboardUrl = $data['dashboardUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 

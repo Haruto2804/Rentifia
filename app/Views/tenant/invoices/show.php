@@ -9,7 +9,13 @@ $data = InvoiceController::tenantInvoice($_GET);
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$invoice = $data['invoice'];
+$details = $data['details'];
+$payments = $data['payments'];
+$paymentMethods = $data['paymentMethods'];
+$paymentQr = $data['paymentQr'];
+$title = $data['title'];
+$dashboardUrl = $data['dashboardUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 

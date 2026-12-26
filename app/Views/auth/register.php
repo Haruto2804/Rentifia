@@ -10,7 +10,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 } else {
     $data = AuthController::registerPage();
 }
-extract($data, EXTR_SKIP);
+$errorMessage = $data['errorMessage'];
+$oldInput = $data['oldInput'];
 ?>
 <!DOCTYPE html>
 <html lang="vi">

@@ -10,7 +10,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 } else {
     $data = AuthController::otpPage();
 }
-extract($data, EXTR_SKIP);
+$pendingEmail = $data['pendingEmail'];
+$errorMessage = $data['errorMessage'];
+$infoMessage = $data['infoMessage'];
 ?>
 <!DOCTYPE html>
 <html lang="vi">

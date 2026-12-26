@@ -14,7 +14,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$buildings = $data['buildings'];
+$buildingId = $data['buildingId'];
+$building = $data['building'];
+$month = $data['month'];
+$year = $data['year'];
+$floorId = $data['floorId'];
+$unrecordedOnly = $data['unrecordedOnly'];
+$errors = $data['errors'];
+$submittedRows = $data['submittedRows'];
+$floors = $data['floors'];
+$batchRows = $data['batchRows'];
+$notice = $data['notice'];
+$title = $data['title'];
+$dashboardUrl = $data['dashboardUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 

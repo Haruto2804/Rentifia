@@ -9,7 +9,18 @@ $data = ResidenceController::index($_GET);
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$buildings = $data['buildings'];
+$buildingId = $data['buildingId'];
+$building = $data['building'];
+$floors = $data['floors'];
+$floorId = $data['floorId'];
+$checkDate = $data['checkDate'];
+$residents = $data['residents'];
+$vehicles = $data['vehicles'];
+$activeContracts = $data['activeContracts'];
+$notice = $data['notice'];
+$title = $data['title'];
+$dashboardUrl = $data['dashboardUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 

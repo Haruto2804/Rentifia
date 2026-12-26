@@ -8,7 +8,13 @@ $data = DashboardController::tenant();
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$invoiceStatuses = $data['invoiceStatuses'];
+$profile = $data['profile'];
+$invoices = $data['invoices'];
+$openInvoices = $data['openInvoices'];
+$activeContracts = $data['activeContracts'];
+$title = $data['title'];
+$dashboardUrl = $data['dashboardUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 

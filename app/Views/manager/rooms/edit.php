@@ -16,8 +16,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($data === null) {
     return;
 }
-// Các khóa do controller chuẩn bị trở thành biến trong View. EXTR_SKIP giữ biến đã tồn tại.
-extract($data, EXTR_SKIP);
+// Đọc từng trường mà biểu mẫu cần từ mảng controller trả về.
+$buildingId = $data['buildingId'];
+$building = $data['building'];
+$roomId = $data['roomId'];
+$floors = $data['floors'];
+$values = $data['values'];
+$errors = $data['errors'];
+$notice = $data['notice'];
+$boardUrl = $data['boardUrl'];
+$title = $data['title'];
+$dashboardUrl = $data['dashboardUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 

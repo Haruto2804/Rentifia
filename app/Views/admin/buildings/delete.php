@@ -14,7 +14,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$error = $data['error'];
+$cancelUrl = $data['cancelUrl'];
+$title = $data['title'];
+$itemName = $data['itemName'];
+$description = $data['description'];
+$dashboardUrl = $data['dashboardUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 require __DIR__ . '/../../layouts/confirm_delete.php';

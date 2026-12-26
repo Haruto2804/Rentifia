@@ -8,7 +8,9 @@ $data = ContractController::tenantContracts();
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$contracts = $data['contracts'];
+$title = $data['title'];
+$dashboardUrl = $data['dashboardUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 

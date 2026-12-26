@@ -14,7 +14,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$buildingId = $data['buildingId'];
+$building = $data['building'];
+$rooms = $data['rooms'];
+$tenants = $data['tenants'];
+$buildingServices = $data['buildingServices'];
+$lastMeterByRoom = $data['lastMeterByRoom'];
+$values = $data['values'];
+$errors = $data['errors'];
+$listUrl = $data['listUrl'];
+$title = $data['title'];
+$dashboardUrl = $data['dashboardUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 

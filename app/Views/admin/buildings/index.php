@@ -8,7 +8,10 @@ $data = BuildingController::index();
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$buildings = $data['buildings'];
+$notice = $data['notice'];
+$title = $data['title'];
+$dashboardUrl = $data['dashboardUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 

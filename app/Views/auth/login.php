@@ -12,7 +12,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $data = AuthController::loginPage($_GET);
 }
 // Mảng trả về chứa các biến của trang, chẳng hạn thông báo và tên đăng nhập đã nhập trước đó.
-extract($data, EXTR_SKIP);
+$username = $data['username'];
+$errorMessage = $data['errorMessage'];
+$successMessage = $data['successMessage'];
 ?>
 
 <!DOCTYPE html>

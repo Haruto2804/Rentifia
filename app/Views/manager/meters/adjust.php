@@ -13,7 +13,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$buildingId = $data['buildingId'];
+$reading = $data['reading'];
+$errors = $data['errors'];
+$values = $data['values'];
+$listUrl = $data['listUrl'];
+$title = $data['title'];
+$dashboardUrl = $data['dashboardUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 

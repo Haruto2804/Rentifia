@@ -22,7 +22,8 @@ Khi đã tự viết được luồng thêm phòng, tập tiếp với [lập h�
 | `$statement->execute($values)` | Gửi từng giá trị cho tham số tương ứng và thực thi câu lệnh đã chuẩn bị. |
 | `$db->commit()` và `$db->rollBack()` | Chốt thay đổi của giao dịch khi thành công hoặc hoàn tác nếu có lỗi. |
 | `header('Location: ' . $boardUrl, true, 303)` | Sau khi lưu, trình duyệt mở lại sơ đồ bằng GET. |
-| `extract($data, EXTR_SKIP)` và `$escape($values['room_code'])` | Đưa dữ liệu controller chuẩn bị vào View và mã hóa nội dung trước khi chèn vào HTML. |
+| `$values = $data['values']` | Lấy các giá trị biểu mẫu từ mảng controller trả về để View có thể đọc `$values['room_code']`. |
+| `$escape($values['room_code'])` | Hiển thị mã phòng trong HTML dưới dạng văn bản, kể cả khi mã có ký tự đặc biệt. |
 
 ## Theo dõi một lần sửa tòa nhà
 
@@ -33,7 +34,7 @@ Mở [edit.php](app/Views/admin/buildings/edit.php) với URL ví dụ `http://l
 3. View gọi `BuildingController::saveBuilding($id, $_POST)`. Controller kiểm tra vai trò Admin, mã CSRF, phạm vi và từng trường trước khi gọi `save()` để ghi MySQL. Thiếu tham số `id` nghĩa là tạo mới. ID không hợp lệ bị từ chối.
 4. Nếu dữ liệu sai, Controller trả lại các giá trị vừa nhập và thông báo lỗi để View hiển thị. Khi lưu thành công, máy chủ trả 303 và trình duyệt mở lại trang bằng GET.
 
-Các trang có nhiều bộ lọc truyền cả mảng `$_GET`. Trang có tệp đính kèm còn truyền `$_FILES` ở nhánh POST. Chỉ gọi `extract($data, EXTR_SKIP)` với mảng do Controller chuẩn bị. Ví dụ, `$data['values']` trở thành biến `$values` trong View.
+Các trang có nhiều bộ lọc truyền cả mảng `$_GET`. Trang có tệp đính kèm còn truyền `$_FILES` ở nhánh POST. View đọc từng khóa từ mảng Controller trả về. Ví dụ, dòng `$values = $data['values'];` cho biết biến `$values` lấy từ khóa `values`.
 
 ## Hóa đơn và phiếu thu
 

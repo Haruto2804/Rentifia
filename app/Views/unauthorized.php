@@ -5,7 +5,10 @@ requireHttpMethod(['GET', 'HEAD']);
 
 require_once __DIR__ . '/../Controllers/HomeController.php';
 $data = HomeController::unauthorized();
-extract($data, EXTR_SKIP);
+$isLoggedIn = $data['isLoggedIn'];
+$currentUsername = $data['currentUsername'];
+$currentRole = $data['currentRole'];
+$dashboardUrl = $data['dashboardUrl'];
 ?>
 <!DOCTYPE html>
 <html lang="vi">

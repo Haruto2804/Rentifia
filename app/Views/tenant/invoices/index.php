@@ -8,7 +8,9 @@ $data = InvoiceController::tenantInvoices();
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$invoices = $data['invoices'];
+$title = $data['title'];
+$dashboardUrl = $data['dashboardUrl'];
 
 require __DIR__ . '/../../layouts/header.php';
 

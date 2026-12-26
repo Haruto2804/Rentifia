@@ -9,7 +9,10 @@ $data = InvoiceController::publicInvoice($_GET);
 if ($data === null) {
     return;
 }
-extract($data, EXTR_SKIP);
+$invoice = $data['invoice'];
+$details = $data['details'];
+$paymentQr = $data['paymentQr'];
+$escape = $data['escape'];
 
 // Phiếu chỉ đọc từ token công khai. View hiển thị số tiền và ảnh VietQR do controller chuẩn bị.
 
